@@ -1,0 +1,22 @@
+{
+  "engine": "piper",
+  "provider": "cpu",
+  "chars": 3041,
+  "chunks": 17,
+  "threads": 1,
+  "debug": false,
+  "voices": [
+    {
+      "voice": "paola",
+      "sid": 0,
+      "synth_s": 59.25681110098958,
+      "audio_s": 170.6372335600907,
+      "rtf": 0.34726776720815755,
+      "wav": "piper_paola_cpu.wav"
+    }
+  ],
+  "load_s": 2.219913899898529,
+  "sample_rate": 22050,
+  "num_speakers": 1,
+  "peak_mem_mb": 509.1171875
+}

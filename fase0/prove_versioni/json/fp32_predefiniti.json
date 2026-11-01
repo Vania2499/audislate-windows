@@ -1,0 +1,13 @@
+{
+  "variante": "fp32",
+  "modello_mb": 60.2,
+  "noise_scale": 0.667,
+  "noise_scale_w": 0.8,
+  "sample_rate": 22050,
+  "load_s": 1.0,
+  "synth_s": 17.2,
+  "audio_s": 169.1,
+  "rtf": 0.102,
+  "peak_mem_mb": 554,
+  "wav": "paola_fp32_predefiniti_ns0.667_nsw0.8.wav"
+}

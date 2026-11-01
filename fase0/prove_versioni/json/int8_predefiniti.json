@@ -1,0 +1,13 @@
+{
+  "variante": "int8",
+  "modello_mb": 17.7,
+  "noise_scale": 0.667,
+  "noise_scale_w": 0.8,
+  "sample_rate": 22050,
+  "load_s": 2.2,
+  "synth_s": 68.4,
+  "audio_s": 169.7,
+  "rtf": 0.403,
+  "peak_mem_mb": 480,
+  "wav": "paola_int8_predefiniti_ns0.667_nsw0.8.wav"
+}

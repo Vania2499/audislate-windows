@@ -1,0 +1,106 @@
+{
+  "threads": 2,
+  "frammenti": 17,
+  "ripetizioni": [
+    {
+      "campioni": 3754800,
+      "durata_s": 170.286,
+      "sintesi_s": 0,
+      "sha256": "c591894e9d2e4cef"
+    },
+    {
+      "campioni": 3777468,
+      "durata_s": 171.314,
+      "sintesi_s": 0,
+      "sha256": "26856e3102949fbc"
+    },
+    {
+      "campioni": 3753383,
+      "durata_s": 170.221,
+      "sintesi_s": 0,
+      "sha256": "56f6341670e7b247"
+    }
+  ],
+  "istanza_nuova": {
+    "campioni": 3754800,
+    "durata_s": 170.286,
+    "sintesi_s": 63.5,
+    "sha256": "c591894e9d2e4cef"
+  },
+  "confronti": {
+    "1_vs_2": {
+      "stessa_lunghezza": false,
+      "identici": false,
+      "diff_max_assoluta": 1.1675766706466675,
+      "campioni": [
+        3754800,
+        3777468
+      ]
+    },
+    "1_vs_3": {
+      "stessa_lunghezza": false,
+      "identici": false,
+      "diff_max_assoluta": 1.1679266691207886,
+      "campioni": [
+        3754800,
+        3753383
+      ]
+    },
+    "2_vs_3": {
+      "stessa_lunghezza": false,
+      "identici": false,
+      "diff_max_assoluta": 1.2061822414398193,
+      "campioni": [
+        3777468,
+        3753383
+      ]
+    },
+    "1_vs_4": {
+      "stessa_lunghezza": true,
+      "identici": true,
+      "diff_max_assoluta": 0.0,
+      "campioni": [
+        3754800,
+        3754800
+      ]
+    }
+  },
+  "combinazioni": [
+    {
+      "nome": "predefinita",
+      "noise_scale": 0.667,
+      "noise_scale_w": 0.8,
+      "length_scale": 1.0,
+      "wav": "paola_predefinita_ns0.667_nsw0.8_ls1.0.wav",
+      "campioni": 3754800,
+      "durata_s": 170.286,
+      "sintesi_s": 62.7,
+      "sha256": "c591894e9d2e4cef",
+      "rtf": 0.37
+    },
+    {
+      "nome": "rumore_ridotto",
+      "noise_scale": 0.3,
+      "noise_scale_w": 0.4,
+      "length_scale": 1.0,
+      "wav": "paola_rumore_ridotto_ns0.3_nsw0.4_ls1.0.wav",
+      "campioni": 3630004,
+      "durata_s": 164.626,
+      "sintesi_s": 60.0,
+      "sha256": "e471de8893ce4224",
+      "rtf": 0.36
+    },
+    {
+      "nome": "piu_lento",
+      "noise_scale": 0.667,
+      "noise_scale_w": 0.8,
+      "length_scale": 1.15,
+      "wav": "paola_piu_lento_ns0.667_nsw0.8_ls1.15.wav",
+      "campioni": 3988599,
+      "durata_s": 180.889,
+      "sintesi_s": 66.9,
+      "sha256": "3174317db2105d3e",
+      "rtf": 0.37
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "engine": "kokoro",
+  "provider": "cpu",
+  "chars": 3041,
+  "chunks": 17,
+  "threads": 4,
+  "debug": false,
+  "voices": [
+    {
+      "voice": "if_sara",
+      "sid": 35,
+      "synth_s": 111.8964808024466,
+      "audio_s": 186.37304166666667,
+      "rtf": 0.600389840729093,
+      "wav": "kokoro_if_sara_cpu.wav"
+    },
+    {
+      "voice": "im_nicola",
+      "sid": 36,
+      "synth_s": 133.21057429909706,
+      "audio_s": 198.87479166666665,
+      "rtf": 0.6698213141179342,
+      "wav": "kokoro_im_nicola_cpu.wav"
+    }
+  ],
+  "load_s": 3.8774585984647274,
+  "sample_rate": 24000,
+  "num_speakers": 54,
+  "peak_mem_mb": 1268.58203125
+}

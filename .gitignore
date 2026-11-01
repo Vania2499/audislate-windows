@@ -1,0 +1,33 @@
+# Ambienti virtuali
+.venv/
+venv/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# Modelli scaricati e archivi (circa 800 MB solo in fase0)
+fase0/modelli/
+models/
+*.tar.bz2
+
+# Audio generato
+*.wav
+*.mp3
+*.m4a
+*.m4b
+*.aac
+*.opus
+*.ogg
+*.flac
+# eccezione per piccoli file di prova nei test
+!tests/data/*.wav
+
+# Segreti
+.env
+.env.*
+
+# Impostazioni locali di Claude Code
+.claude/settings.local.json
