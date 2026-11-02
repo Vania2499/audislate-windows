@@ -1,0 +1,29 @@
+"""Punto d'ingresso dell'estrazione: extract(percorso) sceglie l'estrattore dall'estensione."""
+from __future__ import annotations
+
+import importlib
+from pathlib import Path
+
+from extractors.modelli import Book, Chapter, ExtractionError
+
+__all__ = ["extract", "Book", "Chapter", "ExtractionError", "FORMATI"]
+
+FORMATI = {
+    ".txt": "extractors.txt",
+    ".md": "extractors.md",
+    ".markdown": "extractors.md",
+}
+
+
+def extract(percorso: str | Path) -> Book:
+    percorso = Path(percorso)
+    if not percorso.is_file():
+        raise ExtractionError(f"File non trovato: {percorso.name}")
+    estensione = percorso.suffix.lower()
+    modulo = FORMATI.get(estensione)
+    if modulo is None:
+        accettati = ", ".join(sorted(FORMATI))
+        raise ExtractionError(
+            f"Formato «{estensione or 'senza estensione'}» non supportato. Formati accettati: {accettati}."
+        )
+    return importlib.import_module(modulo).extract(percorso)

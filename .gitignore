@@ -32,3 +32,6 @@ models/
 # Impostazioni locali di Claude Code
 .claude/settings.local.json
 .venv_py315/
+
+# Libri e documenti privati usati nei test (non condividere)
+tests/dati_privati/

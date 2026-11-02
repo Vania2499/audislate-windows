@@ -1,0 +1,156 @@
+"""Funzioni condivise dagli estrattori di testo semplice (TXT e MD).
+
+Qui si ESTRAE soltanto: nessuna pulizia del testo (Fase 2).
+"""
+from __future__ import annotations
+
+import codecs
+from dataclasses import dataclass
+from pathlib import Path
+
+from charset_normalizer import from_bytes
+
+from .modelli import Chapter, ExtractionError
+
+SOGLIA_TESTO_INIZIALE = 500  # caratteri: oltre, il testo prima del primo titolo è "incerto"
+DIM_BLOCCO = 20000  # caratteri circa per blocco quando non ci sono titoli
+
+_BOM = [
+    (codecs.BOM_UTF32_LE, "utf-32"),  # prima di UTF-16: BOM_UTF32_LE inizia come BOM_UTF16_LE
+    (codecs.BOM_UTF32_BE, "utf-32"),
+    (codecs.BOM_UTF8, "utf-8-sig"),
+    (codecs.BOM_UTF16_LE, "utf-16"),
+    (codecs.BOM_UTF16_BE, "utf-16"),
+]
+
+
+@dataclass
+class TitoloRilevato:
+    inizio: int  # indice (da 0) della riga del titolo
+    fine: int  # indice della prima riga dopo il titolo
+    titolo: str
+    incerto: bool = False
+    motivo: str = ""
+
+
+def leggi_byte(percorso: Path) -> bytes:
+    try:
+        return percorso.read_bytes()
+    except FileNotFoundError:
+        raise ExtractionError(f"File non trovato: {percorso.name}") from None
+    except OSError as e:
+        raise ExtractionError(f"Impossibile leggere il file «{percorso.name}»: {e.strerror or e}") from None
+
+
+def decodifica(dati: bytes, nome: str) -> tuple[str, str]:
+    """Restituisce (testo, nome della codifica). Errore chiaro se non è testo leggibile."""
+    for bom, codifica in _BOM:
+        if dati.startswith(bom):
+            try:
+                return dati.decode(codifica), codifica
+            except UnicodeDecodeError:
+                raise ExtractionError(f"Il file «{nome}» ha una codifica non valida.") from None
+
+    if b"\x00" in dati:
+        # Testo UTF-16/32 senza BOM, oppure file binario.
+        m = from_bytes(dati).best()
+        if m is not None and m.encoding.startswith(("utf_16", "utf_32")):
+            return str(m), m.encoding
+        raise ExtractionError(f"Il file «{nome}» non sembra un file di testo.")
+
+    try:
+        return dati.decode("utf-8"), "utf-8"
+    except UnicodeDecodeError:
+        pass
+
+    m = from_bytes(dati).best()
+    if m is not None:
+        return str(m), m.encoding
+    try:
+        return dati.decode("cp1252"), "cp1252"
+    except UnicodeDecodeError:
+        raise ExtractionError(
+            f"Non riesco a riconoscere la codifica del file «{nome}». "
+            "Salvalo come UTF-8 e riprova."
+        ) from None
+
+
+def avviso_codifica(codifica: str) -> list[str]:
+    if codifica.lower().replace("_", "-") in ("utf-8", "utf-8-sig", "ascii"):
+        return []
+    return [f"Codifica del file rilevata: {codifica}. Controlla che accenti e apostrofi siano corretti."]
+
+
+def a_righe(testo: str) -> list[str]:
+    return testo.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+
+
+def costruisci_capitoli(righe: list[str], titoli: list[TitoloRilevato], prefisso: str) -> list[Chapter]:
+    """Capitoli = testo tra un titolo e il successivo. Il testo prima del primo titolo
+    diventa un capitolo di tipo "altro". Nessuna riga viene scartata."""
+    n = len(righe)
+    capitoli: list[Chapter] = []
+    primo = titoli[0].inizio if titoli else n
+
+    iniziale = "\n".join(righe[:primo]).strip()
+    if iniziale:
+        lungo = len(iniziale) > SOGLIA_TESTO_INIZIALE
+        capitoli.append(Chapter(
+            "Testo iniziale", iniziale, 0, f"{prefisso}:righe 1-{primo}", tipo="altro",
+            incerto=lungo,
+            motivo_incerto="Testo lungo prima del primo titolo" if lungo else "",
+        ))
+
+    for k, t in enumerate(titoli):
+        fine = titoli[k + 1].inizio if k + 1 < len(titoli) else n
+        testo = "\n".join(righe[t.fine:fine]).strip()
+        incerto, motivo = t.incerto, t.motivo
+        if not testo:
+            motivo = f"{motivo}; capitolo senza testo" if motivo else "Capitolo senza testo"
+            incerto = True
+        capitoli.append(Chapter(
+            t.titolo, testo, len(capitoli), f"{prefisso}:righe {t.inizio + 1}-{fine}",
+            incerto=incerto, motivo_incerto=motivo,
+        ))
+    return capitoli
+
+
+def dividi_in_blocchi(righe: list[str], dimensione: int) -> list[tuple[int, int]]:
+    """Intervalli di righe [a, b) di circa `dimensione` caratteri, tagliati tra paragrafi.
+    Un paragrafo più lungo di `dimensione` resta intero (nessun taglio a metà frase)."""
+    n = len(righe)
+    paragrafi: list[tuple[int, int]] = []
+    inizio = i = 0
+    while i < n:
+        while i < n and righe[i].strip():
+            i += 1
+        while i < n and not righe[i].strip():
+            i += 1
+        paragrafi.append((inizio, i))
+        inizio = i
+
+    blocchi: list[tuple[int, int]] = []
+    ini, dim = 0, 0
+    for a, b in paragrafi:
+        d = sum(len(r) + 1 for r in righe[a:b])
+        if dim > 0 and dim + d > dimensione:
+            blocchi.append((ini, a))
+            ini, dim = a, 0
+        dim += d
+    if dim > 0 or not blocchi:
+        blocchi.append((ini, n))
+    return blocchi
+
+
+def capitoli_a_blocchi(righe: list[str], prefisso: str, dimensione: int) -> list[Chapter]:
+    blocchi = [(a, b) for a, b in dividi_in_blocchi(righe, dimensione) if "".join(righe[a:b]).strip()]
+    unico = len(blocchi) == 1
+    return [
+        Chapter(
+            "Testo" if unico else f"Blocco {k}",
+            "\n".join(righe[a:b]).strip(), k - 1, f"{prefisso}:righe {a + 1}-{b}",
+            incerto=not unico,
+            motivo_incerto="" if unico else "Capitoli non trovati: testo diviso in blocchi di dimensione fissa",
+        )
+        for k, (a, b) in enumerate(blocchi, 1)
+    ]
