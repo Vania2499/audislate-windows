@@ -27,4 +27,4 @@ class Book:
     copertina: bytes | None = None
     capitoli: list[Chapter] = field(default_factory=list)
     avvisi: list[str] = field(default_factory=list)  # messaggi in italiano per l'utente
-    metodo_capitoli: str = ""  # titoli | titoli_incerti | blocchi | unico
+    metodo_capitoli: str = ""  # txt/md: titoli | titoli_incerti | blocchi | unico; epub: indice | file_interni

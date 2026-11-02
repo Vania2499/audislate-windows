@@ -12,6 +12,7 @@ FORMATI = {
     ".txt": "extractors.txt",
     ".md": "extractors.md",
     ".markdown": "extractors.md",
+    ".epub": "extractors.epub",
 }
 
 
