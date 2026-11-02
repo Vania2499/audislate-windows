@@ -1,0 +1,137 @@
+{
+  "nome": "int8_lunghi",
+  "variante": "int8",
+  "serie": "lunghi",
+  "noise_scale": 0.667,
+  "noise_scale_w": 0.8,
+  "length_scale": 1.0,
+  "n_frammenti": 17,
+  "sample_rate": 22050,
+  "load_s": 1.8,
+  "synth_s": 66.1,
+  "audio_s": 171.1,
+  "rtf": 0.386,
+  "peak_mem_mb": 480,
+  "sha256_campioni": "86b7e90994489cf5",
+  "frammenti": [
+    {
+      "i": 1,
+      "car": 33,
+      "inizio": 0.0,
+      "fine": 2.75,
+      "testo": "Capitolo XIV. Il viaggio a Torino"
+    },
+    {
+      "i": 2,
+      "car": 259,
+      "inizio": 2.75,
+      "fine": 20.51,
+      "testo": "Nel 1861, subito dopo la proclamazione del Regno d'Italia, Torino contava circa 204.715 abitanti e ferveva di iniziative. Il dott. Rossi, insieme al prof. Bianchi, arrivò in città il 15 marzo alle ore 8:30, con due bauli, tre casse di libri, un cappello, ecc."
+    },
+    {
+      "i": 3,
+      "car": 106,
+      "inizio": 20.51,
+      "fine": 27.14,
+      "testo": "Poi si fermarono a riposare in una locanda di via Po, al numero 27, dove pagarono 3,50 lire per la stanza."
+    },
+    {
+      "i": 4,
+      "car": 96,
+      "inizio": 27.14,
+      "fine": 32.14,
+      "testo": "«Siete sicuri di voler partire così presto?» domandò l'oste, asciugandosi le mani sul grembiule."
+    },
+    {
+      "i": 5,
+      "car": 187,
+      "inizio": 32.14,
+      "fine": 43.0,
+      "testo": "«Sì,» rispose il dottore, «il treno per Milano parte alle 6:15 e non possiamo perderlo. Nel 1998, quando ero ancora uno studente, ho perso un treno simile e non me lo sono mai perdonato.»"
+    },
+    {
+      "i": 6,
+      "car": 171,
+      "inizio": 43.0,
+      "fine": 52.35,
+      "testo": "«Allora buon viaggio,» disse l'oste. «Ma ricordate: il 2 giugno, di solito, le strade sono piene di gente, e la sig.ra Verdi, che gestisce la stazione, non ama i ritardi.»"
+    },
+    {
+      "i": 7,
+      "car": 72,
+      "inizio": 52.35,
+      "fine": 55.95,
+      "testo": "Il professore sorrise, prese la valigia e uscì nella nebbia del mattino."
+    },
+    {
+      "i": 8,
+      "car": 290,
+      "inizio": 55.95,
+      "fine": 71.06,
+      "testo": "Camminarono per circa 2 km lungo il fiume, parlando del libro che avrebbero scritto insieme, un'opera in 3 volumi che avrebbe raccontato la storia del Piemonte dal 1700 fino ai giorni nostri, con particolare attenzione alle famiglie nobili, ai mercanti, agli artigiani e a tutti coloro che,"
+    },
+    {
+      "i": 9,
+      "car": 295,
+      "inizio": 71.06,
+      "fine": 86.85,
+      "testo": "pur senza lasciare un nome nei documenti ufficiali, avevano contribuito con il loro lavoro quotidiano, paziente e spesso dimenticato, a costruire la città che ora si apriva davanti ai loro occhi, grigia e luminosa insieme, sotto un cielo che prometteva pioggia ma che, almeno per quella mattina,"
+    },
+    {
+      "i": 10,
+      "car": 32,
+      "inizio": 86.85,
+      "fine": 88.77,
+      "testo": "si limitava a una lieve foschia."
+    },
+    {
+      "i": 11,
+      "car": 232,
+      "inizio": 88.77,
+      "fine": 101.56,
+      "testo": "Alla stazione, il capotreno controllò i biglietti: costavano 12 lire ciascuno, ossia il 40% in più rispetto all'anno precedente. «È un furto!» esclamò il dott. Rossi. «No, è il progresso,» replicò il capotreno con un sorriso stanco."
+    },
+    {
+      "i": 12,
+      "car": 236,
+      "inizio": 101.56,
+      "fine": 115.97,
+      "testo": "Il convoglio partì puntuale alle 6:15. Il paesaggio scorreva fuori dal finestrino: campi, cascine, piccoli paesi con il campanile e la piazza. Il prof. Bianchi aprì il taccuino e scrisse: «Oggi, 15 marzo 1861, inizia la nostra impresa.»"
+    },
+    {
+      "i": 13,
+      "car": 212,
+      "inizio": 115.97,
+      "fine": 127.42,
+      "testo": "Poi chiuse gli occhi e, cullato dal ritmo regolare delle rotaie, si addormentò, mentre il dottore, accanto a lui, contava a mezza voce i giorni che mancavano alla consegna del primo volume: erano esattamente 365."
+    },
+    {
+      "i": 14,
+      "car": 239,
+      "inizio": 127.42,
+      "fine": 142.04,
+      "testo": "A Milano li attendeva l'editore, il sig. Conti, un uomo basso e vivace che parlava sempre di cifre. «Vi anticipo 500 lire,» disse subito, «e altre 1.200 alla consegna del manoscritto, purché il lavoro sia pronto entro il 31 dicembre 1862.»"
+    },
+    {
+      "i": 15,
+      "car": 233,
+      "inizio": 142.04,
+      "fine": 154.14,
+      "testo": "Il dottore esitò, poi chiese: «E se avessimo bisogno di più tempo?» «Allora,» rispose l'editore, sistemandosi gli occhiali, «dovrete spiegarlo alla signora Conti, che è molto più severa di me, e credetemi, non è un'impresa semplice.»"
+    },
+    {
+      "i": 16,
+      "car": 264,
+      "inizio": 154.14,
+      "fine": 167.91,
+      "testo": "Risero tutti e tre, e il contratto fu firmato quella sera stessa, alla luce di una lampada a olio, mentre fuori cominciava finalmente a piovere, una pioggia sottile e ostinata che durò fino all'alba e che i due studiosi ricordarono per tutta la vita come il primo,"
+    },
+    {
+      "i": 17,
+      "car": 59,
+      "inizio": 167.91,
+      "fine": 171.14,
+      "testo": "vero segno che il loro lungo lavoro era davvero cominciato."
+    }
+  ]
+}

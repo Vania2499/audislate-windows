@@ -1,0 +1,326 @@
+{
+  "nome": "float32_corti_ns0.5_nsw0.6",
+  "variante": "fp32",
+  "serie": "corti",
+  "noise_scale": 0.5,
+  "noise_scale_w": 0.6,
+  "length_scale": 1.0,
+  "n_frammenti": 44,
+  "sample_rate": 22050,
+  "load_s": 0.9,
+  "synth_s": 15.6,
+  "audio_s": 164.0,
+  "rtf": 0.095,
+  "peak_mem_mb": 314,
+  "sha256_campioni": "59bdfd32dda296bd",
+  "frammenti": [
+    {
+      "i": 1,
+      "car": 13,
+      "inizio": 0.0,
+      "fine": 1.53,
+      "testo": "Capitolo XIV."
+    },
+    {
+      "i": 2,
+      "car": 19,
+      "inizio": 1.53,
+      "fine": 2.66,
+      "testo": "Il viaggio a Torino"
+    },
+    {
+      "i": 3,
+      "car": 58,
+      "inizio": 2.66,
+      "fine": 6.65,
+      "testo": "Nel 1861, subito dopo la proclamazione del Regno d'Italia,"
+    },
+    {
+      "i": 4,
+      "car": 62,
+      "inizio": 6.65,
+      "fine": 11.39,
+      "testo": "Torino contava circa 204.715 abitanti e ferveva di iniziative."
+    },
+    {
+      "i": 5,
+      "car": 8,
+      "inizio": 11.39,
+      "fine": 12.13,
+      "testo": "Il dott."
+    },
+    {
+      "i": 6,
+      "car": 23,
+      "inizio": 12.13,
+      "fine": 13.35,
+      "testo": "Rossi, insieme al prof."
+    },
+    {
+      "i": 7,
+      "car": 104,
+      "inizio": 13.35,
+      "fine": 19.75,
+      "testo": "Bianchi, arrivò in città il 15 marzo alle ore 8:30, con due bauli, tre casse di libri, un cappello, ecc."
+    },
+    {
+      "i": 8,
+      "car": 106,
+      "inizio": 19.75,
+      "fine": 26.22,
+      "testo": "Poi si fermarono a riposare in una locanda di via Po, al numero 27, dove pagarono 3,50 lire per la stanza."
+    },
+    {
+      "i": 9,
+      "car": 96,
+      "inizio": 26.22,
+      "fine": 31.1,
+      "testo": "«Siete sicuri di voler partire così presto?» domandò l'oste, asciugandosi le mani sul grembiule."
+    },
+    {
+      "i": 10,
+      "car": 87,
+      "inizio": 31.1,
+      "fine": 36.04,
+      "testo": "«Sì,» rispose il dottore, «il treno per Milano parte alle 6:15 e non possiamo perderlo."
+    },
+    {
+      "i": 11,
+      "car": 99,
+      "inizio": 36.04,
+      "fine": 41.64,
+      "testo": "Nel 1998, quando ero ancora uno studente, ho perso un treno simile e non me lo sono mai perdonato.»"
+    },
+    {
+      "i": 12,
+      "car": 36,
+      "inizio": 41.64,
+      "fine": 43.47,
+      "testo": "«Allora buon viaggio,» disse l'oste."
+    },
+    {
+      "i": 13,
+      "car": 69,
+      "inizio": 43.47,
+      "fine": 47.28,
+      "testo": "«Ma ricordate: il 2 giugno, di solito, le strade sono piene di gente,"
+    },
+    {
+      "i": 14,
+      "car": 64,
+      "inizio": 47.28,
+      "fine": 50.86,
+      "testo": "e la sig.ra Verdi, che gestisce la stazione, non ama i ritardi.»"
+    },
+    {
+      "i": 15,
+      "car": 72,
+      "inizio": 50.86,
+      "fine": 54.41,
+      "testo": "Il professore sorrise, prese la valigia e uscì nella nebbia del mattino."
+    },
+    {
+      "i": 16,
+      "car": 92,
+      "inizio": 54.41,
+      "fine": 59.24,
+      "testo": "Camminarono per circa 2 km lungo il fiume, parlando del libro che avrebbero scritto insieme,"
+    },
+    {
+      "i": 17,
+      "car": 98,
+      "inizio": 59.24,
+      "fine": 64.11,
+      "testo": "un'opera in 3 volumi che avrebbe raccontato la storia del Piemonte dal 1700 fino ai giorni nostri,"
+    },
+    {
+      "i": 18,
+      "car": 98,
+      "inizio": 64.11,
+      "fine": 68.98,
+      "testo": "con particolare attenzione alle famiglie nobili, ai mercanti, agli artigiani e a tutti coloro che,"
+    },
+    {
+      "i": 19,
+      "car": 51,
+      "inizio": 68.98,
+      "fine": 71.39,
+      "testo": "pur senza lasciare un nome nei documenti ufficiali,"
+    },
+    {
+      "i": 20,
+      "car": 81,
+      "inizio": 71.39,
+      "fine": 75.47,
+      "testo": "avevano contribuito con il loro lavoro quotidiano, paziente e spesso dimenticato,"
+    },
+    {
+      "i": 21,
+      "car": 88,
+      "inizio": 75.47,
+      "fine": 79.99,
+      "testo": "a costruire la città che ora si apriva davanti ai loro occhi, grigia e luminosa insieme,"
+    },
+    {
+      "i": 22,
+      "car": 105,
+      "inizio": 79.99,
+      "fine": 84.85,
+      "testo": "sotto un cielo che prometteva pioggia ma che, almeno per quella mattina, si limitava a una lieve foschia."
+    },
+    {
+      "i": 23,
+      "car": 78,
+      "inizio": 84.85,
+      "fine": 89.38,
+      "testo": "Alla stazione, il capotreno controllò i biglietti: costavano 12 lire ciascuno,"
+    },
+    {
+      "i": 24,
+      "car": 49,
+      "inizio": 89.38,
+      "fine": 92.2,
+      "testo": "ossia il 40% in più rispetto all'anno precedente."
+    },
+    {
+      "i": 25,
+      "car": 30,
+      "inizio": 92.2,
+      "fine": 94.17,
+      "testo": "«È un furto!» esclamò il dott."
+    },
+    {
+      "i": 26,
+      "car": 6,
+      "inizio": 94.17,
+      "fine": 94.61,
+      "testo": "Rossi."
+    },
+    {
+      "i": 27,
+      "car": 65,
+      "inizio": 94.61,
+      "fine": 97.81,
+      "testo": "«No, è il progresso,» replicò il capotreno con un sorriso stanco."
+    },
+    {
+      "i": 28,
+      "car": 38,
+      "inizio": 97.81,
+      "fine": 100.17,
+      "testo": "Il convoglio partì puntuale alle 6:15."
+    },
+    {
+      "i": 29,
+      "car": 103,
+      "inizio": 100.17,
+      "fine": 105.78,
+      "testo": "Il paesaggio scorreva fuori dal finestrino: campi, cascine, piccoli paesi con il campanile e la piazza."
+    },
+    {
+      "i": 30,
+      "car": 8,
+      "inizio": 105.78,
+      "fine": 106.33,
+      "testo": "Il prof."
+    },
+    {
+      "i": 31,
+      "car": 84,
+      "inizio": 106.33,
+      "fine": 111.82,
+      "testo": "Bianchi aprì il taccuino e scrisse: «Oggi, 15 marzo 1861, inizia la nostra impresa.»"
+    },
+    {
+      "i": 32,
+      "car": 98,
+      "inizio": 111.82,
+      "fine": 116.5,
+      "testo": "Poi chiuse gli occhi e, cullato dal ritmo regolare delle rotaie, si addormentò, mentre il dottore,"
+    },
+    {
+      "i": 33,
+      "car": 113,
+      "inizio": 116.5,
+      "fine": 123.2,
+      "testo": "accanto a lui, contava a mezza voce i giorni che mancavano alla consegna del primo volume: erano esattamente 365."
+    },
+    {
+      "i": 34,
+      "car": 40,
+      "inizio": 123.2,
+      "fine": 125.2,
+      "testo": "A Milano li attendeva l'editore, il sig."
+    },
+    {
+      "i": 35,
+      "car": 58,
+      "inizio": 125.2,
+      "fine": 128.4,
+      "testo": "Conti, un uomo basso e vivace che parlava sempre di cifre."
+    },
+    {
+      "i": 36,
+      "car": 83,
+      "inizio": 128.4,
+      "fine": 133.24,
+      "testo": "«Vi anticipo 500 lire,» disse subito, «e altre 1.200 alla consegna del manoscritto,"
+    },
+    {
+      "i": 37,
+      "car": 55,
+      "inizio": 133.24,
+      "fine": 136.98,
+      "testo": "purché il lavoro sia pronto entro il 31 dicembre 1862.»"
+    },
+    {
+      "i": 38,
+      "car": 67,
+      "inizio": 136.98,
+      "fine": 140.41,
+      "testo": "Il dottore esitò, poi chiese: «E se avessimo bisogno di più tempo?»"
+    },
+    {
+      "i": 39,
+      "car": 94,
+      "inizio": 140.41,
+      "fine": 144.73,
+      "testo": "«Allora,» rispose l'editore, sistemandosi gli occhiali, «dovrete spiegarlo alla signora Conti,"
+    },
+    {
+      "i": 40,
+      "car": 70,
+      "inizio": 144.73,
+      "fine": 148.23,
+      "testo": "che è molto più severa di me, e credetemi, non è un'impresa semplice.»"
+    },
+    {
+      "i": 41,
+      "car": 65,
+      "inizio": 148.23,
+      "fine": 151.45,
+      "testo": "Risero tutti e tre, e il contratto fu firmato quella sera stessa,"
+    },
+    {
+      "i": 42,
+      "car": 78,
+      "inizio": 151.45,
+      "fine": 155.16,
+      "testo": "alla luce di una lampada a olio, mentre fuori cominciava finalmente a piovere,"
+    },
+    {
+      "i": 43,
+      "car": 119,
+      "inizio": 155.16,
+      "fine": 160.86,
+      "testo": "una pioggia sottile e ostinata che durò fino all'alba e che i due studiosi ricordarono per tutta la vita come il primo,"
+    },
+    {
+      "i": 44,
+      "car": 59,
+      "inizio": 160.86,
+      "fine": 164.02,
+      "testo": "vero segno che il loro lungo lavoro era davvero cominciato."
+    }
+  ]
+}
