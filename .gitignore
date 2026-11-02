@@ -31,3 +31,4 @@ models/
 
 # Impostazioni locali di Claude Code
 .claude/settings.local.json
+.venv_py315/
