@@ -1,6 +1,6 @@
-"""Preparazione del testo: 2a quali capitoli leggere e pulizia di base, 2b rimozioni prudenti.
+"""Preparazione del testo: 2a quali capitoli leggere e pulizia di base, 2b rimozioni prudenti, 2c abbreviazioni.
 
-Le regole successive (abbreviazioni, numeri, punteggiatura, spezzoni) si aggiungono qui come passi separati.
+Le regole successive (numeri, punteggiatura, spezzoni) si aggiungono qui come passi separati.
 Il capitolo originale non viene mai modificato.
 """
 from __future__ import annotations
@@ -9,6 +9,7 @@ from extractors.modelli import Book, Chapter
 
 from .base import in_paragrafi, normalizza_unicode
 from .md import md_a_testo
+from .abbreviazioni import espandi_abbreviazioni
 from .modelli import Opzioni, PreparedBook, PreparedChapter, Rapporto
 from .rimozioni import rimuovi_prudente
 
@@ -42,6 +43,8 @@ def prepara_capitolo(c: Chapter, opzioni: Opzioni | None = None) -> PreparedChap
             paragrafi = rimuovi_prudente(paragrafi, rapporto, opzioni.regole_disattive)
             if not paragrafi:
                 letto, motivo = False, "Dopo le rimozioni non resta testo"
+            else:
+                paragrafi = espandi_abbreviazioni(paragrafi, rapporto, opzioni.regole_disattive)
     return PreparedChapter(
         titolo=c.titolo, ordine=c.ordine, origine=c.origine, tipo=c.tipo, incerto=c.incerto, letto=letto,
         motivo_esclusione=motivo, paragrafi=paragrafi, rapporto=rapporto, car_originali=len(c.testo),
