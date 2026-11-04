@@ -22,6 +22,7 @@ from .modelli import Book, Chapter, ExtractionError
 MAX_DECOMPRESSO = 500 * 1024 * 1024  # protezione dagli archivi "bomba"
 SOGLIA_FILE_CORTO = 500  # caratteri: file senza titolo più corto di così si unisce al precedente
 COPERTURA_MIN = 0.5  # quota minima di testo coperta dall'indice, altrimenti indice insufficiente
+SOGLIA_TITOLO_BREVE = 100  # caratteri: sotto, un capitolo seguito da un capitolo vero è un probabile titolo di parte
 
 _DC = "{http://purl.org/dc/elements/1.1/}"
 _XHTML = {"application/xhtml+xml", "text/html"}
@@ -412,6 +413,25 @@ def _capitoli_da_file(docs: list[_Doc], guide) -> list[_Cap]:
     return caps
 
 
+def _marca_titoli_brevi(caps: list[_Cap]) -> None:
+    """Capitoli di tipo "capitolo" sotto SOGLIA_TITOLO_BREVE caratteri, in serie e seguiti da un capitolo
+    normale (es. pagine con il titolo di una parte): diventano "frontespizio", incerti. Il testo resta."""
+    lung = [len("\n\n".join(c.paras).strip()) for c in caps]
+    i = 0
+    while i < len(caps):
+        if caps[i].tipo != "capitolo" or lung[i] >= SOGLIA_TITOLO_BREVE:
+            i += 1
+            continue
+        j = i
+        while j < len(caps) and caps[j].tipo == "capitolo" and lung[j] < SOGLIA_TITOLO_BREVE:
+            j += 1
+        if j < len(caps) and caps[j].tipo == "capitolo":  # la serie finisce su un capitolo normale
+            for c in caps[i:j]:
+                c.tipo = "frontespizio"
+                c.motivi.append("Capitolo molto breve prima di un capitolo vero: probabile titolo di parte")
+        i = j
+
+
 # ---------- punto d'ingresso ----------
 
 def extract(percorso: str | Path) -> Book:
@@ -489,6 +509,7 @@ def _estrai(zz: _Zip, percorso: Path) -> Book:
         avvisi.append("Indice del libro assente o insufficiente: capitoli ricavati dai file interni. "
                       "Controllali prima di convertire.")
 
+    _marca_titoli_brevi(caps)
     capitoli = []
     for c in caps:
         testo = "\n\n".join(c.paras).strip()

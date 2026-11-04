@@ -235,6 +235,30 @@ def test_indici_di_fine_libro_riconosciuti_senza_cancellare_testo(tmp_path):
     assert all("Paragrafo 2" in c.testo for c in book.capitoli)  # nulla eliminato
 
 
+def test_titoli_di_parte_brevi_diventano_frontespizio(tmp_path):
+    docs = [
+        ("t0.xhtml", "x", "<h1>Libro primo</h1>", None),    # serie di due brevi...
+        ("p1.xhtml", "x", "<h1>Parte I</h1>", None),
+        ("c1.xhtml", "x", par(3, "Uno"), None),             # ...seguita da un capitolo vero
+        ("c2.xhtml", "x", par(3, "Due"), None),
+        ("p2.xhtml", "x", "<h1>Parte II</h1>", None),
+        ("c3.xhtml", "x", par(3, "Tre"), None),
+        ("breve.xhtml", "x", "<p>Nota breve.</p>", None),   # seguito da un indice: non è un titolo di parte
+        ("ind.xhtml", "x", par(3, "Nomi"), None),
+        ("fine.xhtml", "x", "<p>Fine.</p>", None),          # ultimo: nessun capitolo dopo, resta com'è
+    ]
+    etichette = ["Libro primo", "Parte I", "Uno", "Due", "Parte II", "Tre", "Breve", "Indice dei nomi", "Fine"]
+    toc = [(d[0], e) for d, e in zip(docs, etichette)]
+    book = epub.extract(crea_epub(tmp_path, docs, toc))
+    assert [c.tipo for c in book.capitoli] == [
+        "frontespizio", "frontespizio", "capitolo", "capitolo", "frontespizio", "capitolo",
+        "capitolo", "indice", "capitolo"]
+    for k in (0, 1, 4):
+        assert book.capitoli[k].incerto and "titolo di parte" in book.capitoli[k].motivo_incerto
+    assert book.capitoli[1].testo == "Parte I"  # il testo non viene eliminato
+    assert not book.capitoli[6].incerto and not book.capitoli[8].incerto
+
+
 def test_tipo_dal_nome_del_file_e_incerto(tmp_path):
     docs = [("cover.xhtml", "x", "<p>Pagina</p>", None), ("c1.xhtml", "x", par(3), None),
             ("c2.xhtml", "x", par(3), None)]
