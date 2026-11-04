@@ -35,6 +35,9 @@ TIPI_DA_TITOLO = [
 ]
 
 
+MOTIVO_TIPO_DA_TITOLO = "Tipo dedotto dal titolo"
+
+
 def tipo_da_titolo(titolo: str) -> str:
     """Tipo dedotto dal titolo («indice», «note»...), stringa vuota se il titolo non lo indica."""
     t = titolo.strip().rstrip(".:;").strip()
@@ -131,12 +134,16 @@ def costruisci_capitoli(righe: list[str], titoli: list[TitoloRilevato], prefisso
         fine = titoli[k + 1].inizio if k + 1 < len(titoli) else n
         testo = "\n".join(righe[t.fine:fine]).strip()
         incerto, motivo = t.incerto, t.motivo
+        tipo = tipo_da_titolo(t.titolo)  # «Indice dei Capitoli», «Note»...: come per EPUB e PDF
+        if tipo:
+            motivo = f"{motivo}; {MOTIVO_TIPO_DA_TITOLO}" if motivo else MOTIVO_TIPO_DA_TITOLO
+            incerto = True
         if not testo:
             motivo = f"{motivo}; capitolo senza testo" if motivo else "Capitolo senza testo"
             incerto = True
         capitoli.append(Chapter(
             t.titolo, testo, len(capitoli), f"{prefisso}:righe {t.inizio + 1}-{fine}",
-            incerto=incerto, motivo_incerto=motivo,
+            tipo=tipo or "capitolo", incerto=incerto, motivo_incerto=motivo,
         ))
     return capitoli
 

@@ -17,7 +17,7 @@ from docx.text.paragraph import Paragraph
 from lxml import etree
 
 from .comuni import (
-    DIM_BLOCCO, TitoloRilevato, capitoli_a_blocchi, costruisci_capitoli, dividi_capitoli_lunghi, leggi_byte,
+    DIM_BLOCCO, MOTIVO_TIPO_DA_TITOLO, TitoloRilevato, capitoli_a_blocchi, costruisci_capitoli, dividi_capitoli_lunghi, leggi_byte,
 )
 from .modelli import Book, ExtractionError
 
@@ -191,7 +191,9 @@ def extract(percorso: str | Path) -> Book:
         for c in book.capitoli:
             m = re.match(r"docx:righe (\d+)-", c.origine)
             if m and int(m.group(1)) in inizi_indice:
-                c.tipo = "indice"
+                c.tipo = "indice"  # deciso dallo stile del documento: certo, non dedotto dal titolo
+                motivi = [x for x in c.motivo_incerto.split("; ") if x and x != MOTIVO_TIPO_DA_TITOLO]
+                c.motivo_incerto, c.incerto = "; ".join(motivi), bool(motivi)
         book.metodo_capitoli = "titoli"
 
     for c in book.capitoli:
