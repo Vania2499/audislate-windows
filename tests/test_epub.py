@@ -224,6 +224,17 @@ def test_tipo_dal_titolo_con_punto_finale_e_maiuscolo(tmp_path):
     assert book.capitoli[0].incerto and book.capitoli[2].incerto
 
 
+def test_indici_di_fine_libro_riconosciuti_senza_cancellare_testo(tmp_path):
+    etichette = ["Capitolo uno", "INDICE DEI NOMI", "Indice del volume.", "INDICI", "Indice delle cose perdute"]
+    docs = [(f"f{i}.xhtml", "x", par(3, f"Doc{i}"), None) for i in range(len(etichette))]
+    toc = [(d[0], e) for d, e in zip(docs, etichette)]
+    book = epub.extract(crea_epub(tmp_path, docs, toc))
+    assert [c.tipo for c in book.capitoli] == ["capitolo", "indice", "indice", "indice", "capitolo"]
+    assert all("dedotto dal titolo" in c.motivo_incerto for c in book.capitoli[1:4])
+    assert not book.capitoli[0].incerto and not book.capitoli[4].incerto  # «Indice delle cose perdute» è un titolo normale
+    assert all("Paragrafo 2" in c.testo for c in book.capitoli)  # nulla eliminato
+
+
 def test_tipo_dal_nome_del_file_e_incerto(tmp_path):
     docs = [("cover.xhtml", "x", "<p>Pagina</p>", None), ("c1.xhtml", "x", par(3), None),
             ("c2.xhtml", "x", par(3), None)]

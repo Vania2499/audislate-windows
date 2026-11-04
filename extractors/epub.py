@@ -46,7 +46,12 @@ _TIPO_GUIDE = {
     "acknowledgements": "altro", "acknowledgments": "altro", "bibliography": "altro",
 }
 _TIPO_TITOLO = [
-    (re.compile(r"(indice|sommario|indice dei contenuti|table of contents|contents)", re.I), "indice"),
+    # «indice», «indici», «sommario» e gli indici di fine libro (nomi, luoghi, volume...). Non il solo «index».
+    (re.compile(
+        r"(indic[ei]|sommario|table of contents|contents|"
+        r"indice (dei contenuti|dei capitoli|generale|analitico|del volume|del libro|dell['’]opera|"
+        r"dei nomi|dei luoghi|dei nomi e dei luoghi|dei nomi e delle cose notevoli|"
+        r"delle illustrazioni|delle tavole|degli autori))", re.I), "indice"),
     (re.compile(r"(copertina|cover)", re.I), "copertina"),
     (re.compile(r"(frontespizio|title ?page)", re.I), "frontespizio"),
     (re.compile(r"(note|note al testo|note dell'autore|notes|endnotes|footnotes)", re.I), "note"),
