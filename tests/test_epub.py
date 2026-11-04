@@ -302,6 +302,58 @@ def test_tipo_dal_nome_del_file_e_incerto(tmp_path):
     assert "nome del file" in book.capitoli[0].motivo_incerto
 
 
+# ---------- file molto lunghi (solo senza indice valido) ----------
+
+def grande(n):
+    """n paragrafi da circa 1.000 caratteri."""
+    return "".join(f"<p>{(FRASE * 20)[:1000]} P{i}.</p>" for i in range(n))
+
+
+def _lunghi_epub(tmp_path, **kw):
+    docs = [
+        ("a.xhtml", "x", "<h1>Alfa</h1>" + grande(30) + "<h2>Beta</h2>" + grande(30) + "<h2>Gamma</h2>" + grande(30), None),
+        ("b.xhtml", "x", grande(90), None),                      # nessun titolo interno
+        ("c.xhtml", "x", "<h1>Solo</h1>" + grande(90), None),    # un solo titolo
+        ("d.xhtml", "x", "<h1>Normale</h1>" + grande(60), None),  # lungo ma sotto soglia
+    ]
+    return docs, crea_epub(tmp_path, docs, None, formato="ncx", **kw)
+
+
+def test_file_molto_lunghi_divisi_senza_indice(tmp_path):
+    docs, p = _lunghi_epub(tmp_path)
+    book = epub.extract(p)
+    assert book.metodo_capitoli == "file_interni"
+    titoli = [c.titolo for c in book.capitoli]
+    assert titoli == ["Alfa", "Beta", "Gamma",
+                      "Senza titolo – Parte 1", "Senza titolo – Parte 2", "Senza titolo – Parte 3",
+                      "Solo – Parte 1", "Solo – Parte 2", "Solo – Parte 3", "Normale"]
+    alfa, beta, gamma, b1, b2, b3, s1, s2, s3, norm = book.capitoli
+    assert "ai titoli interni" in alfa.motivo_incerto and "ai titoli interni" in gamma.motivo_incerto
+    assert all("confini di paragrafo" in c.motivo_incerto for c in (b1, b2, b3, s1, s2, s3))
+    assert "confini di paragrafo" not in norm.motivo_incerto  # sotto soglia: intero
+    assert all(len(c.testo) <= 41_000 for c in (b1, b2, b3, s1, s2, s3))  # parti da circa 40.000
+    assert all(c.incerto for c in book.capitoli)
+    # nulla perso: la somma dei caratteri non-spazio coincide con i file
+    assert not any("Controllo caratteri" in a for a in book.avvisi)
+    assert sum(conta(c.testo) for c in book.capitoli) == sum(conta(BeautifulSoup(xhtml("x", d[2]), "lxml").body.get_text())
+                                                             for d in docs)
+    assert book.capitoli[3].origine.startswith("epub:b.xhtml[paragrafi 1-")
+
+
+def test_con_indice_valido_i_capitoli_lunghi_non_si_dividono(tmp_path):
+    docs = [("a.xhtml", "x", "<h1>Uno</h1>" + grande(90), None), ("b.xhtml", "x", "<h1>Due</h1>" + par(), None)]
+    book = epub.extract(crea_epub(tmp_path, docs, [("a.xhtml", "Uno"), ("b.xhtml", "Due")]))
+    assert book.metodo_capitoli == "indice"
+    assert [c.titolo for c in book.capitoli] == ["Uno", "Due"]  # il capitolo da circa 90.000 resta intero
+
+
+def test_capitolo_non_di_tipo_capitolo_non_si_divide(tmp_path):
+    docs = [("a.xhtml", "x", "<h1>NOTE.</h1>" + grande(90), None), ("b.xhtml", "x", par(12), None)]
+    book = epub.extract(crea_epub(tmp_path, docs, None, formato="ncx"))
+    assert [c.titolo for c in book.capitoli] == ["NOTE.", "Senza titolo"]
+    assert book.capitoli[0].tipo == "note"
+
+
 # ---------- copertina e metadati ----------
 
 def _png():

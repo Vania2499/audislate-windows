@@ -22,6 +22,8 @@ from .modelli import Book, Chapter, ExtractionError
 MAX_DECOMPRESSO = 500 * 1024 * 1024  # protezione dagli archivi "bomba"
 SOGLIA_FILE_CORTO = 500  # caratteri: file senza titolo più corto di così si unisce al precedente
 COPERTURA_MIN = 0.5  # quota minima di testo coperta dall'indice, altrimenti indice insufficiente
+SOGLIA_LUNGO = 80_000  # caratteri: un capitolo "capitolo" più lungo si divide (solo senza indice valido)
+DIM_PARTE = 40_000  # caratteri circa per parte quando mancano i titoli interni
 TITOLO_MANCANTE = "Senza titolo"
 SOGLIA_TITOLO_BREVE = 100  # caratteri: sotto, un capitolo seguito da un capitolo vero è un probabile titolo di parte
 
@@ -79,6 +81,7 @@ class _Doc:
     epub_types: list[str]
     is_nav: bool
     ref: int  # caratteri non-spazio secondo un conteggio indipendente (get_text)
+    titoli: list[tuple[int, str]] = field(default_factory=list)  # h1-h3: (indice del paragrafo, testo)
 
     @property
     def n(self) -> int:
@@ -251,9 +254,11 @@ def _indice_ncx(opf, zz: _Zip, manifest: dict) -> list[tuple[str, str, str]]:
 
 # ---------- testo dei documenti ----------
 
-def _estrai_testo(corpo: Tag, ancore_cercate: set[str]) -> tuple[list[str], dict[str, int]]:
+def _estrai_testo(corpo: Tag, ancore_cercate: set[str]) -> tuple[list[str], dict[str, int], list[tuple[int, str]]]:
+    """Restituisce (paragrafi, posizione delle ancore, titoli h1-h3 come (indice del paragrafo, testo))."""
     paras: list[str] = []
     pos: dict[str, int] = {}
+    titoli: list[tuple[int, str]] = []
     buf: list[str] = []
 
     def flush():
@@ -279,6 +284,10 @@ def _estrai_testo(corpo: Tag, ancore_cercate: set[str]) -> tuple[list[str], dict
                     flush()
                 for v in trovate:
                     pos.setdefault(v, len(paras))
+                if f.name in ("h1", "h2", "h3"):
+                    t = _collassa(f.get_text())
+                    if t:
+                        titoli.append((len(paras), t))  # il titolo sarà il prossimo paragrafo
                 visita(f)
                 if blocco:
                     flush()
@@ -287,7 +296,7 @@ def _estrai_testo(corpo: Tag, ancore_cercate: set[str]) -> tuple[list[str], dict
 
     visita(corpo)
     flush()
-    return paras, pos
+    return paras, pos, titoli
 
 
 def _tipi_epub(corpo: Tag) -> list[str]:
@@ -308,14 +317,14 @@ def _tipi_epub(corpo: Tag) -> list[str]:
 def _leggi_doc(dati: bytes, path: str, ancore_cercate: set[str], is_nav: bool) -> _Doc:
     soup = _soup(dati)
     corpo = soup.body or soup
-    paras, pos = _estrai_testo(corpo, ancore_cercate)
+    paras, pos, titoli = _estrai_testo(corpo, ancore_cercate)
     h = corpo.find(re.compile(r"^h[1-6]$"))
     t = soup.find("title")
     return _Doc(
         path, paras, pos,
         _collassa(h.get_text()) if h else "",
         _collassa(t.get_text()) if t else "",
-        _tipi_epub(corpo), is_nav, _conta(corpo.get_text()),
+        _tipi_epub(corpo), is_nav, _conta(corpo.get_text()), titoli,
     )
 
 
@@ -440,6 +449,62 @@ def _capitoli_da_file(docs: list[_Doc], guide) -> list[_Cap]:
     return caps
 
 
+def _lung(paras: list[str]) -> int:
+    return sum(len(p) for p in paras) + 2 * max(len(paras) - 1, 0)
+
+
+def _parti_per_paragrafi(paras: list[str]) -> list[tuple[int, int]]:
+    """Intervalli di paragrafi [a, b) di circa DIM_PARTE caratteri. Un paragrafo più lungo resta intero;
+    una coda troppo piccola si unisce alla parte precedente."""
+    parti: list[list[int]] = []
+    inizio, dim = 0, 0
+    for i, p in enumerate(paras):
+        if dim > 0 and dim + len(p) + 2 > DIM_PARTE:
+            parti.append([inizio, i])
+            inizio, dim = i, 0
+        dim += len(p) + 2
+    parti.append([inizio, len(paras)])
+    if len(parti) > 1 and _lung(paras[parti[-1][0]:]) < DIM_PARTE // 4:
+        coda = parti.pop()
+        parti[-1][1] = coda[1]
+    return [(a, b) for a, b in parti]
+
+
+def _dividi_lunghi(caps: list[_Cap]) -> list[_Cap]:
+    """Divide i capitoli "capitolo" oltre SOGLIA_LUNGO: ai titoli interni (h1-h3, se ce ne sono almeno 2);
+    i pezzi ancora troppo lunghi, o i capitoli senza titoli, a confini di paragrafo («<titolo> – Parte N»).
+    Tutte le parti sono incerte. Il testo non viene alterato: solo tagliato tra paragrafi."""
+    out: list[_Cap] = []
+    for c in caps:
+        if c.tipo != "capitolo" or _lung(c.paras) <= SOGLIA_LUNGO:
+            out.append(c)
+            continue
+        titoli = {i: t for i, t in c.doc.titoli if i < len(c.paras)}
+        tagli = sorted(i for i in titoli if i > 0)
+        if len(c.doc.titoli) >= 2 and tagli:
+            bordi = [0] + tagli + [len(c.paras)]
+            pezzi = [(a, b, titoli.get(a, c.titolo), "Capitolo molto lungo diviso ai titoli interni")
+                     for a, b in zip(bordi, bordi[1:])]
+        else:
+            pezzi = [(0, len(c.paras), c.titolo, "")]
+        for a, b, titolo, motivo in pezzi:
+            sotto = c.paras[a:b]
+            if _lung(sotto) > SOGLIA_LUNGO or not motivo:
+                parti = _parti_per_paragrafi(sotto)
+                for n, (x, y) in enumerate(parti, 1):
+                    out.append(_Cap(
+                        f"{titolo} – Parte {n}" if len(parti) > 1 else titolo, sotto[x:y],
+                        [f"{c.origini[0]}[paragrafi {a + x + 1}-{a + y}]"], c.doc, c.tipo,
+                        c.motivi + [("Capitolo molto lungo senza titoli interni: diviso a confini di paragrafo"
+                                     " (circa 40.000 caratteri)") if len(parti) > 1 else ""]))
+            else:
+                out.append(_Cap(titolo, sotto, [f"{c.origini[0]}[paragrafi {a + 1}-{b}]"], c.doc, c.tipo,
+                                c.motivi + [motivo]))
+    for c in out:
+        c.motivi = [m for m in c.motivi if m]
+    return out
+
+
 def _marca_titoli_brevi(caps: list[_Cap]) -> None:
     """Capitoli di tipo "capitolo" sotto SOGLIA_TITOLO_BREVE caratteri, in serie e seguiti da un capitolo
     normale (es. pagine con il titolo di una parte): diventano "frontespizio", incerti. Il testo resta."""
@@ -531,7 +596,7 @@ def _estrai(zz: _Zip, percorso: Path) -> Book:
                 c.motivi.append("Ordine dell'indice diverso da quello dei file")
             avvisi.append("L'ordine dell'indice non coincide con quello dei file: capitoli in ordine di lettura.")
     else:
-        caps = _capitoli_da_file(docs, guide)
+        caps = _dividi_lunghi(_capitoli_da_file(docs, guide))
         metodo = "file_interni"
         avvisi.append("Indice del libro assente o insufficiente: capitoli ricavati dai file interni. "
                       "Controllali prima di convertire.")
