@@ -177,6 +177,124 @@ def test_accenti_e_trattino_a_fine_riga_conservati(tmp_path):
     assert "paro-\nla" in testo  # nessuna unione: è pulizia del testo (Fase 2)
 
 
+# ---------- intestazioni, piè di pagina, numeri di pagina (passo 4b) ----------
+
+def _pagine_numerate(n, scarto=0, alto=None, basso_extra=None, corpo_pagina=None):
+    """n pagine con due paragrafi; in basso il numero di pagina (k + scarto)."""
+    pagine = []
+    for k in range(1, n + 1):
+        righe = list(corpo_pagina(k) if corpo_pagina else pagina_due_paragrafi(sigla=f" P{k}"))
+        righe.append((290, 40, 10, str(k + scarto)))
+        if alto:
+            righe.append((72, 810, 9, alto(k)))
+        if basso_extra:
+            righe.append((72, 25, 9, basso_extra(k)))
+        pagine.append(righe)
+    return pagine
+
+
+def test_numeri_di_pagina_tolti(tmp_path):
+    book = estrattore.extract(crea_pdf(tmp_path, _pagine_numerate(6)))
+    testo = book.capitoli[0].testo
+    assert not any(p.strip().isdigit() for p in testo.split("\n\n"))
+    assert any("6 numeri di pagina" in a for a in book.avvisi)
+    assert not any("Controllo caratteri" in a for a in book.avvisi)
+
+
+def test_numeri_di_pagina_con_scarto_costante(tmp_path):
+    book = estrattore.extract(crea_pdf(tmp_path, _pagine_numerate(6, scarto=14)))  # pagina 1 = «15»
+    assert any("6 numeri di pagina" in a for a in book.avvisi)
+
+
+def test_numeri_di_pagina_con_scarto_che_cambia(tmp_path):
+    # come in certi manuali: pagine inserite, lo scarto passa da 0 a 3 a metà libro
+    pagine = []
+    for k in range(1, 11):
+        stampato = k if k <= 5 else k + 3
+        pagine.append(pagina_due_paragrafi(sigla=f" P{k}") + [(290, 40, 10, str(stampato))])
+    book = estrattore.extract(crea_pdf(tmp_path, pagine))
+    assert any("10 numeri di pagina" in a for a in book.avvisi)
+
+
+def test_numero_fisso_ripetuto_non_e_un_numero_di_pagina(tmp_path):
+    pagine = [pagina_due_paragrafi(sigla=f" P{k}") + [(72, 40, 9, "Volume 3")] for k in range(1, 7)]
+    book = estrattore.extract(crea_pdf(tmp_path, pagine))
+    assert book.capitoli[0].testo.count("Volume 3") == 6
+    assert not any("Tolti dal testo" in a for a in book.avvisi)
+
+
+def test_piede_di_pagina_con_numero_e_titolo(tmp_path):
+    def piede(k):
+        return f"{k} | Il mio libro" if k % 2 == 0 else f"Capitolo 1 Introduzione | {k}"
+    pagine = []
+    for k in range(1, 7):
+        pagine.append(pagina_due_paragrafi(sigla=f" P{k}") + [(72, 40, 9, piede(k))])
+    book = estrattore.extract(crea_pdf(tmp_path, pagine))
+    testo = book.capitoli[0].testo
+    assert "Il mio libro" not in testo and "Introduzione |" not in testo
+    assert any("6 righe di intestazione" in a for a in book.avvisi)
+
+
+def test_numero_in_cima_che_non_e_il_numero_di_pagina_resta(tmp_path):
+    # «7» in cima alla pagina 2 è il numero di un capitolo: non segue lo scarto dei numeri di pagina
+    def corpo(k):
+        righe = pagina_due_paragrafi(sigla=f" P{k}")
+        return ([(290, 805, 20, "7")] + righe) if k == 2 else righe
+    book = estrattore.extract(crea_pdf(tmp_path, _pagine_numerate(6, corpo_pagina=corpo)))
+    assert "7" in book.capitoli[0].testo.split("\n\n")
+    assert any("6 numeri di pagina" in a for a in book.avvisi)
+
+
+def test_intestazione_ripetuta_senza_numero_tolta_titolo_raro_resta(tmp_path):
+    def alto(k):
+        return "Introduzione" if k in (3, 7) else "Il mio libro"  # titolo del libro su 8 pagine su 10
+    book = estrattore.extract(crea_pdf(tmp_path, _pagine_numerate(10, alto=alto)))
+    paragrafi = book.capitoli[0].testo.split("\n\n")
+    assert "Il mio libro" not in paragrafi
+    assert paragrafi.count("Introduzione") == 2  # su 2 pagine su 10: sotto il 25%, resta
+    assert any("10 numeri di pagina e 8 righe" in a for a in book.avvisi)
+
+
+def test_riga_di_testo_in_basso_con_un_anno_resta(tmp_path):
+    def corpo(k):
+        return pagina_due_paragrafi(sigla=f" P{k}") + [(72, 60, 11, "e tutto questo accadde nel 1998")]
+    book = estrattore.extract(crea_pdf(tmp_path, _pagine_numerate(6, corpo_pagina=corpo)))
+    assert book.capitoli[0].testo.count("accadde nel 1998") == 6
+
+
+def test_senza_numeri_di_pagina_niente_tolto(tmp_path):
+    book = estrattore.extract(crea_pdf(tmp_path, [pagina_due_paragrafi(sigla=f" P{k}") for k in range(5)]))
+    assert not any("Tolti dal testo" in a for a in book.avvisi)
+
+
+# ---------- paragrafi su due pagine ----------
+
+def test_paragrafo_che_continua_nella_pagina_dopo(tmp_path):
+    p1 = paragrafo(780, ["Inizio del primo paragrafo", RIGA]) + paragrafo(100, ["Paragrafo spezzato che", RIGA, "continua senza punto"])
+    p2 = paragrafo(780, ["nella pagina dopo e finisce qui.", RIGA, "fine."], rientro=0) + paragrafo(700, ["Nuovo paragrafo rientrato", RIGA, "fine."])
+    pagine = [p1 + [(290, 40, 10, "1")], p2 + [(290, 40, 10, "2")], pagina_due_paragrafi() + [(290, 40, 10, "3")]]
+    book = estrattore.extract(crea_pdf(tmp_path, pagine))
+    paragrafi = book.capitoli[0].testo.split("\n\n")
+    assert "continua senza punto\nnella pagina dopo e finisce qui." in book.capitoli[0].testo
+    assert any(p.startswith("Nuovo paragrafo rientrato") for p in paragrafi)  # non unito
+    assert not any(p.strip().isdigit() for p in paragrafi)
+    assert not any("Controllo caratteri" in a for a in book.avvisi)
+
+
+def test_paragrafo_che_chiude_la_frase_non_si_unisce(tmp_path):
+    p1 = paragrafo(780, ["Primo paragrafo", RIGA, "che chiude la frase."])
+    p2 = paragrafo(780, ["Secondo senza rientro", RIGA, "fine."], rientro=0)
+    paragrafi = estrattore.extract(crea_pdf(tmp_path, [p1, p2])).capitoli[0].testo.split("\n\n")
+    assert len(paragrafi) == 2
+
+
+def test_voce_di_elenco_in_cima_alla_pagina_non_si_unisce(tmp_path):
+    p1 = paragrafo(780, ["Elenco che inizia", RIGA, "con i due punti"])
+    p2 = [(72, 780, 11, "• prima voce dell'elenco")]
+    paragrafi = estrattore.extract(crea_pdf(tmp_path, [p1, p2])).capitoli[0].testo.split("\n\n")
+    assert paragrafi[-1] == "• prima voce dell'elenco"
+
+
 # ---------- capitoli (passo 4a: unico o blocchi) ----------
 
 def test_documento_lungo_diviso_in_blocchi(tmp_path):

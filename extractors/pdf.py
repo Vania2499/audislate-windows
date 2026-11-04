@@ -32,6 +32,11 @@ SOGLIA_SPAZIO = 0.5  # spazio verticale tra due righe, in multipli del corpo: ol
 SOGLIA_RIENTRO = 0.8  # rientro della prima riga, in multipli del corpo: oltre, nuovo paragrafo
 SOGLIA_RIGA_CORTA = 3.0  # riga che finisce prima del margine destro di tanti corpi (e chiude una frase)
 SOGLIA_APPESO = 0.6  # tolleranza, in corpi, per allineare una riga al testo dopo il segno di elenco
+ZONA_MARGINE = 0.15  # fascia alta e bassa della pagina (frazione dell'altezza) dove cercare intestazioni e numeri
+QUOTA_RIPETUTA = 0.25  # quota minima di pagine con la stessa intestazione (senza numero), alla stessa altezza
+MAX_INTESTAZIONE = 120  # caratteri: una linea più lunga non è un'intestazione
+_NUMERO_SOLO = re.compile(r"[-–—(\[]?\s*(?:pag(?:ina|\.)?\s*)?(\d{1,4})(?:\s*(?:/|di|of)\s*\d{1,4})?\s*[-–—)\]]?", re.I)
+_INTERO = re.compile(r"\d{1,4}")
 # Segno di elenco a inizio riga: puntini e trattini, «1.», «12)», «(3)», «a)».
 _ELENCO = re.compile(r"([•·▪◦‣○●■□–—*-]|\(?\d{1,3}[.)]|\(?[a-z]\))\s")
 
@@ -52,6 +57,8 @@ class _Pagina:
     numero: int  # da 1
     box: list[list[_Riga]]
     car_figure: int = 0  # caratteri dentro figure (non letti)
+    y0: float = 0.0  # bordo inferiore della pagina
+    altezza: float = 0.0
 
 
 @dataclass
@@ -128,7 +135,7 @@ def _leggi_pagine(percorso: Path) -> list[_Pagina]:
     pagine: list[_Pagina] = []
     try:
         for k, layout in enumerate(extract_pages(str(percorso), laparams=LAParams()), 1):
-            pag = _Pagina(k, [])
+            pag = _Pagina(k, [], y0=layout.y0, altezza=layout.height)
             for el in layout:
                 if isinstance(el, LTTextBox):
                     righe = []
@@ -154,7 +161,132 @@ def _leggi_pagine(percorso: Path) -> list[_Pagina]:
     return pagine
 
 
+# ---------- intestazioni, piè di pagina, numeri di pagina ----------
+
+def _linee_visive(pag: _Pagina) -> list[list[_Riga]]:
+    """Righe della pagina raggruppate per linea visiva (pezzi alla stessa altezza), dall'alto in basso."""
+    righe = sorted((r for box in pag.box for r in box), key=lambda r: -r.alto)
+    out: list[list[_Riga]] = []
+    for r in righe:
+        if out:
+            alto = max(s.alto for s in out[-1])
+            basso = min(s.basso for s in out[-1])
+            if min(alto, r.alto) - max(basso, r.basso) > 0.5 * min(alto - basso, r.alto - r.basso):
+                out[-1].append(r)
+                continue
+        out.append([r])
+    for v in out:
+        v.sort(key=lambda r: r.x0)
+    return out
+
+
+def _testo_linea(v: list[_Riga]) -> str:
+    return " ".join(r.testo for r in v)
+
+
+def _in_fascia(v: list[_Riga], pag: _Pagina, lato: str) -> bool:
+    if pag.altezza <= 0:
+        return False
+    if lato == "alto":
+        return (pag.y0 + pag.altezza - max(r.alto for r in v)) / pag.altezza <= ZONA_MARGINE
+    return (min(r.basso for r in v) - pag.y0) / pag.altezza <= ZONA_MARGINE
+
+
+def _numeri_ai_bordi(testo: str) -> list[int]:
+    """Numeri interi all'inizio o alla fine della linea, dove stanno i numeri di pagina."""
+    parole = testo.replace("|", " ").split()
+    out = []
+    for p in {parole[0], parole[-1]} if parole else set():
+        p = p.strip("-–—()[].,")
+        if _INTERO.fullmatch(p):
+            out.append(int(p))
+    return out
+
+
+def _estremi(vis: list[list[_Riga]], pag: _Pagina) -> list[list[_Riga]]:
+    """Prima e ultima linea visiva della pagina, se stanno nelle fasce di margine."""
+    out = []
+    if vis and _in_fascia(vis[0], pag, "alto"):
+        out.append(vis[0])
+    if len(vis) > 1 and _in_fascia(vis[-1], pag, "basso"):
+        out.append(vis[-1])
+    return out
+
+
+def _togli_margini(pagine: list[_Pagina]) -> tuple[int, int, int]:
+    """Toglie numeri di pagina, piè di pagina e intestazioni. Segnale principale: il numero di pagina vero,
+    riconosciuto perché cresce di pagina in pagina: n sulla pagina k è un numero di pagina se una pagina vicina
+    ha il numero corrispondente (n-1 su k-1, n+1 su k+1; si tollera una pagina senza numero, ±2). «Capitolo 5»
+    o «Figura 4.1» non crescono così. Lo scarto tra numero stampato e pagina può cambiare nel libro (pagine
+    inserite): conta solo la coerenza con le pagine vicine. Intestazioni senza numero: solo se identiche,
+    alla stessa altezza, su molte pagine. Restituisce (numeri tolti, intestazioni/piè di pagina tolti, caratteri)."""
+    con_testo = [p for p in pagine if any(p.box)]
+    if not con_testo:
+        return 0, 0, 0
+    visive = {p.numero: _linee_visive(p) for p in con_testo}
+
+    numeri: dict[int, set[int]] = {}  # pagina -> numeri ai bordi delle sue linee estreme
+    ripetute: Counter = Counter()
+    for p in con_testo:
+        estremi = _estremi(visive[p.numero], p)
+        numeri[p.numero] = {n for v in estremi for n in _numeri_ai_bordi(_testo_linea(v))}
+        ripetute.update({(_testo_linea(v), round(min(r.basso for r in v))) for v in estremi
+                         if not any(c.isdigit() for c in _testo_linea(v))})
+    soglia_rip = max(3, QUOTA_RIPETUTA * len(con_testo))
+
+    def numero_di_pagina(n: int, k: int) -> bool:
+        return any(n + d in numeri.get(k + d, ()) for d in (-1, 1, -2, 2))
+
+    n_num = n_int = car = 0
+    for p in con_testo:
+        vis = visive[p.numero]
+        da_togliere: list[list[_Riga]] = []
+        for lato in ("alto", "basso"):
+            for tentativo in range(2):  # al massimo due linee per lato
+                if not vis:
+                    break
+                v = vis[0] if lato == "alto" else vis[-1]
+                if not _in_fascia(v, p, lato):
+                    break
+                t = _testo_linea(v)
+                m = _NUMERO_SOLO.fullmatch(t)
+                numero = bool(m) and numero_di_pagina(int(m.group(1)), p.numero)
+                con_numero = (tentativo == 0 and len(t) <= MAX_INTESTAZIONE and not numero
+                              and any(numero_di_pagina(n, p.numero) for n in _numeri_ai_bordi(t)))
+                ripetuta = ((t, round(min(r.basso for r in v))) in ripetute
+                            and ripetute[(t, round(min(r.basso for r in v)))] >= soglia_rip
+                            and len(t) <= MAX_INTESTAZIONE)
+                if not (numero or con_numero or ripetuta):
+                    break
+                n_num += numero
+                n_int += not numero
+                car += _conta(t)
+                da_togliere.append(v)
+                vis.remove(v)
+        if da_togliere:
+            via = {id(r) for v in da_togliere for r in v}
+            p.box = [b for b in ([r for r in box if id(r) not in via] for box in p.box) if b]
+    return n_num, n_int, car
+
+
 # ---------- paragrafi ----------
+
+def _unisci_tra_pagine(per_pagina: list[list[_Paragrafo]]) -> list[_Paragrafo]:
+    """Un paragrafo che non chiude la frase a fine pagina continua nel primo della pagina dopo, se questo
+    non è rientrato, non è una voce di elenco e ha lo stesso corpo."""
+    out: list[_Paragrafo] = []
+    for pars in per_pagina:
+        if out and pars:
+            prec, primo = out[-1], pars[0]
+            if (primo.pagina == prec.pagina_fine + 1 and not prec.testo.endswith(_FINE_FRASE)
+                    and not primo.rientro and not _ELENCO.match(primo.righe[0])
+                    and abs(prec.corpo - primo.corpo) <= 1.0):
+                prec.righe += primo.righe
+                prec.pagina_fine = primo.pagina_fine
+                pars = pars[1:]
+        out += pars
+    return out
+
 
 def _paragrafi_pagina(pag: _Pagina) -> list[_Paragrafo]:
     """Le righe della pagina in ordine di lettura (pdfminer). I box non sono paragrafi: pdfminer mette in un
@@ -245,7 +377,11 @@ def extract(percorso: str | Path) -> Book:
     if car_figure:
         avvisi.append(f"Testo dentro figure o disegni non letto: {car_figure} caratteri.")
 
-    paragrafi = [par for p in pagine for par in _paragrafi_pagina(p)]
+    n_num, n_int, car_tolti = _togli_margini(pagine)
+    if n_num or n_int:
+        avvisi.append(f"Tolti dal testo: {n_num} numeri di pagina e {n_int} righe di intestazione o piè di pagina "
+                      f"({car_tolti} caratteri).")
+    paragrafi = _unisci_tra_pagine([_paragrafi_pagina(p) for p in pagine])
 
     # metadati
     meta = reader.metadata or {}
@@ -278,7 +414,7 @@ def extract(percorso: str | Path) -> Book:
     avvisi.append("Nessun capitolo trovato: il file è un unico capitolo." if unico
                   else "Nessun capitolo trovato: testo diviso in blocchi di dimensione fissa.")
 
-    if sum(_conta(c.testo) for c in capitoli) != sum(car_pagine):
+    if sum(_conta(c.testo) for c in capitoli) + car_tolti != sum(car_pagine):
         avvisi.append("Controllo caratteri: la somma dei capitoli non coincide con il testo delle pagine.")
 
     return Book(
