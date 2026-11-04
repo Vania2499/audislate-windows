@@ -388,6 +388,31 @@ def test_copertina_non_dichiarata_e_assente(tmp_path):
     assert epub.extract(p).copertina is None
 
 
+@pytest.mark.parametrize("href", ["cover.png", "images/Cover-1.png", "copertina.png", "front_cover.png"])
+def test_copertina_non_dichiarata_ma_con_nome_chiaro(tmp_path, href):
+    p = crea_epub(tmp_path, [("a.xhtml", "A", par(), None)], None, formato="ncx",
+                  extra_manifest=f'<item id="img" href="{href}" media-type="image/png"/>',
+                  extra_file={href: _png()})
+    assert epub.extract(p).copertina == _png()
+
+
+@pytest.mark.parametrize("href", ["discover.png", "cover_art_finale.png", "uncovered.png", "pagina1.png"])
+def test_immagine_con_nome_simile_non_e_una_copertina(tmp_path, href):
+    p = crea_epub(tmp_path, [("a.xhtml", "A", par(), None)], None, formato="ncx",
+                  extra_manifest=f'<item id="img" href="{href}" media-type="image/png"/>',
+                  extra_file={href: _png()})
+    assert epub.extract(p).copertina is None
+
+
+def test_copertina_dichiarata_ha_la_precedenza_sul_nome(tmp_path):
+    altra = b"\x89PNG\r\n\x1a\nALTRA"
+    p = crea_epub(tmp_path, [("a.xhtml", "A", par(), None)], None, formato="ncx",
+                  extra_manifest='<item id="img" href="vera.png" media-type="image/png" properties="cover-image"/>'
+                                 '<item id="x" href="cover.png" media-type="image/png"/>',
+                  extra_file={"vera.png": _png(), "cover.png": altra})
+    assert epub.extract(p).copertina == _png()
+
+
 def test_titolo_spazzatura_e_lingua_non_italiana(tmp_path):
     book = epub.extract(tre_capitoli(tmp_path, titolo="i d6f8d0d47daf4f3d", lingua="en-GB"))
     assert book.titolo == "libro"

@@ -68,7 +68,8 @@ _TIPO_FILE = [
     (re.compile(r"(notes?|endnotes?|footnotes?)[-_\d]*", re.I), "note"),
     (re.compile(r"(colophon|copyright)[-_\d]*", re.I), "altro"),
 ]
-_ESADECIMALE = re.compile(r"(?=[0-9a-f]*\d)[0-9a-f]{12,}", re.I)
+_NOME_COPERTINA = re.compile(r"(front[-_ ]?)?(cover|copertina)([-_ ]?\d+)?", re.I)  # nome intero, senza estensione
+_ESADECIMALE =re.compile(r"(?=[0-9a-f]*\d)[0-9a-f]{12,}", re.I)
 
 
 @dataclass
@@ -199,6 +200,13 @@ def _copertina(opf, percorso_opf: str, manifest: dict, zz: _Zip) -> bytes | None
     for c in candidati:
         if c in img:
             dati = zz.leggi(c)
+            if dati:
+                return dati
+    # Ripiego: copertina non dichiarata ma con un nome chiaro (cover.jpg, copertina.png, front_cover-1.jpeg...).
+    for m in manifest.values():
+        if m["media"].startswith("image/") and _NOME_COPERTINA.fullmatch(
+                posixpath.splitext(posixpath.basename(m["path"]))[0]):
+            dati = zz.leggi(m["path"])
             if dati:
                 return dati
     return None
