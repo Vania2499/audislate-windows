@@ -342,9 +342,22 @@ def _titolo_doc(d: _Doc) -> str:
     return d.heading or d.title_tag or posixpath.splitext(posixpath.basename(d.path))[0]
 
 
-def _nuovo(titolo: str, paras: list[str], origine: str, doc: _Doc, guide: dict[str, str], motivi=()) -> _Cap:
+def _nuovo(titolo: str, paras: list[str], origine: str, doc: _Doc, guide: dict[str, str], motivi=(),
+           senza_voce: bool = False) -> _Cap:
+    """senza_voce=True: il titolo non viene dall'indice, ma dal file. Una copertina si chiama «Copertina»."""
     tipo, tm = _tipo(doc, titolo, guide)
+    if senza_voce and tipo == "copertina":
+        titolo = "Copertina"
     return _Cap(titolo, list(paras), [origine], doc, tipo, list(motivi) + ([tm] if tm else []))
+
+
+def _prima_della_voce(d: _Doc, paras: list[str], guide, motivo: str) -> _Cap:
+    """Capitolo a sé per un file prima della prima voce d'indice. È incerto, tranne se il tipo è già certo
+    (nav, epub:type, guide): una copertina dichiarata resta una copertina sicura."""
+    c = _nuovo(_titolo_doc(d), paras, d.path, d, guide, senza_voce=True)
+    if c.tipo == "capitolo" or c.motivi:
+        c.motivi.insert(0, motivo)
+    return c
 
 
 # ---------- divisione in capitoli ----------
@@ -359,6 +372,8 @@ def _capitoli_da_indice(docs: list[_Doc], voci: list[tuple[str, str, str]], guid
     ordine_ok = seq == sorted(seq)
 
     caps: list[_Cap] = []
+    prima_voce = "File prima della prima voce dell'indice"
+    in_indice = False  # diventa True al primo file che ha una voce d'indice
     for d in docs:
         starts: list[tuple[int, str, str]] = []
         for frag, label in per_doc.get(d.path, []):
@@ -377,19 +392,27 @@ def _capitoli_da_indice(docs: list[_Doc], voci: list[tuple[str, str, str]], guid
         starts = unici
 
         if not starts:
-            if caps:
+            if in_indice:
+                # Di norma è la continuazione del capitolo (file spezzato): si unisce. Se però ha un titolo
+                # suo e non è nell'indice, potrebbe essere un capitolo mancante: si segnala.
                 caps[-1].paras += d.paras
                 caps[-1].origini.append(d.path)
+                if d.heading:
+                    caps[-1].motivi.append(
+                        f"File con titolo ma senza voce d'indice, unito a questo capitolo: "
+                        f"{posixpath.basename(d.path)} («{d.heading[:40]}»)")
             else:
-                caps.append(_nuovo(_titolo_doc(d), d.paras, d.path, d, guide))
+                # Prima della prima voce: un capitolo a sé per file, incerto (non si unisce alla copertina).
+                caps.append(_prima_della_voce(d, d.paras, guide, prima_voce))
             continue
+        in_indice = True
         primo = starts[0][0]
         if primo > 0:
             if caps:
                 caps[-1].paras += d.paras[:primo]
                 caps[-1].origini.append(d.path)
             else:
-                caps.append(_nuovo(_titolo_doc(d), d.paras[:primo], d.path, d, guide))
+                caps.append(_prima_della_voce(d, d.paras[:primo], guide, prima_voce))
         for k, (idx, label, mot) in enumerate(starts):
             fine = starts[k + 1][0] if k + 1 < len(starts) else len(d.paras)
             frag = next((f for f, l in per_doc[d.path] if l == label and f), "")
@@ -403,7 +426,7 @@ def _capitoli_da_file(docs: list[_Doc], guide) -> list[_Cap]:
     caps: list[_Cap] = []
     for d in docs:
         c = _nuovo(_titolo_doc(d), d.paras, d.path, d, guide,
-                   ["Indice assente o insufficiente: capitoli ricavati dai file interni"])
+                   ["Indice assente o insufficiente: capitoli ricavati dai file interni"], senza_voce=True)
         certo = c.tipo != "capitolo" and len(c.motivi) == 1
         if caps and not d.heading and not certo and d.n < SOGLIA_FILE_CORTO and caps[-1].tipo == "capitolo":
             caps[-1].paras += d.paras

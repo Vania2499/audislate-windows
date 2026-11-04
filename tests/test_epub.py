@@ -165,6 +165,29 @@ def test_file_prima_del_primo_titolo_ha_un_capitolo_proprio(tmp_path):
     assert "FRONT" in book.capitoli[0].testo
 
 
+def test_copertina_e_file_senza_voce_d_indice(tmp_path):
+    docs = [
+        ("cover.xhtml", "Cover", '<img src="c.jpg" alt="cop"/>', "cover"),   # copertina dichiarata
+        ("copy.xhtml", "Crediti", par(1, "CRED"), None),                     # prima della prima voce
+        ("c1.xhtml", "x", "<h1>Uno</h1>" + par(3, "UNO"), None),
+        ("c1b.xhtml", "x", par(2, "UNOB"), None),                            # continuazione senza titolo
+        ("c2.xhtml", "x", "<h1>Due</h1>" + par(3, "DUE"), None),
+        ("pre.xhtml", "x", "<h1>Premessa</h1>" + par(2, "PREM"), None),      # ha un titolo, ma non è nell'indice
+        ("c3.xhtml", "x", "<h1>Tre</h1>" + par(3, "TRE"), None),
+    ]
+    toc = [("c1.xhtml", "Uno"), ("c2.xhtml", "Due"), ("c3.xhtml", "Tre")]
+    book = epub.extract(crea_epub(tmp_path, docs, toc))
+    assert [c.titolo for c in book.capitoli] == ["Copertina", "Crediti", "Uno", "Due", "Tre"]
+    cop, cred, uno, due, tre = book.capitoli
+    assert cop.tipo == "copertina" and not cop.incerto and cop.testo == ""
+    assert "CRED" in cred.testo and "CRED" not in cop.testo  # non unito alla copertina
+    assert cred.incerto and "prima della prima voce" in cred.motivo_incerto
+    assert "UNOB" in uno.testo and not uno.incerto  # file spezzato: nessun avviso
+    assert "PREM" in due.testo and due.incerto
+    assert "Premessa" in due.motivo_incerto and "pre.xhtml" in due.motivo_incerto
+    assert not tre.incerto
+
+
 # ---------- ripiego sull'ordine dei file ----------
 
 def test_indice_con_una_voce_e_insufficiente(tmp_path):
