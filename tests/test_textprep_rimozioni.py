@@ -250,5 +250,5 @@ def test_nella_pipeline_capitolo_normale_con_un_colophon_in_testa():
 
 def test_nella_pipeline_le_regole_disattivate_non_agiscono():
     c = Chapter("Capitolo", f"Frase [1].\n\n* * *\n\n{NARRATIVA}", 0, "txt:x")
-    p = prepara_capitolo(c, Opzioni(regole_disattive=frozenset({"separatori", "richiami_nota"})))
+    p = prepara_capitolo(c, Opzioni(regole_disattive=frozenset({"separatori", "richiami_nota", "cardinali", "residui"})))
     assert p.paragrafi == ["Frase [1].", "* * *", NARRATIVA]

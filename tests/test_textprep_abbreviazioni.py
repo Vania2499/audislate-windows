@@ -176,7 +176,7 @@ def test_senza_abbreviazioni_il_testo_non_cambia():
 def test_nella_pipeline():
     c = Chapter("C", "Il Dott. Rossi comprò mele, pere, ecc. Poi lesse cap. 3.\n\nFine, ecc.", 0, "txt:x")
     p = prepara_capitolo(c)
-    assert p.paragrafi == ["Il Dottor Rossi comprò mele, pere, eccetera. Poi lesse capitolo 3.", "Fine, eccetera."]
-    assert p.rapporto.contatori["abb_eccetera"] == 2
+    assert p.paragrafi == ["Il Dottor Rossi comprò mele, pere, eccetera. Poi lesse capitolo tre.", "Fine, eccetera."]
+    assert p.rapporto.contatori["abb_eccetera"] == 2  # il «3» lo legge in lettere il passo 2d
     off = prepara_capitolo(c, Opzioni(regole_disattive=frozenset(GRUPPI)))
     assert off.paragrafi[1] == "Fine, ecc."

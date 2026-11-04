@@ -21,13 +21,23 @@ class Rimozione:
 
 
 @dataclass
+class Nota:
+    """Una conversione incerta da rivedere (per esempio una cifra letta cifra per cifra, un «uno» di genere
+    ignoto). `testo` è il pezzo originale: non va stampato nei log."""
+    regola: str
+    paragrafo: int  # indice nel testo del passo in cui compare
+    testo: str
+
+
+@dataclass
 class Rapporto:
     """Cosa è stato fatto al testo di un capitolo. I contatori sono solo numeri; i testi tolti sono in `rimossi`
-    (da non stampare nei log)."""
+    e le conversioni incerte in `da_rivedere` (da non stampare nei log)."""
     contatori: Counter = field(default_factory=Counter)
     car_tolti: int = 0  # caratteri non spazio rimossi o fusi (per quadrare i conti con il testo originale)
     car_aggiunti: int = 0  # caratteri non spazio aggiunti (per esempio legature sciolte)
     rimossi: list[Rimozione] = field(default_factory=list)
+    da_rivedere: list[Nota] = field(default_factory=list)
 
     def conta(self, regola: str, n: int = 1) -> None:
         if n:
@@ -46,13 +56,17 @@ class Rapporto:
         self.car_tolti += altro.car_tolti
         self.car_aggiunti += altro.car_aggiunti
         self.rimossi += altro.rimossi
+        self.da_rivedere += altro.da_rivedere
 
 
 @dataclass
 class Opzioni:
     tipi_esclusi: frozenset[str] = TIPI_ESCLUSI
-    # Regole di rimozione da non applicare (nomi in textprep.rimozioni.REGOLE).
+    # Regole da non applicare (nomi in textprep.rimozioni.REGOLE, abbreviazioni.GRUPPI, numeri.REGOLE).
     regole_disattive: frozenset[str] = frozenset()
+    # Numeri romani di capitolo, parte, libro, secolo...: "ordinale" («capitolo quattordicesimo») o "cardinale"
+    # («capitolo quattordici»). Predefinito ordinale come l'app Android; da decidere all'ascolto.
+    romani_come: str = "ordinale"
     # Scelta capitolo per capitolo (chiave: `ordine` del capitolo): True = leggi, False = non leggere.
     sovrascrivi: dict[int, bool] = field(default_factory=dict)
 
