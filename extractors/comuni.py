@@ -5,6 +5,7 @@ Qui si ESTRAE soltanto: nessuna pulizia del testo (Fase 2).
 from __future__ import annotations
 
 import codecs
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -16,6 +17,27 @@ SOGLIA_TESTO_INIZIALE = 500  # caratteri: oltre, il testo prima del primo titolo
 DIM_BLOCCO = 20000  # caratteri circa per blocco quando non ci sono titoli
 SOGLIA_LUNGO = 80_000  # caratteri: un capitolo "capitolo" più lungo si divide in parti
 DIM_PARTE = 40_000  # caratteri circa per parte
+
+# Tipo del capitolo dedotto dal titolo (titolo intero, senza punteggiatura finale). Usato da EPUB e PDF.
+TIPI_DA_TITOLO = [
+    # «indice», «indici», «sommario» e gli indici di fine libro (nomi, luoghi, volume...). Non il solo «index».
+    (re.compile(
+        r"(indic[ei]|sommario|table of contents|contents|"
+        r"indice (dei contenuti|dei capitoli|generale|analitico|del volume|del libro|dell['’]opera|"
+        r"dei nomi|dei luoghi|dei nomi e dei luoghi|dei nomi e delle cose notevoli|"
+        r"delle illustrazioni|delle tavole|degli autori))", re.I), "indice"),
+    (re.compile(r"(copertina|cover)", re.I), "copertina"),
+    (re.compile(r"(frontespizio|title ?page)", re.I), "frontespizio"),
+    (re.compile(r"(note|note al testo|note dell'autore|notes|endnotes|footnotes)", re.I), "note"),
+    (re.compile(r"(colophon|copyright|ringraziamenti|dedica|acknowledg\w+)", re.I), "altro"),
+]
+
+
+def tipo_da_titolo(titolo: str) -> str:
+    """Tipo dedotto dal titolo («indice», «note»...), stringa vuota se il titolo non lo indica."""
+    t = titolo.strip().rstrip(".:;").strip()
+    return next((tipo for rx, tipo in TIPI_DA_TITOLO if rx.fullmatch(t)), "")
+
 
 _BOM = [
     (codecs.BOM_UTF32_LE, "utf-32"),  # prima di UTF-16: BOM_UTF32_LE inizia come BOM_UTF16_LE
@@ -164,6 +186,28 @@ def parti_per_paragrafi(paras: list[str], dimensione: int = DIM_PARTE) -> list[t
         coda = parti.pop()
         parti[-1][1] = coda[1]
     return [(a, b) for a, b in parti]
+
+
+def dividi_capitoli_lunghi(capitoli: list[Chapter]) -> list[Chapter]:
+    """Divide i capitoli di tipo "capitolo" oltre SOGLIA_LUNGO a confini di paragrafo (riga vuota), in parti da
+    circa DIM_PARTE caratteri («<titolo> – Parte N»). Le parti sono incerte; il testo non cambia, solo si taglia.
+    Rinumera `ordine`."""
+    out: list[Chapter] = []
+    for c in capitoli:
+        paras = c.testo.split("\n\n")
+        parti = parti_per_paragrafi(paras) if c.tipo == "capitolo" and len(c.testo) > SOGLIA_LUNGO else []
+        if len(parti) < 2:
+            out.append(c)
+            continue
+        motivo = "Capitolo molto lungo diviso a confini di paragrafo (circa 40.000 caratteri)"
+        for n, (a, b) in enumerate(parti, 1):
+            out.append(Chapter(
+                f"{c.titolo} – Parte {n}", "\n\n".join(paras[a:b]).strip(), 0,
+                f"{c.origine}[parte {n}/{len(parti)}]", c.tipo, True,
+                f"{c.motivo_incerto}; {motivo}" if c.motivo_incerto else motivo))
+    for k, c in enumerate(out):
+        c.ordine = k
+    return out
 
 
 def capitoli_a_blocchi(righe: list[str], prefisso: str, dimensione: int) -> list[Chapter]:

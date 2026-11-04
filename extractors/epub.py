@@ -17,7 +17,10 @@ from urllib.parse import unquote, urldefrag
 from bs4 import BeautifulSoup, NavigableString, Tag, XMLParsedAsHTMLWarning
 from lxml import etree
 
-from .comuni import SOGLIA_LUNGO, lunghezza_paragrafi as _lung, parti_per_paragrafi as _parti_per_paragrafi
+from .comuni import (
+    SOGLIA_LUNGO, TIPI_DA_TITOLO as _TIPO_TITOLO, lunghezza_paragrafi as _lung,
+    parti_per_paragrafi as _parti_per_paragrafi,
+)
 from .modelli import Book, Chapter, ExtractionError
 
 MAX_DECOMPRESSO = 500 * 1024 * 1024  # protezione dagli archivi "bomba"
@@ -48,18 +51,6 @@ _TIPO_GUIDE = {
     "copyright-page": "altro", "colophon": "altro", "dedication": "altro",
     "acknowledgements": "altro", "acknowledgments": "altro", "bibliography": "altro",
 }
-_TIPO_TITOLO = [
-    # «indice», «indici», «sommario» e gli indici di fine libro (nomi, luoghi, volume...). Non il solo «index».
-    (re.compile(
-        r"(indic[ei]|sommario|table of contents|contents|"
-        r"indice (dei contenuti|dei capitoli|generale|analitico|del volume|del libro|dell['’]opera|"
-        r"dei nomi|dei luoghi|dei nomi e dei luoghi|dei nomi e delle cose notevoli|"
-        r"delle illustrazioni|delle tavole|degli autori))", re.I), "indice"),
-    (re.compile(r"(copertina|cover)", re.I), "copertina"),
-    (re.compile(r"(frontespizio|title ?page)", re.I), "frontespizio"),
-    (re.compile(r"(note|note al testo|note dell'autore|notes|endnotes|footnotes)", re.I), "note"),
-    (re.compile(r"(colophon|copyright|ringraziamenti|dedica|acknowledg\w+)", re.I), "altro"),
-]
 _TIPO_FILE = [
     (re.compile(r"(toc|nav)[-_\d]*", re.I), "indice"),
     (re.compile(r"(cover|copertina)[-_\d]*", re.I), "copertina"),

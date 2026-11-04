@@ -28,9 +28,11 @@ def _contenuto(righe) -> bytes:
     return out
 
 
-def crea_pdf_bytes(pagine, titolo=None, autore=None, lingua=None, figura=None, disegno=False) -> bytes:
+def crea_pdf_bytes(pagine, titolo=None, autore=None, lingua=None, figura=None, disegno=False,
+                   segnalibri=None) -> bytes:
     """pagine: lista di liste di (x, y, corpo, testo). figura: testo da mettere in una figura (Form XObject)
-    sulla prima pagina. disegno: aggiunge un rettangolo pieno a ogni pagina (pagine "solo immagine")."""
+    sulla prima pagina. disegno: aggiunge un rettangolo pieno a ogni pagina (pagine "solo immagine").
+    segnalibri: lista di (titolo, indice di pagina da 0 o None per una destinazione non valida, figli)."""
     oggetti: list[bytes] = []
 
     def nuovo(b: bytes) -> int:
@@ -62,8 +64,31 @@ def crea_pdf_bytes(pagine, titolo=None, autore=None, lingua=None, figura=None, d
         xobj = b" /XObject << /Fx0 %d 0 R >>" % id_fig if (id_fig and k == 0) else b""
         figli.append(nuovo(b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 %d] /Resources << /Font << /F1 %d 0 R >>%s >> "
                            b"/Contents %d 0 R >>" % (ALTEZZA, font, xobj, id_s)))
+    outline = b""
+    if segnalibri:
+        radice = nuovo(b"")
+
+        def costruisci(voci, genitore):
+            ids = [nuovo(b"") for _ in voci]
+            for i, (t, pg, figli) in enumerate(voci):
+                d = b"<< /Title " + _stringa_info(t) + b" /Parent %d 0 R" % genitore
+                if i > 0:
+                    d += b" /Prev %d 0 R" % ids[i - 1]
+                if i < len(ids) - 1:
+                    d += b" /Next %d 0 R" % ids[i + 1]
+                d += b" /Dest [%d 0 R /XYZ null null null]" % (figli_pagine[pg] if pg is not None else 9999)
+                if figli:
+                    f = costruisci(figli, ids[i])
+                    d += b" /First %d 0 R /Last %d 0 R /Count %d" % (f[0], f[-1], len(f))
+                oggetti[ids[i] - 1] = d + b" >>"
+            return ids
+
+        figli_pagine = figli
+        top = costruisci(segnalibri, radice)
+        oggetti[radice - 1] = b"<< /Type /Outlines /First %d 0 R /Last %d 0 R /Count %d >>" % (top[0], top[-1], len(top))
+        outline = b" /Outlines %d 0 R" % radice
     lang = b" /Lang (" + lingua.encode() + b")" if lingua else b""
-    oggetti[0] = b"<< /Type /Catalog /Pages 2 0 R" + lang + b" >>"
+    oggetti[0] = b"<< /Type /Catalog /Pages 2 0 R" + lang + outline + b" >>"
     oggetti[1] = b"<< /Type /Pages /Kids [" + b" ".join(b"%d 0 R" % f for f in figli) + b"] /Count %d >>" % len(figli)
 
     out = io.BytesIO()
@@ -295,7 +320,119 @@ def test_voce_di_elenco_in_cima_alla_pagina_non_si_unisce(tmp_path):
     assert paragrafi[-1] == "• prima voce dell'elenco"
 
 
-# ---------- capitoli (passo 4a: unico o blocchi) ----------
+# ---------- capitoli dai segnalibri (passo 4c) ----------
+
+def titolo_pagina(y, *righe, corpo=20):
+    return [(72, y - i * 26, corpo, t) for i, t in enumerate(righe)]
+
+
+def libro_con_segnalibri(tmp_path, segnalibri, **kw):
+    pagine = [
+        titolo_pagina(700, "Il libro") + paragrafo(600, ["Dedica breve", RIGA, "fine."]),          # p.1
+        titolo_pagina(780, "Capitolo 1", "L'inizio") + pagina_due_paragrafi(y=700, sigla=" C1"),  # p.2
+        pagina_due_paragrafi(sigla=" C1b"),                                                       # p.3
+        (pagina_due_paragrafi(y=780, sigla=" FINE1")                                              # p.4: a metà
+         + titolo_pagina(600, "Capitolo 2") + paragrafo(560, ["Testo C2", RIGA, "fine."])),
+        pagina_due_paragrafi(sigla=" C2b"),                                                       # p.5
+    ]
+    return estrattore.extract(crea_pdf(tmp_path, pagine, segnalibri=segnalibri, **kw))
+
+
+def test_capitoli_dai_segnalibri(tmp_path):
+    book = libro_con_segnalibri(tmp_path, [("Capitolo 1 L'inizio", 1, []), ("Capitolo 2", 3, [])])
+    assert book.metodo_capitoli == "segnalibri"
+    assert [(c.titolo, c.tipo) for c in book.capitoli] == [
+        ("Testo iniziale", "altro"), ("Capitolo 1 L'inizio", "capitolo"), ("Capitolo 2", "capitolo")]
+    iniz, c1, c2 = book.capitoli
+    assert "Dedica breve" in iniz.testo and iniz.origine == "pdf:p.1"
+    assert c1.testo.startswith("Capitolo 1\n\nL'inizio") or c1.testo.startswith("Capitolo 1")  # titolo restato nel testo
+    assert "C1b" in c1.testo and "FINE1" in c1.testo and "Testo C2" not in c1.testo  # taglio a metà pagina 4
+    assert c1.origine == "pdf:pp.2-4" and c2.origine == "pdf:pp.4-5"
+    assert c2.testo.startswith("Capitolo 2") and "C2b" in c2.testo
+    assert not any(c.incerto for c in book.capitoli)
+    assert not any("Controllo caratteri" in a for a in book.avvisi)
+
+
+def test_titolo_stampato_due_volte_contato_una_volta(tmp_path):
+    # finto grassetto: la stessa scritta due volte, la seconda spostata di mezzo punto
+    p1 = paragrafo(780, ["Testo iniziale", RIGA, "fine."])
+    p2 = [(72, 780, 20, "Prologo"), (72.5, 780, 20, "Prologo"), (72, 750, 20, "La domanda"), (72.4, 750.3, 20, "La domanda")]
+    p2 += paragrafo(700, ["Corpo del prologo", RIGA, "fine."])
+    book = estrattore.extract(crea_pdf(tmp_path, [p1, p2], segnalibri=[("Inizio", 0, []), ("Prologo La domanda", 1, [])]))
+    prologo = book.capitoli[1]
+    assert prologo.testo.startswith("Prologo\nLa domanda\n\nCorpo") and not prologo.incerto
+    assert "Prologo Prologo" not in prologo.testo
+    assert any("due volte" in a and "2 righe" in a for a in book.avvisi)
+    assert not any("Controllo caratteri" in a for a in book.avvisi)
+
+
+def test_titolo_del_segnalibro_non_trovato_inizio_pagina_incerto(tmp_path):
+    book = libro_con_segnalibri(tmp_path, [("Capitolo 1 L'inizio", 1, []), ("Un titolo diverso", 4, [])])
+    ultimo = book.capitoli[-1]
+    assert ultimo.titolo == "Un titolo diverso" and ultimo.origine == "pdf:p.5"
+    assert ultimo.incerto and "non trovato" in ultimo.motivo_incerto
+
+
+def test_un_solo_segnalibro_principale_e_il_titolo_del_libro(tmp_path):
+    figli = [("Capitolo 1 L'inizio", 1, []), ("Capitolo 2", 3, [])]
+    book = libro_con_segnalibri(tmp_path, [("Il libro dai segnalibri", 0, figli)])
+    assert book.titolo == "Il libro dai segnalibri"  # i metadati non hanno un titolo
+    assert [c.titolo for c in book.capitoli][-2:] == ["Capitolo 1 L'inizio", "Capitolo 2"]
+
+
+def test_titolo_dei_metadati_vince(tmp_path):
+    figli = [("Capitolo 1 L'inizio", 1, []), ("Capitolo 2", 3, [])]
+    book = libro_con_segnalibri(tmp_path, [("Altro", 0, figli)], titolo="Titolo vero")
+    assert book.titolo == "Titolo vero"
+
+
+def test_segnalibri_in_ordine_diverso_dalle_pagine(tmp_path):
+    book = libro_con_segnalibri(tmp_path, [("Capitolo 2", 3, []), ("Capitolo 1 L'inizio", 1, [])])
+    assert [c.titolo for c in book.capitoli][1:] == ["Capitolo 1 L'inizio", "Capitolo 2"]
+    assert all("Ordine dei segnalibri" in c.motivo_incerto for c in book.capitoli[1:])
+    assert any("ordine dei segnalibri" in a for a in book.avvisi)
+
+
+def test_tipo_dal_titolo_del_segnalibro(tmp_path):
+    book = libro_con_segnalibri(tmp_path, [("Indice", 0, []), ("Capitolo 1 L'inizio", 1, []), ("Note", 4, [])])
+    assert [c.tipo for c in book.capitoli] == ["indice", "capitolo", "note"]
+    assert book.capitoli[0].incerto and "dedotto dal titolo" in book.capitoli[0].motivo_incerto
+
+
+def test_destinazione_non_valida_segnalata(tmp_path):
+    book = libro_con_segnalibri(tmp_path, [("Capitolo 1 L'inizio", 1, []), ("Rotto", None, []), ("Capitolo 2", 3, [])])
+    assert any("Segnalibri non utilizzabili" in a and "1" in a for a in book.avvisi)
+    assert [c.titolo for c in book.capitoli][-2:] == ["Capitolo 1 L'inizio", "Capitolo 2"]
+
+
+def test_un_solo_segnalibro_non_basta(tmp_path):
+    book = libro_con_segnalibri(tmp_path, [("Capitolo 1 L'inizio", 1, [])])
+    assert book.metodo_capitoli in ("unico", "blocchi")
+    assert any("Segnalibri assenti o insufficienti" in a for a in book.avvisi)
+
+
+def test_nessuna_unione_tra_pagine_verso_un_capitolo(tmp_path):
+    p1 = paragrafo(780, ["Fine del capitolo uno", RIGA, "senza punto finale"])
+    p2 = [(72, 780, 11, "Secondo capitolo")] + paragrafo(740, ["Testo del secondo", RIGA, "fine."])
+    book = estrattore.extract(crea_pdf(tmp_path, [p1, p2], segnalibri=[("Primo", 0, []), ("Secondo capitolo", 1, [])]))
+    assert "senza punto finale" in book.capitoli[0].testo
+    assert book.capitoli[1].testo.startswith("Secondo capitolo") and not book.capitoli[1].incerto
+
+
+def test_capitolo_molto_lungo_dai_segnalibri_diviso(tmp_path):
+    def pagina_piena(k):
+        righe = []
+        for j in range(10):
+            righe += paragrafo(800 - j * 75, [f"Paragrafo {k}-{j} " + RIGA[:60], RIGA, RIGA, "fine."])
+        return righe
+    pagine = [pagina_piena(k) for k in range(40)] + [paragrafo(780, ["Ultimo capitolo", RIGA, "fine."])]
+    book = estrattore.extract(crea_pdf(tmp_path, pagine, segnalibri=[("Lungo", 0, []), ("Ultimo capitolo", 40, [])]))
+    parti = [c for c in book.capitoli if c.titolo.startswith("Lungo – Parte")]
+    assert len(parti) >= 2 and all(c.incerto for c in parti)
+    assert book.capitoli[-1].titolo == "Ultimo capitolo"
+
+
+# ---------- capitoli senza segnalibri (unico o blocchi) ----------
 
 def test_documento_lungo_diviso_in_blocchi(tmp_path):
     pagine = [pagina_due_paragrafi(sigla=f" P{k}") * 1 for k in range(120)]
@@ -313,7 +450,7 @@ def test_capitolo_unico_su_una_pagina(tmp_path):
     book = estrattore.extract(crea_pdf(tmp_path, [pagina_due_paragrafi()]))
     c = book.capitoli[0]
     assert c.titolo == "Testo" and c.incerto and c.origine == "pdf:p.1"
-    assert any("Nessun capitolo" in a for a in book.avvisi)
+    assert any("Segnalibri assenti" in a for a in book.avvisi)
 
 
 # ---------- metadati ----------

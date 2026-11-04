@@ -3,7 +3,7 @@
 Solo estrazione: nessuna pulizia del testo (Fase 2). Dentro un paragrafo gli a capo restano «\\n» e il
 trattino a fine riga resta com'è; i paragrafi sono separati da una riga vuota.
 
-Passo 4a: testo, paragrafi, metadati, errori. Capitoli: unico o blocchi (segnalibri e titoli: passi 4c-4d).
+Capitoli: dai segnalibri del PDF; senza segnalibri, unico o blocchi (titoli per aspetto: passo 4d).
 """
 from __future__ import annotations
 
@@ -20,7 +20,9 @@ from pdfminer.psparser import PSException
 from pypdf import PdfReader
 from pypdf.errors import PyPdfError
 
-from .comuni import DIM_BLOCCO, parti_per_paragrafi
+from .comuni import (
+    DIM_BLOCCO, SOGLIA_TESTO_INIZIALE, dividi_capitoli_lunghi, parti_per_paragrafi, tipo_da_titolo,
+)
 from .modelli import Book, Chapter, ExtractionError
 
 _FINE_FRASE = tuple(".!?…:;»\"”)")
@@ -32,6 +34,8 @@ SOGLIA_SPAZIO = 0.5  # spazio verticale tra due righe, in multipli del corpo: ol
 SOGLIA_RIENTRO = 0.8  # rientro della prima riga, in multipli del corpo: oltre, nuovo paragrafo
 SOGLIA_RIGA_CORTA = 3.0  # riga che finisce prima del margine destro di tanti corpi (e chiude una frase)
 SOGLIA_APPESO = 0.6  # tolleranza, in corpi, per allineare una riga al testo dopo il segno di elenco
+TOLLERANZA_DOPPIA = 1.5  # punti: stessa riga stampata due volte (finto grassetto) se il testo è uguale e la
+                         # posizione differisce al massimo di tanto
 ZONA_MARGINE = 0.15  # fascia alta e bassa della pagina (frazione dell'altezza) dove cercare intestazioni e numeri
 QUOTA_RIPETUTA = 0.25  # quota minima di pagine con la stessa intestazione (senza numero), alla stessa altezza
 MAX_INTESTAZIONE = 120  # caratteri: una linea più lunga non è un'intestazione
@@ -57,6 +61,7 @@ class _Pagina:
     numero: int  # da 1
     box: list[list[_Riga]]
     car_figure: int = 0  # caratteri dentro figure (non letti)
+    doppie: int = 0  # righe stampate due volte nello stesso punto (contate una volta)
     y0: float = 0.0  # bordo inferiore della pagina
     altezza: float = 0.0
 
@@ -131,6 +136,25 @@ def _apri(percorso: Path) -> PdfReader:
         raise ExtractionError(f"Il PDF «{percorso.name}» è danneggiato o non leggibile.") from None
 
 
+def _togli_doppie(pag: _Pagina) -> None:
+    """Una riga con lo stesso testo e la stessa posizione di un'altra della pagina è la stessa scritta
+    stampata due volte (finto grassetto, ombra): si conta una volta sola."""
+    viste: list[_Riga] = []
+    nuovi: list[list[_Riga]] = []
+    for box in pag.box:
+        tenute = []
+        for r in box:
+            if any(r.testo == s.testo and abs(r.x0 - s.x0) <= TOLLERANZA_DOPPIA
+                   and abs(r.alto - s.alto) <= TOLLERANZA_DOPPIA for s in viste):
+                pag.doppie += 1
+                continue
+            viste.append(r)
+            tenute.append(r)
+        if tenute:
+            nuovi.append(tenute)
+    pag.box = nuovi
+
+
 def _leggi_pagine(percorso: Path) -> list[_Pagina]:
     pagine: list[_Pagina] = []
     try:
@@ -153,6 +177,7 @@ def _leggi_pagine(percorso: Path) -> list[_Pagina]:
                         pag.box.append(righe)
                 elif isinstance(el, LTFigure):
                     pag.car_figure += _car_in_figura(el)
+            _togli_doppie(pag)
             pagine.append(pag)
     except (PDFPasswordIncorrect, PDFEncryptionError):
         raise ExtractionError(f"Il PDF «{percorso.name}» è protetto da password e non può essere letto.") from None
@@ -271,14 +296,16 @@ def _togli_margini(pagine: list[_Pagina]) -> tuple[int, int, int]:
 
 # ---------- paragrafi ----------
 
-def _unisci_tra_pagine(per_pagina: list[list[_Paragrafo]]) -> list[_Paragrafo]:
+def _unisci_tra_pagine(per_pagina: list[list[_Paragrafo]], vietate: set[int] = frozenset()) -> list[_Paragrafo]:
     """Un paragrafo che non chiude la frase a fine pagina continua nel primo della pagina dopo, se questo
-    non è rientrato, non è una voce di elenco e ha lo stesso corpo."""
+    non è rientrato, non è una voce di elenco e ha lo stesso corpo. Mai verso le pagine `vietate`
+    (dove comincia un capitolo)."""
     out: list[_Paragrafo] = []
     for pars in per_pagina:
         if out and pars:
             prec, primo = out[-1], pars[0]
-            if (primo.pagina == prec.pagina_fine + 1 and not prec.testo.endswith(_FINE_FRASE)
+            if (primo.pagina == prec.pagina_fine + 1 and primo.pagina not in vietate
+                    and not prec.testo.endswith(_FINE_FRASE)
                     and not primo.rientro and not _ELENCO.match(primo.righe[0])
                     and abs(prec.corpo - primo.corpo) <= 1.0):
                 prec.righe += primo.righe
@@ -341,6 +368,107 @@ def _paragrafi_pagina(pag: _Pagina) -> list[_Paragrafo]:
     return out
 
 
+# ---------- capitoli dai segnalibri ----------
+
+def _segnalibri(reader: PdfReader) -> tuple[list[tuple[int, str, int]], int]:
+    """Segnalibri come (livello, titolo, pagina da 1), in ordine di indice; più il numero di voci scartate
+    perché la destinazione non è valida."""
+    voci: list[tuple[int, str, int]] = []
+    errati = 0
+
+    def visita(lista, livello: int) -> None:
+        nonlocal errati
+        for x in lista:
+            if isinstance(x, list):
+                visita(x, livello + 1)
+                continue
+            try:
+                pagina = reader.get_destination_page_number(x)
+                titolo = " ".join(str(x.title or "").split())
+            except (PyPdfError, KeyError, ValueError, TypeError, AttributeError, IndexError):
+                errati += 1
+                continue
+            if pagina is None or pagina < 0:
+                errati += 1
+                continue
+            voci.append((livello, titolo, pagina + 1))
+
+    try:
+        visita(reader.outline, 0)
+    except (PyPdfError, KeyError, ValueError, TypeError, AttributeError, RecursionError):
+        return [], errati + 1
+    return voci, errati
+
+
+def _scegli_livello(voci: list[tuple[int, str, int]]) -> tuple[list[tuple[str, int]], str, bool]:
+    """Livello dei capitoli, come per l'MD: il più alto; se ha una sola voce e ce ne sono di più profonde, quella
+    è il titolo del libro e si scende di un livello. Restituisce (voci (titolo, pagina) in ordine di pagina,
+    titolo del libro dai segnalibri o "", True se l'ordine dei segnalibri non era quello delle pagine)."""
+    if not voci:
+        return [], "", False
+    livelli = [l for l, _, _ in voci]
+    livello = min(livelli)
+    titolo_libro = ""
+    if livelli.count(livello) == 1 and len(set(livelli)) > 1:
+        titolo_libro = next(t for l, t, _ in voci if l == livello)
+        livello = min(l for l in livelli if l > livello)
+    scelte = [(t, p) for l, t, p in voci if l == livello]
+    pagine = [p for _, p in scelte]
+    ordine_diverso = pagine != sorted(pagine)
+    return sorted(scelte, key=lambda v: v[1]), titolo_libro, ordine_diverso
+
+
+def _norma(s: str) -> str:
+    return " ".join(re.sub(r"[^\w]+", " ", s.lower()).split())
+
+
+def _capitoli_da_segnalibri(paragrafi: list[_Paragrafo], scelte: list[tuple[str, int]],
+                            ordine_diverso: bool) -> list[Chapter]:
+    """Ogni segnalibro comincia un capitolo nella sua pagina: dal paragrafo che contiene il titolo (anche
+    spezzato su più paragrafi, «Capitolo 1» + «Introduzione»), altrimenti da inizio pagina (incerto). Il testo
+    prima del primo segnalibro è un capitolo «Testo iniziale». Il titolo resta anche nel testo: nulla si toglie."""
+    inizi: list[tuple[int, str, int, str]] = []  # (paragrafo di inizio, titolo, pagina, motivo incerto)
+    prec = 0
+    for titolo, pagina in scelte:
+        nt = _norma(titolo)
+        idx = None
+        for i in range(prec, len(paragrafi)):
+            if paragrafi[i].pagina > pagina:
+                break
+            if paragrafi[i].pagina < pagina:
+                continue
+            np_ = _norma(paragrafi[i].testo)
+            if nt and np_ and (np_ == nt or np_.startswith(nt + " ") or nt.startswith(np_ + " ")):
+                idx = i
+                break
+        motivo = ""
+        if idx is None:
+            idx = next((i for i in range(prec, len(paragrafi)) if paragrafi[i].pagina >= pagina), len(paragrafi))
+            motivo = "Titolo del segnalibro non trovato nella pagina: capitolo iniziato a inizio pagina"
+        inizi.append((idx, titolo, pagina, motivo))
+        prec = idx
+
+    capitoli: list[Chapter] = []
+    if inizi and inizi[0][0] > 0:
+        pars = paragrafi[:inizi[0][0]]
+        testo = "\n\n".join(p.testo for p in pars)
+        lungo = len(testo) > SOGLIA_TESTO_INIZIALE
+        capitoli.append(Chapter("Testo iniziale", testo, 0, _origine(pars), "altro", lungo,
+                                "Testo lungo prima del primo segnalibro" if lungo else ""))
+    for k, (idx, titolo, pagina, motivo) in enumerate(inizi):
+        fine = inizi[k + 1][0] if k + 1 < len(inizi) else len(paragrafi)
+        pars = paragrafi[idx:fine]
+        tipo = tipo_da_titolo(titolo) or "capitolo"
+        motivi = [m for m in (motivo, "Tipo dedotto dal titolo" if tipo != "capitolo" else "",
+                              "Ordine dei segnalibri diverso da quello delle pagine" if ordine_diverso else "") if m]
+        testo = "\n\n".join(p.testo for p in pars)
+        if not testo:
+            motivi.append("Capitolo senza testo")
+        capitoli.append(Chapter(titolo or "Senza titolo", testo, len(capitoli),
+                                _origine(pars) if pars else f"pdf:p.{pagina}", tipo, bool(motivi), "; ".join(motivi)))
+    return capitoli
+
+
 def _origine(paragrafi: list[_Paragrafo]) -> str:
     a, b = paragrafi[0].pagina, paragrafi[-1].pagina_fine
     return f"pdf:p.{a}" if a == b else f"pdf:pp.{a}-{b}"
@@ -373,6 +501,10 @@ def extract(percorso: str | Path) -> Book:
     if cid:
         avvisi.append("Caratteri illeggibili «(cid:…)» (font senza tabella dei caratteri) nelle pagine: "
                       f"{_elenco_pagine(cid)}.")
+    doppie = sum(p.doppie for p in pagine)
+    if doppie:
+        avvisi.append(f"Testo stampato due volte nello stesso punto (finto grassetto), contato una volta: "
+                      f"{doppie} righe.")
     car_figure = sum(p.car_figure for p in pagine)
     if car_figure:
         avvisi.append(f"Testo dentro figure o disegni non letto: {car_figure} caratteri.")
@@ -381,7 +513,12 @@ def extract(percorso: str | Path) -> Book:
     if n_num or n_int:
         avvisi.append(f"Tolti dal testo: {n_num} numeri di pagina e {n_int} righe di intestazione o piè di pagina "
                       f"({car_tolti} caratteri).")
-    paragrafi = _unisci_tra_pagine([_paragrafi_pagina(p) for p in pagine])
+    voci, n_errati = _segnalibri(reader)
+    if n_errati:
+        avvisi.append(f"Segnalibri non utilizzabili (destinazione non valida): {n_errati}.")
+    scelte, titolo_da_segnalibro, ordine_diverso = _scegli_livello(voci)
+    # un capitolo non comincia a metà di un paragrafo: nessuna unione verso le pagine dei segnalibri
+    paragrafi = _unisci_tra_pagine([_paragrafi_pagina(p) for p in pagine], {p for _, p in scelte})
 
     # metadati
     meta = reader.metadata or {}
@@ -389,7 +526,7 @@ def extract(percorso: str | Path) -> Book:
     if not titolo or _ESADECIMALE.search(titolo) or _TITOLO_SPAZZATURA.fullmatch(titolo):
         if titolo:
             avvisi.append(f"Titolo nei metadati non valido («{titolo}»): uso il nome del file.")
-        titolo = percorso.stem
+        titolo = titolo_da_segnalibro or percorso.stem
     autore = " ".join(str(meta.get("/Author") or "").split())
     try:
         lingua = str(reader.trailer["/Root"].get("/Lang") or "").strip()
@@ -398,26 +535,32 @@ def extract(percorso: str | Path) -> Book:
     if lingua and lingua.lower().split("-")[0] != "it":
         avvisi.append(f"Lingua dichiarata nel file: {lingua}.")
 
-    # capitoli (passo 4a): un capitolo unico o blocchi di circa DIM_BLOCCO caratteri, tagliati tra paragrafi
-    blocchi = parti_per_paragrafi([p.testo for p in paragrafi], DIM_BLOCCO)
-    unico = len(blocchi) == 1
-    capitoli = [
-        Chapter(
-            "Testo" if unico else f"Blocco {k}",
-            "\n\n".join(p.testo for p in paragrafi[a:b]), k - 1, _origine(paragrafi[a:b]),
-            incerto=True,
-            motivo_incerto="Nessun capitolo trovato nel file" if unico
-            else "Capitoli non trovati: testo diviso in blocchi di dimensione fissa",
-        )
-        for k, (a, b) in enumerate(blocchi, 1)
-    ]
-    avvisi.append("Nessun capitolo trovato: il file è un unico capitolo." if unico
-                  else "Nessun capitolo trovato: testo diviso in blocchi di dimensione fissa.")
+    if len(scelte) >= 2:
+        capitoli = dividi_capitoli_lunghi(_capitoli_da_segnalibri(paragrafi, scelte, ordine_diverso))
+        metodo = "segnalibri"
+        if ordine_diverso:
+            avvisi.append("L'ordine dei segnalibri non coincide con quello delle pagine: capitoli in ordine di pagina.")
+    else:
+        # nessun segnalibro utilizzabile: un capitolo unico o blocchi di circa DIM_BLOCCO caratteri
+        blocchi = parti_per_paragrafi([p.testo for p in paragrafi], DIM_BLOCCO)
+        unico = len(blocchi) == 1
+        capitoli = [
+            Chapter(
+                "Testo" if unico else f"Blocco {k}",
+                "\n\n".join(p.testo for p in paragrafi[a:b]), k - 1, _origine(paragrafi[a:b]),
+                incerto=True,
+                motivo_incerto="Nessun capitolo trovato nel file" if unico
+                else "Capitoli non trovati: testo diviso in blocchi di dimensione fissa",
+            )
+            for k, (a, b) in enumerate(blocchi, 1)
+        ]
+        metodo = "unico" if unico else "blocchi"
+        avvisi.append("Segnalibri assenti o insufficienti: il file è un unico capitolo." if unico
+                      else "Segnalibri assenti o insufficienti: testo diviso in blocchi di dimensione fissa.")
 
     if sum(_conta(c.testo) for c in capitoli) + car_tolti != sum(car_pagine):
         avvisi.append("Controllo caratteri: la somma dei capitoli non coincide con il testo delle pagine.")
 
     return Book(
-        titolo=titolo, autore=autore, lingua=lingua, capitoli=capitoli, avvisi=avvisi,
-        metodo_capitoli="unico" if unico else "blocchi",
+        titolo=titolo, autore=autore, lingua=lingua, capitoli=capitoli, avvisi=avvisi, metodo_capitoli=metodo,
     )

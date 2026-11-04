@@ -17,10 +17,9 @@ from docx.text.paragraph import Paragraph
 from lxml import etree
 
 from .comuni import (
-    DIM_BLOCCO, SOGLIA_LUNGO, TitoloRilevato, capitoli_a_blocchi, costruisci_capitoli, leggi_byte,
-    parti_per_paragrafi,
+    DIM_BLOCCO, TitoloRilevato, capitoli_a_blocchi, costruisci_capitoli, dividi_capitoli_lunghi, leggi_byte,
 )
-from .modelli import Book, Chapter, ExtractionError
+from .modelli import Book, ExtractionError
 
 MAX_DECOMPRESSO = 500 * 1024 * 1024  # protezione dagli archivi "bomba"
 _OLE = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"  # DOC vecchio, oppure DOCX protetto da password
@@ -68,27 +67,6 @@ def _origine(origine: str) -> str:
         return origine
     a, b = int(m.group(1)), int(m.group(2))
     return f"docx:paragrafi {(a - 1) // 2 + 1}-{max((b - 1) // 2 + 1, (a - 1) // 2 + 1)}"
-
-
-def _dividi_lunghi(capitoli: list[Chapter]) -> list[Chapter]:
-    """Divide i capitoli di tipo "capitolo" oltre SOGLIA_LUNGO a confini di paragrafo, in parti da circa
-    DIM_PARTE caratteri («<titolo> – Parte N»). Le parti sono incerte; il testo non cambia, solo si taglia."""
-    out: list[Chapter] = []
-    for c in capitoli:
-        paras = c.testo.split("\n\n")
-        parti = parti_per_paragrafi(paras) if c.tipo == "capitolo" and len(c.testo) > SOGLIA_LUNGO else []
-        if len(parti) < 2:
-            out.append(c)
-            continue
-        motivo = "Capitolo molto lungo diviso a confini di paragrafo (circa 40.000 caratteri)"
-        for n, (a, b) in enumerate(parti, 1):
-            out.append(Chapter(
-                f"{c.titolo} – Parte {n}", "\n\n".join(paras[a:b]).strip(), 0,
-                f"{c.origine}[parte {n}/{len(parti)}]", c.tipo, True,
-                f"{c.motivo_incerto}; {motivo}" if c.motivo_incerto else motivo))
-    for k, c in enumerate(out):
-        c.ordine = k
-    return out
 
 
 def _avvisi_contenuto_non_letto(doc, zf: zipfile.ZipFile) -> list[str]:
@@ -218,5 +196,5 @@ def extract(percorso: str | Path) -> Book:
 
     for c in book.capitoli:
         c.origine = _origine(c.origine)
-    book.capitoli = _dividi_lunghi(book.capitoli)
+    book.capitoli = dividi_capitoli_lunghi(book.capitoli)
     return book
