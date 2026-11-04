@@ -161,7 +161,7 @@ def test_file_prima_del_primo_titolo_ha_un_capitolo_proprio(tmp_path):
             ("c2.xhtml", "2", par(3), None)]
     toc = [("c1.xhtml", "Uno"), ("c2.xhtml", "Due")]
     book = epub.extract(crea_epub(tmp_path, docs, toc))
-    assert [c.titolo for c in book.capitoli] == ["Prima", "Uno", "Due"]
+    assert [c.titolo for c in book.capitoli] == ["Senza titolo", "Uno", "Due"]  # non dal tag <title>, «Prima»
     assert "FRONT" in book.capitoli[0].testo
 
 
@@ -177,7 +177,7 @@ def test_copertina_e_file_senza_voce_d_indice(tmp_path):
     ]
     toc = [("c1.xhtml", "Uno"), ("c2.xhtml", "Due"), ("c3.xhtml", "Tre")]
     book = epub.extract(crea_epub(tmp_path, docs, toc))
-    assert [c.titolo for c in book.capitoli] == ["Copertina", "Crediti", "Uno", "Due", "Tre"]
+    assert [c.titolo for c in book.capitoli] == ["Copertina", "Senza titolo", "Uno", "Due", "Tre"]
     cop, cred, uno, due, tre = book.capitoli
     assert cop.tipo == "copertina" and not cop.incerto and cop.testo == ""
     assert "CRED" in cred.testo and "CRED" not in cop.testo  # non unito alla copertina
@@ -208,7 +208,18 @@ def test_nessun_indice(tmp_path):
     docs = [("a.xhtml", "Titolo A", par(12), None), ("b.xhtml", "Titolo B", par(12), None)]
     book = epub.extract(crea_epub(tmp_path, docs, None, formato="ncx"))
     assert book.metodo_capitoli == "file_interni"
-    assert [c.titolo for c in book.capitoli] == ["Titolo A", "Titolo B"]  # dal tag <title>
+    assert [c.titolo for c in book.capitoli] == ["Senza titolo", "Senza titolo"]  # il tag <title> non conta
+
+
+def test_titolo_dal_primo_titolo_interno_mai_da_title_o_nome_file(tmp_path):
+    # Tutti i file con lo stesso <title> «index» e nomi tecnici, come in certi EPUB convertiti.
+    docs = [("index_split_000.xhtml", "index", "<h2>Primo titolo</h2><h1>Altro</h1>" + par(12), None),
+            ("index_split_001.xhtml", "index", par(12), None),
+            ("index_split_002.xhtml", "Table of contents", par(12), None)]
+    book = epub.extract(crea_epub(tmp_path, docs, None, formato="ncx"))
+    assert [c.titolo for c in book.capitoli] == ["Primo titolo", "Senza titolo", "Senza titolo"]
+    assert "index" not in " ".join(c.titolo for c in book.capitoli)
+    assert book.capitoli[2].tipo == "indice"  # il <title> serve ancora a riconoscere il tipo, non a intitolare
 
 
 # ---------- tipi ----------

@@ -22,6 +22,7 @@ from .modelli import Book, Chapter, ExtractionError
 MAX_DECOMPRESSO = 500 * 1024 * 1024  # protezione dagli archivi "bomba"
 SOGLIA_FILE_CORTO = 500  # caratteri: file senza titolo più corto di così si unisce al precedente
 COPERTURA_MIN = 0.5  # quota minima di testo coperta dall'indice, altrimenti indice insufficiente
+TITOLO_MANCANTE = "Senza titolo"
 SOGLIA_TITOLO_BREVE = 100  # caratteri: sotto, un capitolo seguito da un capitolo vero è un probabile titolo di parte
 
 _DC = "{http://purl.org/dc/elements/1.1/}"
@@ -329,7 +330,8 @@ def _tipo(doc: _Doc, titolo: str, guide: dict[str, str]) -> tuple[str, str]:
     if doc.path in guide and guide[doc.path] in _TIPO_GUIDE:
         return _TIPO_GUIDE[guide[doc.path]], ""
     for rx, tipo in _TIPO_TITOLO:
-        if rx.fullmatch(titolo.strip().rstrip(".:;").strip()):
+        # Il tag <title> serve solo a riconoscere il tipo, non diventa mai il titolo del capitolo.
+        if any(rx.fullmatch(t.strip().rstrip(".:;").strip()) for t in (titolo, doc.title_tag)):
             return tipo, "Tipo dedotto dal titolo"
     stem = posixpath.splitext(posixpath.basename(doc.path))[0]
     for rx, tipo in _TIPO_FILE:
@@ -339,7 +341,9 @@ def _tipo(doc: _Doc, titolo: str, guide: dict[str, str]) -> tuple[str, str]:
 
 
 def _titolo_doc(d: _Doc) -> str:
-    return d.heading or d.title_tag or posixpath.splitext(posixpath.basename(d.path))[0]
+    """Primo titolo interno del file; in mancanza, «Senza titolo». Né il tag <title> né il nome del file:
+    spesso sono identici per tutti i file («index») o tecnici («content0001»)."""
+    return d.heading or TITOLO_MANCANTE
 
 
 def _nuovo(titolo: str, paras: list[str], origine: str, doc: _Doc, guide: dict[str, str], motivi=(),
