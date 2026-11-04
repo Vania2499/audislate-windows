@@ -151,7 +151,7 @@ def test_markdown_diventa_testo():
 
 
 def test_asterischi_fuori_dal_markdown_restano():
-    assert paragrafi("Un **testo** e [1] e #tag", origine="txt:righe 1-2") == ["Un **testo** e [1] e #tag"]
+    assert paragrafi("Un **testo** e [a] e #tag", origine="txt:righe 1-2") == ["Un **testo** e [a] e #tag"]
 
 
 def test_markdown_i_conti_dei_caratteri_quadrano():

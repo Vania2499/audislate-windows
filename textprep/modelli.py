@@ -13,11 +13,21 @@ def non_spazi(s: str) -> int:
 
 
 @dataclass
+class Rimozione:
+    """Un pezzo di testo tolto da una regola. Si conserva per poterlo rivedere o ripristinare."""
+    regola: str
+    paragrafo: int  # indice nel testo prima della rimozione
+    testo: str
+
+
+@dataclass
 class Rapporto:
-    """Cosa è stato fatto al testo di un capitolo. Solo conteggi: il testo del libro non finisce nei rapporti."""
+    """Cosa è stato fatto al testo di un capitolo. I contatori sono solo numeri; i testi tolti sono in `rimossi`
+    (da non stampare nei log)."""
     contatori: Counter = field(default_factory=Counter)
     car_tolti: int = 0  # caratteri non spazio rimossi o fusi (per quadrare i conti con il testo originale)
     car_aggiunti: int = 0  # caratteri non spazio aggiunti (per esempio legature sciolte)
+    rimossi: list[Rimozione] = field(default_factory=list)
 
     def conta(self, regola: str, n: int = 1) -> None:
         if n:
@@ -35,11 +45,14 @@ class Rapporto:
         self.contatori.update(altro.contatori)
         self.car_tolti += altro.car_tolti
         self.car_aggiunti += altro.car_aggiunti
+        self.rimossi += altro.rimossi
 
 
 @dataclass
 class Opzioni:
     tipi_esclusi: frozenset[str] = TIPI_ESCLUSI
+    # Regole di rimozione da non applicare (nomi in textprep.rimozioni.REGOLE).
+    regole_disattive: frozenset[str] = frozenset()
     # Scelta capitolo per capitolo (chiave: `ordine` del capitolo): True = leggi, False = non leggere.
     sovrascrivi: dict[int, bool] = field(default_factory=dict)
 

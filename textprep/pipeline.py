@@ -1,7 +1,7 @@
-"""Preparazione del testo, passo 2a: quali capitoli leggere e pulizia di base.
+"""Preparazione del testo: 2a quali capitoli leggere e pulizia di base, 2b rimozioni prudenti.
 
-Le regole successive (rimozioni prudenti, abbreviazioni, numeri, punteggiatura, spezzoni) si aggiungono qui
-come passi separati. Il capitolo originale non viene mai modificato.
+Le regole successive (abbreviazioni, numeri, punteggiatura, spezzoni) si aggiungono qui come passi separati.
+Il capitolo originale non viene mai modificato.
 """
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ from extractors.modelli import Book, Chapter
 from .base import in_paragrafi, normalizza_unicode
 from .md import md_a_testo
 from .modelli import Opzioni, PreparedBook, PreparedChapter, Rapporto
+from .rimozioni import rimuovi_prudente
 
 
 def _decidi_se_leggere(c: Chapter, opzioni: Opzioni) -> tuple[bool, str]:
@@ -37,6 +38,10 @@ def prepara_capitolo(c: Chapter, opzioni: Opzioni | None = None) -> PreparedChap
         paragrafi = in_paragrafi(testo, rapporto)
         if not paragrafi:
             letto, motivo = False, "Capitolo senza testo"
+        else:
+            paragrafi = rimuovi_prudente(paragrafi, rapporto, opzioni.regole_disattive)
+            if not paragrafi:
+                letto, motivo = False, "Dopo le rimozioni non resta testo"
     return PreparedChapter(
         titolo=c.titolo, ordine=c.ordine, origine=c.origine, tipo=c.tipo, incerto=c.incerto, letto=letto,
         motivo_esclusione=motivo, paragrafi=paragrafi, rapporto=rapporto, car_originali=len(c.testo),
