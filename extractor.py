@@ -13,6 +13,13 @@ FORMATI = {
     ".md": "extractors.md",
     ".markdown": "extractors.md",
     ".epub": "extractors.epub",
+    ".docx": "extractors.docx",
+}
+
+# Formati riconosciuti ma non letti: messaggio dedicato, e non figurano tra i formati accettati.
+RIFIUTATI = {
+    ".doc": "I file .doc (il vecchio formato di Word) non sono supportati. "
+            "Aprilo in Word e salvalo come .docx, poi riprova.",
 }
 
 
@@ -21,6 +28,8 @@ def extract(percorso: str | Path) -> Book:
     if not percorso.is_file():
         raise ExtractionError(f"File non trovato: {percorso.name}")
     estensione = percorso.suffix.lower()
+    if estensione in RIFIUTATI:
+        raise ExtractionError(RIFIUTATI[estensione])
     modulo = FORMATI.get(estensione)
     if modulo is None:
         accettati = ", ".join(sorted(FORMATI))

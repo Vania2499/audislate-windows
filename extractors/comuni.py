@@ -14,6 +14,8 @@ from .modelli import Chapter, ExtractionError
 
 SOGLIA_TESTO_INIZIALE = 500  # caratteri: oltre, il testo prima del primo titolo è "incerto"
 DIM_BLOCCO = 20000  # caratteri circa per blocco quando non ci sono titoli
+SOGLIA_LUNGO = 80_000  # caratteri: un capitolo "capitolo" più lungo si divide in parti
+DIM_PARTE = 40_000  # caratteri circa per parte
 
 _BOM = [
     (codecs.BOM_UTF32_LE, "utf-32"),  # prima di UTF-16: BOM_UTF32_LE inizia come BOM_UTF16_LE
@@ -140,6 +142,28 @@ def dividi_in_blocchi(righe: list[str], dimensione: int) -> list[tuple[int, int]
     if dim > 0 or not blocchi:
         blocchi.append((ini, n))
     return blocchi
+
+
+def lunghezza_paragrafi(paras: list[str]) -> int:
+    """Caratteri del testo ottenuto unendo i paragrafi con una riga vuota."""
+    return sum(len(p) for p in paras) + 2 * max(len(paras) - 1, 0)
+
+
+def parti_per_paragrafi(paras: list[str], dimensione: int = DIM_PARTE) -> list[tuple[int, int]]:
+    """Intervalli di paragrafi [a, b) di circa `dimensione` caratteri. Un paragrafo più lungo resta intero;
+    una coda troppo piccola (sotto un quarto) si unisce alla parte precedente."""
+    parti: list[list[int]] = []
+    inizio, dim = 0, 0
+    for i, p in enumerate(paras):
+        if dim > 0 and dim + len(p) + 2 > dimensione:
+            parti.append([inizio, i])
+            inizio, dim = i, 0
+        dim += len(p) + 2
+    parti.append([inizio, len(paras)])
+    if len(parti) > 1 and lunghezza_paragrafi(paras[parti[-1][0]:]) < dimensione // 4:
+        coda = parti.pop()
+        parti[-1][1] = coda[1]
+    return [(a, b) for a, b in parti]
 
 
 def capitoli_a_blocchi(righe: list[str], prefisso: str, dimensione: int) -> list[Chapter]:

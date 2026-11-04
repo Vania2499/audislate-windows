@@ -17,13 +17,12 @@ from urllib.parse import unquote, urldefrag
 from bs4 import BeautifulSoup, NavigableString, Tag, XMLParsedAsHTMLWarning
 from lxml import etree
 
+from .comuni import SOGLIA_LUNGO, lunghezza_paragrafi as _lung, parti_per_paragrafi as _parti_per_paragrafi
 from .modelli import Book, Chapter, ExtractionError
 
 MAX_DECOMPRESSO = 500 * 1024 * 1024  # protezione dagli archivi "bomba"
 SOGLIA_FILE_CORTO = 500  # caratteri: file senza titolo più corto di così si unisce al precedente
 COPERTURA_MIN = 0.5  # quota minima di testo coperta dall'indice, altrimenti indice insufficiente
-SOGLIA_LUNGO = 80_000  # caratteri: un capitolo "capitolo" più lungo si divide (solo senza indice valido)
-DIM_PARTE = 40_000  # caratteri circa per parte quando mancano i titoli interni
 TITOLO_MANCANTE = "Senza titolo"
 SOGLIA_TITOLO_BREVE = 100  # caratteri: sotto, un capitolo seguito da un capitolo vero è un probabile titolo di parte
 
@@ -455,27 +454,6 @@ def _capitoli_da_file(docs: list[_Doc], guide) -> list[_Cap]:
         else:
             caps.append(c)
     return caps
-
-
-def _lung(paras: list[str]) -> int:
-    return sum(len(p) for p in paras) + 2 * max(len(paras) - 1, 0)
-
-
-def _parti_per_paragrafi(paras: list[str]) -> list[tuple[int, int]]:
-    """Intervalli di paragrafi [a, b) di circa DIM_PARTE caratteri. Un paragrafo più lungo resta intero;
-    una coda troppo piccola si unisce alla parte precedente."""
-    parti: list[list[int]] = []
-    inizio, dim = 0, 0
-    for i, p in enumerate(paras):
-        if dim > 0 and dim + len(p) + 2 > DIM_PARTE:
-            parti.append([inizio, i])
-            inizio, dim = i, 0
-        dim += len(p) + 2
-    parti.append([inizio, len(paras)])
-    if len(parti) > 1 and _lung(paras[parti[-1][0]:]) < DIM_PARTE // 4:
-        coda = parti.pop()
-        parti[-1][1] = coda[1]
-    return [(a, b) for a, b in parti]
 
 
 def _dividi_lunghi(caps: list[_Cap]) -> list[_Cap]:
