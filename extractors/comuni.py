@@ -17,6 +17,8 @@ SOGLIA_TESTO_INIZIALE = 500  # caratteri: oltre, il testo prima del primo titolo
 DIM_BLOCCO = 20000  # caratteri circa per blocco quando non ci sono titoli
 SOGLIA_LUNGO = 80_000  # caratteri: un capitolo "capitolo" più lungo si divide in parti
 DIM_PARTE = 40_000  # caratteri circa per parte
+SOGLIA_TITOLO_BREVE = 100  # caratteri: sotto, un capitolo seguito da un capitolo vero è un probabile titolo di parte
+MOTIVO_TITOLO_BREVE = "Capitolo molto breve prima di un capitolo vero: probabile titolo di parte"
 
 # Tipo del capitolo dedotto dal titolo (titolo intero, senza punteggiatura finale). Usato da EPUB e PDF.
 TIPI_DA_TITOLO = [
@@ -186,6 +188,27 @@ def parti_per_paragrafi(paras: list[str], dimensione: int = DIM_PARTE) -> list[t
         coda = parti.pop()
         parti[-1][1] = coda[1]
     return [(a, b) for a, b in parti]
+
+
+def marca_titoli_brevi(capitoli: list[Chapter]) -> None:
+    """Capitoli di tipo "capitolo" sotto SOGLIA_TITOLO_BREVE caratteri, in serie e seguiti da un capitolo
+    normale (es. pagine con il titolo di una parte): diventano "frontespizio", incerti. Il testo resta.
+    Stessa regola dell'EPUB, applicata ai capitoli già costruiti."""
+    i = 0
+    while i < len(capitoli):
+        if capitoli[i].tipo != "capitolo" or len(capitoli[i].testo) >= SOGLIA_TITOLO_BREVE:
+            i += 1
+            continue
+        j = i
+        while j < len(capitoli) and capitoli[j].tipo == "capitolo" and len(capitoli[j].testo) < SOGLIA_TITOLO_BREVE:
+            j += 1
+        if j < len(capitoli) and capitoli[j].tipo == "capitolo":  # la serie finisce su un capitolo normale
+            for c in capitoli[i:j]:
+                c.tipo = "frontespizio"
+                c.incerto = True
+                c.motivo_incerto = (f"{c.motivo_incerto}; {MOTIVO_TITOLO_BREVE}" if c.motivo_incerto
+                                    else MOTIVO_TITOLO_BREVE)
+        i = j
 
 
 def dividi_capitoli_lunghi(capitoli: list[Chapter]) -> list[Chapter]:

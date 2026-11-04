@@ -353,6 +353,23 @@ def test_capitoli_dai_segnalibri(tmp_path):
     assert not any("Controllo caratteri" in a for a in book.avvisi)
 
 
+def test_pagina_di_parte_breve_diventa_frontespizio(tmp_path):
+    pagine = [
+        titolo_pagina(600, "Parte prima"),                                                       # p.1, breve
+        titolo_pagina(780, "Capitolo 1") + pagina_due_paragrafi(y=700, sigla=" C1"),             # p.2
+        titolo_pagina(600, "Parte seconda"),                                                     # p.3, breve
+        titolo_pagina(780, "Capitolo 2") + pagina_due_paragrafi(y=700, sigla=" C2"),             # p.4
+        titolo_pagina(600, "Fine"),                                                              # p.5, ultimo
+    ]
+    segn = [("Parte prima", 0, []), ("Capitolo 1", 1, []), ("Parte seconda", 2, []), ("Capitolo 2", 3, []),
+            ("Fine", 4, [])]
+    book = estrattore.extract(crea_pdf(tmp_path, pagine, segnalibri=segn))
+    assert [c.tipo for c in book.capitoli] == ["frontespizio", "capitolo", "frontespizio", "capitolo", "capitolo"]
+    assert book.capitoli[0].incerto and "titolo di parte" in book.capitoli[0].motivo_incerto
+    assert book.capitoli[0].testo == "Parte prima"  # il testo resta
+    assert not book.capitoli[4].incerto  # ultimo: nessun capitolo dopo
+
+
 def test_titolo_stampato_due_volte_contato_una_volta(tmp_path):
     # finto grassetto: la stessa scritta due volte, la seconda spostata di mezzo punto
     p1 = paragrafo(780, ["Testo iniziale", RIGA, "fine."])
@@ -407,7 +424,7 @@ def test_destinazione_non_valida_segnalata(tmp_path):
 
 def test_un_solo_segnalibro_non_basta(tmp_path):
     book = libro_con_segnalibri(tmp_path, [("Capitolo 1 L'inizio", 1, [])])
-    assert book.metodo_capitoli in ("unico", "blocchi")
+    assert book.metodo_capitoli == "titoli_aspetto"  # si passa ai titoli in carattere grande
     assert any("Segnalibri assenti o insufficienti" in a for a in book.avvisi)
 
 
@@ -430,6 +447,83 @@ def test_capitolo_molto_lungo_dai_segnalibri_diviso(tmp_path):
     parti = [c for c in book.capitoli if c.titolo.startswith("Lungo – Parte")]
     assert len(parti) >= 2 and all(c.incerto for c in parti)
     assert book.capitoli[-1].titolo == "Ultimo capitolo"
+
+
+# ---------- capitoli dai titoli per aspetto (passo 4d) ----------
+
+def test_capitoli_dai_titoli_in_carattere_grande(tmp_path):
+    pagine = [
+        titolo_pagina(700, "Il libro", corpo=30) + paragrafo(600, ["Dedica breve", RIGA, "fine."]),   # unico: escluso
+        titolo_pagina(780, "Capitolo 1", "L'inizio") + pagina_due_paragrafi(y=700, sigla=" C1"),
+        pagina_due_paragrafi(sigla=" C1b") + [(72, 600, 14, "Una sezione")] + paragrafo(570, ["Testo sezione", RIGA, "fine."]),
+        titolo_pagina(780, "Capitolo 2") + pagina_due_paragrafi(y=730, sigla=" C2"),
+    ]
+    book = estrattore.extract(crea_pdf(tmp_path, pagine))
+    assert book.metodo_capitoli == "titoli_aspetto"
+    assert [c.titolo for c in book.capitoli] == ["Testo iniziale", "Capitolo 1 L'inizio", "Capitolo 2"]
+    iniz, c1, c2 = book.capitoli
+    assert "Il libro" in iniz.testo  # il titolo in copertina resta nel testo iniziale
+    assert "Una sezione" in c1.testo  # una sezione (14 pt) non divide i capitoli
+    assert all(c.incerto and "aspetto" in c.motivo_incerto for c in (c1, c2))
+    assert c1.origine == "pdf:pp.2-3" and c2.origine == "pdf:p.4"
+    assert any("titoli in carattere grande" in a for a in book.avvisi)
+    assert not any("Controllo caratteri" in a for a in book.avvisi)
+
+
+def test_titolo_di_parte_non_si_unisce_al_titolo_della_pagina_dopo(tmp_path):
+    # «Parte prima» (senza punto) da sola in una pagina, poi «Capitolo 1» con lo stesso corpo: due capitoli
+    pagine = [titolo_pagina(600, "Parte prima"),
+              titolo_pagina(780, "Capitolo 1") + pagina_due_paragrafi(y=740, sigla=" A"),
+              titolo_pagina(600, "Parte seconda"),
+              titolo_pagina(780, "Capitolo 2") + pagina_due_paragrafi(y=740, sigla=" B")]
+    book = estrattore.extract(crea_pdf(tmp_path, pagine))
+    assert [(c.titolo, c.tipo) for c in book.capitoli] == [
+        ("Parte prima", "frontespizio"), ("Capitolo 1", "capitolo"),
+        ("Parte seconda", "frontespizio"), ("Capitolo 2", "capitolo")]
+
+
+def test_corpi_vicini_sono_lo_stesso_livello(tmp_path):
+    pagine = [titolo_pagina(780, "Uno", corpo=20.4) + pagina_due_paragrafi(y=740, sigla=" A"),
+              titolo_pagina(780, "Due", corpo=19.8) + pagina_due_paragrafi(y=740, sigla=" B"),
+              titolo_pagina(780, "Tre", corpo=20.0) + pagina_due_paragrafi(y=740, sigla=" C")]
+    book = estrattore.extract(crea_pdf(tmp_path, pagine))
+    assert [c.titolo for c in book.capitoli] == ["Uno", "Due", "Tre"]
+
+
+def test_un_solo_titolo_grande_non_basta(tmp_path):
+    pagine = [titolo_pagina(780, "Titolo unico", corpo=24) + pagina_due_paragrafi(y=740), pagina_due_paragrafi()]
+    book = estrattore.extract(crea_pdf(tmp_path, pagine))
+    assert book.metodo_capitoli in ("unico", "blocchi")
+
+
+def _par(testo, pagina, corpo):
+    return estrattore._Paragrafo([testo], pagina, pagina, False, corpo)
+
+
+def _libro_parti_e_capitoli(caratteri_per_capitolo):
+    """Paragrafi costruiti a mano (senza PDF, per non rallentare i test): 2 parti a 26 pt, 2 capitoli
+    ciascuna a 18 pt, testo a 11 pt."""
+    pars, pagina = [], 1
+    for parte in (1, 2):
+        pars.append(_par(f"Parte {parte}", pagina, 26))
+        pagina += 1
+        for cap in (1, 2):
+            pars.append(_par(f"Capitolo {parte}.{cap}", pagina, 18))
+            for _ in range(caratteri_per_capitolo // 2000):
+                pars.append(_par("parola " * 285, pagina, 11))  # circa 2.000 caratteri
+            pagina += 1
+    return pars
+
+
+def test_parti_piu_grandi_dei_capitoli_con_capitoli_enormi_si_scende_di_livello():
+    caps = estrattore._capitoli_da_aspetto(_libro_parti_e_capitoli(70_000))  # parti da circa 140.000
+    assert [c.titolo for c in caps] == ["Parte 1", "Capitolo 1.1", "Capitolo 1.2", "Parte 2", "Capitolo 2.1",
+                                        "Capitolo 2.2"]
+
+
+def test_parti_piu_grandi_dei_capitoli_con_parti_normali_restano_le_parti():
+    caps = estrattore._capitoli_da_aspetto(_libro_parti_e_capitoli(10_000))  # parti da circa 20.000
+    assert [c.titolo for c in caps] == ["Parte 1", "Parte 2"]
 
 
 # ---------- capitoli senza segnalibri (unico o blocchi) ----------

@@ -18,7 +18,7 @@ from bs4 import BeautifulSoup, NavigableString, Tag, XMLParsedAsHTMLWarning
 from lxml import etree
 
 from .comuni import (
-    SOGLIA_LUNGO, TIPI_DA_TITOLO as _TIPO_TITOLO, lunghezza_paragrafi as _lung,
+    SOGLIA_LUNGO, SOGLIA_TITOLO_BREVE, TIPI_DA_TITOLO as _TIPO_TITOLO, lunghezza_paragrafi as _lung,
     parti_per_paragrafi as _parti_per_paragrafi,
 )
 from .modelli import Book, Chapter, ExtractionError
@@ -27,7 +27,6 @@ MAX_DECOMPRESSO = 500 * 1024 * 1024  # protezione dagli archivi "bomba"
 SOGLIA_FILE_CORTO = 500  # caratteri: file senza titolo più corto di così si unisce al precedente
 COPERTURA_MIN = 0.5  # quota minima di testo coperta dall'indice, altrimenti indice insufficiente
 TITOLO_MANCANTE = "Senza titolo"
-SOGLIA_TITOLO_BREVE = 100  # caratteri: sotto, un capitolo seguito da un capitolo vero è un probabile titolo di parte
 
 _DC = "{http://purl.org/dc/elements/1.1/}"
 _XHTML = {"application/xhtml+xml", "text/html"}

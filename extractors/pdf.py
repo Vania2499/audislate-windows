@@ -3,7 +3,7 @@
 Solo estrazione: nessuna pulizia del testo (Fase 2). Dentro un paragrafo gli a capo restano «\\n» e il
 trattino a fine riga resta com'è; i paragrafi sono separati da una riga vuota.
 
-Capitoli: dai segnalibri del PDF; senza segnalibri, unico o blocchi (titoli per aspetto: passo 4d).
+Capitoli: dai segnalibri del PDF; senza segnalibri, dai titoli in carattere grande; altrimenti unico o blocchi.
 """
 from __future__ import annotations
 
@@ -21,7 +21,8 @@ from pypdf import PdfReader
 from pypdf.errors import PyPdfError
 
 from .comuni import (
-    DIM_BLOCCO, SOGLIA_TESTO_INIZIALE, dividi_capitoli_lunghi, parti_per_paragrafi, tipo_da_titolo,
+    DIM_BLOCCO, SOGLIA_LUNGO, SOGLIA_TESTO_INIZIALE, dividi_capitoli_lunghi, marca_titoli_brevi, parti_per_paragrafi,
+    tipo_da_titolo,
 )
 from .modelli import Book, Chapter, ExtractionError
 
@@ -34,6 +35,9 @@ SOGLIA_SPAZIO = 0.5  # spazio verticale tra due righe, in multipli del corpo: ol
 SOGLIA_RIENTRO = 0.8  # rientro della prima riga, in multipli del corpo: oltre, nuovo paragrafo
 SOGLIA_RIGA_CORTA = 3.0  # riga che finisce prima del margine destro di tanti corpi (e chiude una frase)
 SOGLIA_APPESO = 0.6  # tolleranza, in corpi, per allineare una riga al testo dopo il segno di elenco
+SOGLIA_CORPO_TITOLO = 1.15  # un titolo per aspetto ha il carattere almeno così più grande del testo
+MAX_TITOLO = 200  # caratteri: un paragrafo più lungo non è un titolo
+TOLLERANZA_CORPO = 1.0  # punti: corpi così vicini sono lo stesso livello di titolo
 TOLLERANZA_DOPPIA = 1.5  # punti: stessa riga stampata due volte (finto grassetto) se il testo è uguale e la
                          # posizione differisce al massimo di tanto
 ZONA_MARGINE = 0.15  # fascia alta e bassa della pagina (frazione dell'altezza) dove cercare intestazioni e numeri
@@ -299,12 +303,14 @@ def _togli_margini(pagine: list[_Pagina]) -> tuple[int, int, int]:
 def _unisci_tra_pagine(per_pagina: list[list[_Paragrafo]], vietate: set[int] = frozenset()) -> list[_Paragrafo]:
     """Un paragrafo che non chiude la frase a fine pagina continua nel primo della pagina dopo, se questo
     non è rientrato, non è una voce di elenco e ha lo stesso corpo. Mai verso le pagine `vietate`
-    (dove comincia un capitolo)."""
+    (dove comincia un capitolo), e mai per un titolo (carattere grande): un titolo non continua nella pagina dopo."""
+    soglia_titolo = _corpo_del_testo([p for pars in per_pagina for p in pars]) * SOGLIA_CORPO_TITOLO
     out: list[_Paragrafo] = []
     for pars in per_pagina:
         if out and pars:
             prec, primo = out[-1], pars[0]
             if (primo.pagina == prec.pagina_fine + 1 and primo.pagina not in vietate
+                    and not (soglia_titolo and prec.corpo >= soglia_titolo)
                     and not prec.testo.endswith(_FINE_FRASE)
                     and not primo.rientro and not _ELENCO.match(primo.righe[0])
                     and abs(prec.corpo - primo.corpo) <= 1.0):
@@ -469,6 +475,77 @@ def _capitoli_da_segnalibri(paragrafi: list[_Paragrafo], scelte: list[tuple[str,
     return capitoli
 
 
+# ---------- capitoli dai titoli per aspetto (senza segnalibri) ----------
+
+def _corpo_del_testo(paragrafi: list[_Paragrafo]) -> float:
+    peso: Counter = Counter()
+    for p in paragrafi:
+        peso[p.corpo] += len(p.testo)
+    return peso.most_common(1)[0][0] if peso else 0.0
+
+
+def _capitoli_da_aspetto(paragrafi: list[_Paragrafo]) -> list[Chapter] | None:
+    """Titoli riconosciuti dall'aspetto: paragrafi brevi in carattere più grande del testo. Livello dei capitoli:
+    il gruppo di corpi (vicini entro TOLLERANZA_CORPO) più grande che compare almeno 2 volte (il titolo in
+    copertina, unico, resta fuori); se i capitoli risultano in media più lunghi di SOGLIA_LUNGO si aggiunge il
+    gruppo seguente. Titoli consecutivi nella stessa pagina formano un solo titolo. Tutti incerti.
+    None se non si trovano almeno 2 capitoli."""
+    corpo_testo = _corpo_del_testo(paragrafi)
+    if corpo_testo <= 0:
+        return None
+    cand = [i for i, p in enumerate(paragrafi)
+            if p.corpo >= corpo_testo * SOGLIA_CORPO_TITOLO and len(p.testo) <= MAX_TITOLO
+            and p.testo.count("\n") <= 3 and not _ELENCO.match(p.righe[0])]
+    if not cand:
+        return None
+
+    # sequenze di titoli consecutivi nella stessa pagina
+    sequenze: list[list[int]] = []
+    for i in cand:
+        if sequenze and sequenze[-1][-1] == i - 1 and paragrafi[i - 1].pagina_fine == paragrafi[i].pagina:
+            sequenze[-1].append(i)
+        else:
+            sequenze.append([i])
+
+    corpi = sorted({paragrafi[i].corpo for i in cand}, reverse=True)
+    gruppi: list[list[float]] = []
+    for c in corpi:
+        if gruppi and gruppi[-1][0] - c <= TOLLERANZA_CORPO:
+            gruppi[-1].append(c)
+        else:
+            gruppi.append([c])
+
+    totale = sum(len(p.testo) for p in paragrafi)
+    scelti: set[float] = set()
+    inizi: list[list[int]] = []
+    for g in gruppi:
+        if sum(1 for i in cand if paragrafi[i].corpo in g) < 2:
+            continue  # compare una volta sola (es. titolo in copertina)
+        scelti |= set(g)
+        inizi = [s for s in sequenze if any(paragrafi[i].corpo in scelti for i in s)]
+        if totale / (len(inizi) + 1) <= SOGLIA_LUNGO:
+            break
+    if len(inizi) < 2:
+        return None
+
+    motivo = "Titolo dedotto dall'aspetto del testo (carattere più grande)"
+    capitoli: list[Chapter] = []
+    if inizi[0][0] > 0:
+        pars = paragrafi[:inizi[0][0]]
+        testo = "\n\n".join(p.testo for p in pars)
+        lungo = len(testo) > SOGLIA_TESTO_INIZIALE
+        capitoli.append(Chapter("Testo iniziale", testo, 0, _origine(pars), "altro", lungo,
+                                "Testo lungo prima del primo titolo" if lungo else ""))
+    for k, s in enumerate(inizi):
+        fine = inizi[k + 1][0] if k + 1 < len(inizi) else len(paragrafi)
+        pars = paragrafi[s[0]:fine]
+        titolo = " ".join(" ".join(paragrafi[i].righe) for i in s)
+        tipo = tipo_da_titolo(titolo) or "capitolo"
+        capitoli.append(Chapter(titolo, "\n\n".join(p.testo for p in pars), len(capitoli), _origine(pars), tipo,
+                                True, motivo + ("; tipo dedotto dal titolo" if tipo != "capitolo" else "")))
+    return capitoli
+
+
 def _origine(paragrafi: list[_Paragrafo]) -> str:
     a, b = paragrafi[0].pagina, paragrafi[-1].pagina_fine
     return f"pdf:p.{a}" if a == b else f"pdf:pp.{a}-{b}"
@@ -535,11 +612,20 @@ def extract(percorso: str | Path) -> Book:
     if lingua and lingua.lower().split("-")[0] != "it":
         avvisi.append(f"Lingua dichiarata nel file: {lingua}.")
 
+    da_aspetto = None if len(scelte) >= 2 else _capitoli_da_aspetto(paragrafi)
     if len(scelte) >= 2:
-        capitoli = dividi_capitoli_lunghi(_capitoli_da_segnalibri(paragrafi, scelte, ordine_diverso))
+        capitoli = _capitoli_da_segnalibri(paragrafi, scelte, ordine_diverso)
+        marca_titoli_brevi(capitoli)
+        capitoli = dividi_capitoli_lunghi(capitoli)
         metodo = "segnalibri"
         if ordine_diverso:
             avvisi.append("L'ordine dei segnalibri non coincide con quello delle pagine: capitoli in ordine di pagina.")
+    elif da_aspetto:
+        marca_titoli_brevi(da_aspetto)
+        capitoli = dividi_capitoli_lunghi(da_aspetto)
+        metodo = "titoli_aspetto"
+        avvisi.append("Segnalibri assenti o insufficienti: capitoli ricavati dai titoli in carattere grande. "
+                      "Controllali prima di convertire.")
     else:
         # nessun segnalibro utilizzabile: un capitolo unico o blocchi di circa DIM_BLOCCO caratteri
         blocchi = parti_per_paragrafi([p.testo for p in paragrafi], DIM_BLOCCO)
