@@ -1,0 +1,53 @@
+"""Preparazione del testo, passo 2a: quali capitoli leggere e pulizia di base.
+
+Le regole successive (rimozioni prudenti, abbreviazioni, numeri, punteggiatura, spezzoni) si aggiungono qui
+come passi separati. Il capitolo originale non viene mai modificato.
+"""
+from __future__ import annotations
+
+from extractors.modelli import Book, Chapter
+
+from .base import in_paragrafi, normalizza_unicode
+from .md import md_a_testo
+from .modelli import Opzioni, PreparedBook, PreparedChapter, Rapporto
+
+
+def _decidi_se_leggere(c: Chapter, opzioni: Opzioni) -> tuple[bool, str]:
+    if c.ordine in opzioni.sovrascrivi:
+        scelta = opzioni.sovrascrivi[c.ordine]
+        return scelta, "" if scelta else "Escluso per scelta"
+    if not c.testo.strip():
+        return False, "Capitolo senza testo"
+    if c.tipo in opzioni.tipi_esclusi:
+        return False, f"Capitolo di tipo «{c.tipo}»: non si legge"
+    return True, ""
+
+
+def prepara_capitolo(c: Chapter, opzioni: Opzioni | None = None) -> PreparedChapter:
+    opzioni = opzioni or Opzioni()
+    rapporto = Rapporto()
+    letto, motivo = _decidi_se_leggere(c, opzioni)
+    paragrafi: list[str] = []
+    if letto:
+        testo = normalizza_unicode(c.testo, rapporto)
+        if c.origine.startswith("md:"):  # l'estrattore MD lascia il Markdown grezzo
+            prima = testo
+            testo = md_a_testo(testo, rapporto)
+            rapporto.misura(prima, testo)
+        paragrafi = in_paragrafi(testo, rapporto)
+        if not paragrafi:
+            letto, motivo = False, "Capitolo senza testo"
+    return PreparedChapter(
+        titolo=c.titolo, ordine=c.ordine, origine=c.origine, tipo=c.tipo, incerto=c.incerto, letto=letto,
+        motivo_esclusione=motivo, paragrafi=paragrafi, rapporto=rapporto, car_originali=len(c.testo),
+    )
+
+
+def prepara_libro(book: Book, opzioni: Opzioni | None = None) -> PreparedBook:
+    opzioni = opzioni or Opzioni()
+    capitoli = [prepara_capitolo(c, opzioni) for c in book.capitoli]
+    avvisi = list(book.avvisi)
+    esclusi = [c for c in capitoli if not c.letto]
+    if esclusi:
+        avvisi.append(f"Capitoli che non si leggono: {len(esclusi)} su {len(capitoli)}.")
+    return PreparedBook(book.titolo, book.autore, book.lingua, capitoli, avvisi)
