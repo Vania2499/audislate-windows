@@ -1,0 +1,287 @@
+"""Estrattore PDF: pdfminer.six (MIT) per il testo con la sua posizione, pypdf (BSD-3) per metadati e cifratura.
+
+Solo estrazione: nessuna pulizia del testo (Fase 2). Dentro un paragrafo gli a capo restano «\\n» e il
+trattino a fine riga resta com'è; i paragrafi sono separati da una riga vuota.
+
+Passo 4a: testo, paragrafi, metadati, errori. Capitoli: unico o blocchi (segnalibri e titoli: passi 4c-4d).
+"""
+from __future__ import annotations
+
+import re
+from collections import Counter
+from dataclasses import dataclass
+from pathlib import Path
+
+from pdfminer.high_level import extract_pages
+from pdfminer.layout import LAParams, LTChar, LTFigure, LTTextBox, LTTextLine
+from pdfminer.pdfdocument import PDFEncryptionError, PDFPasswordIncorrect
+from pdfminer.pdfparser import PDFSyntaxError
+from pdfminer.psparser import PSException
+from pypdf import PdfReader
+from pypdf.errors import PyPdfError
+
+from .comuni import DIM_BLOCCO, parti_per_paragrafi
+from .modelli import Book, Chapter, ExtractionError
+
+_FINE_FRASE = tuple(".!?…:;»\"”)")
+_ESADECIMALE = re.compile(r"(?=[0-9a-f]*\d)[0-9a-f]{12,}", re.I)
+_TITOLO_SPAZZATURA = re.compile(
+    r"(microsoft (word|powerpoint|excel) - .*|.*\.(docx?|odt|rtf|txt|pdf|indd)|untitled|senza titolo|documento\d*)",
+    re.I)
+SOGLIA_SPAZIO = 0.5  # spazio verticale tra due righe, in multipli del corpo: oltre, nuovo paragrafo
+SOGLIA_RIENTRO = 0.8  # rientro della prima riga, in multipli del corpo: oltre, nuovo paragrafo
+SOGLIA_RIGA_CORTA = 3.0  # riga che finisce prima del margine destro di tanti corpi (e chiude una frase)
+SOGLIA_APPESO = 0.6  # tolleranza, in corpi, per allineare una riga al testo dopo il segno di elenco
+# Segno di elenco a inizio riga: puntini e trattini, «1.», «12)», «(3)», «a)».
+_ELENCO = re.compile(r"([•·▪◦‣○●■□–—*-]|\(?\d{1,3}[.)]|\(?[a-z]\))\s")
+
+
+@dataclass
+class _Riga:
+    testo: str
+    x0: float
+    x1: float
+    alto: float  # y del bordo superiore (in PDF la y cresce verso l'alto)
+    basso: float
+    corpo: float  # dimensione media dei caratteri, in punti
+    x_testo: float = 0.0  # dove comincia il testo dopo un segno di elenco («• testo»); altrimenti x0
+
+
+@dataclass
+class _Pagina:
+    numero: int  # da 1
+    box: list[list[_Riga]]
+    car_figure: int = 0  # caratteri dentro figure (non letti)
+
+
+@dataclass
+class _Paragrafo:
+    righe: list[str]
+    pagina: int
+    pagina_fine: int
+    rientro: bool  # la prima riga è rientrata
+    corpo: float
+
+    @property
+    def testo(self) -> str:
+        return "\n".join(self.righe)
+
+
+def _conta(s: str) -> int:
+    return sum(1 for c in s if not c.isspace())
+
+
+def _x_testo(riga: LTTextLine, testo: str) -> float:
+    """x del primo carattere dopo il segno di elenco iniziale; x0 della riga se non c'è un segno di elenco."""
+    if not _ELENCO.match(testo):
+        return riga.x0
+    visto, spazio = False, False
+    for c in riga:
+        t = c.get_text()
+        if t.isspace():
+            spazio = spazio or visto
+        elif isinstance(c, LTChar):
+            if spazio:
+                return c.x0
+            visto = True
+    return riga.x0
+
+
+def _car_in_figura(el) -> int:
+    n = 0
+    for f in el:
+        if isinstance(f, LTChar):
+            n += _conta(f.get_text())
+        elif isinstance(f, LTFigure):
+            n += _car_in_figura(f)
+    return n
+
+
+# ---------- apertura e lettura ----------
+
+def _controlla_intestazione(percorso: Path) -> None:
+    try:
+        with percorso.open("rb") as f:
+            inizio = f.read(1024)
+    except FileNotFoundError:
+        raise ExtractionError(f"File non trovato: {percorso.name}") from None
+    except OSError as e:
+        raise ExtractionError(f"Impossibile leggere il file «{percorso.name}»: {e.strerror or e}") from None
+    if b"%PDF-" not in inizio:
+        raise ExtractionError(f"Il file «{percorso.name}» non è un PDF valido.")
+
+
+def _apri(percorso: Path) -> PdfReader:
+    try:
+        r = PdfReader(str(percorso))
+        if r.is_encrypted and not r.decrypt(""):
+            raise ExtractionError(f"Il PDF «{percorso.name}» è protetto da password e non può essere letto.")
+        len(r.pages)  # forza la lettura dell'elenco delle pagine
+        return r
+    except ExtractionError:
+        raise
+    except (PyPdfError, ValueError, KeyError, OSError, NotImplementedError):
+        raise ExtractionError(f"Il PDF «{percorso.name}» è danneggiato o non leggibile.") from None
+
+
+def _leggi_pagine(percorso: Path) -> list[_Pagina]:
+    pagine: list[_Pagina] = []
+    try:
+        for k, layout in enumerate(extract_pages(str(percorso), laparams=LAParams()), 1):
+            pag = _Pagina(k, [])
+            for el in layout:
+                if isinstance(el, LTTextBox):
+                    righe = []
+                    for r in el:
+                        if not isinstance(r, LTTextLine):
+                            continue
+                        t = r.get_text().strip()
+                        if not t:
+                            continue
+                        corpi = [c.size for c in r if isinstance(c, LTChar)]
+                        righe.append(_Riga(t, r.x0, r.x1, r.y1, r.y0,
+                                           round(sum(corpi) / len(corpi), 1) if corpi else 0.0,
+                                           _x_testo(r, t)))
+                    if righe:
+                        pag.box.append(righe)
+                elif isinstance(el, LTFigure):
+                    pag.car_figure += _car_in_figura(el)
+            pagine.append(pag)
+    except (PDFPasswordIncorrect, PDFEncryptionError):
+        raise ExtractionError(f"Il PDF «{percorso.name}» è protetto da password e non può essere letto.") from None
+    except (PDFSyntaxError, PSException, ValueError, KeyError, TypeError, EOFError):
+        raise ExtractionError(f"Il PDF «{percorso.name}» è danneggiato o non leggibile.") from None
+    return pagine
+
+
+# ---------- paragrafi ----------
+
+def _paragrafi_pagina(pag: _Pagina) -> list[_Paragrafo]:
+    """Le righe della pagina in ordine di lettura (pdfminer). I box non sono paragrafi: pdfminer mette in un
+    box a parte anche una prima riga rientrata.
+    - Due pezzi sulla stessa linea visiva si uniscono con uno spazio.
+    - Una riga che comincia con un segno di elenco inizia sempre un paragrafo; le righe allineate al testo
+      dopo il segno (rientro «appeso») lo continuano.
+    - Altrimenti nuovo paragrafo quando: la riga è rientrata (rispetto al margine della sua colonna e alla
+      riga precedente), lo spazio verticale è grande, cambia il corpo del carattere, oppure la riga precedente
+      è corta e chiude una frase. Se il testo risale (altra colonna), si va a capo solo con rientro o fine frase."""
+    righe = [r for box in pag.box for r in box]
+    if not righe:
+        return []
+    margini, destre = [], []
+    for r in righe:
+        colonna = [s for s in righe if s.x0 < r.x1 and s.x1 > r.x0]  # righe che si sovrappongono in orizzontale
+        margini.append(Counter(round(s.x0) for s in colonna).most_common(1)[0][0])
+        destre.append(max(s.x1 for s in colonna))
+
+    out: list[_Paragrafo] = []
+    cur: _Paragrafo | None = None
+    x_elenco: float | None = None  # dove comincia il testo della voce di elenco in corso
+    for i, r in enumerate(righe):
+        corpo = r.corpo or 10.0
+        rientro_margine = r.x0 - margini[i] > SOGLIA_RIENTRO * corpo
+        if cur is None:
+            nuovo, rientro = True, rientro_margine
+        else:
+            prec = righe[i - 1]
+            sovrapposte = min(prec.alto, r.alto) - max(prec.basso, r.basso)
+            if sovrapposte > 0.5 * min(prec.alto - prec.basso, r.alto - r.basso):
+                cur.righe[-1] += " " + r.testo  # stessa linea visiva, spezzata da pdfminer
+                continue
+            spazio = prec.basso - r.alto
+            fine_frase = prec.testo.endswith(_FINE_FRASE)
+            appeso = x_elenco is not None and abs(r.x0 - x_elenco) < SOGLIA_APPESO * corpo
+            rientro = rientro_margine and r.x0 - prec.x0 > SOGLIA_RIENTRO * corpo and not appeso
+            if _ELENCO.match(r.testo):
+                nuovo = True
+            elif spazio < -corpo:  # risale: altra colonna o ordine diverso
+                nuovo = rientro or fine_frase
+            else:
+                corta = destre[i - 1] - prec.x1 > SOGLIA_RIGA_CORTA * corpo and fine_frase
+                cambia_corpo = abs(r.corpo - prec.corpo) > 1.0
+                nuovo = spazio > SOGLIA_SPAZIO * corpo or rientro or corta or cambia_corpo
+        if nuovo:
+            cur = _Paragrafo([r.testo], pag.numero, pag.numero, rientro, r.corpo)
+            out.append(cur)
+            x_elenco = r.x_testo if _ELENCO.match(r.testo) else None
+        else:
+            cur.righe.append(r.testo)
+    return out
+
+
+def _origine(paragrafi: list[_Paragrafo]) -> str:
+    a, b = paragrafi[0].pagina, paragrafi[-1].pagina_fine
+    return f"pdf:p.{a}" if a == b else f"pdf:pp.{a}-{b}"
+
+
+def _elenco_pagine(numeri: list[int], max_n: int = 20) -> str:
+    testo = ", ".join(str(n) for n in numeri[:max_n])
+    return testo + (f" e altre {len(numeri) - max_n}" if len(numeri) > max_n else "")
+
+
+# ---------- punto d'ingresso ----------
+
+def extract(percorso: str | Path) -> Book:
+    percorso = Path(percorso)
+    _controlla_intestazione(percorso)
+    reader = _apri(percorso)
+    pagine = _leggi_pagine(percorso)
+
+    car_pagine = [sum(_conta(r.testo) for box in p.box for r in box) for p in pagine]
+    if not pagine or sum(car_pagine) == 0:
+        raise ExtractionError(
+            f"Il PDF «{percorso.name}» non contiene testo: probabilmente è fatto di immagini (una scansione). "
+            "Serve l'OCR, che non è supportato.")
+
+    avvisi: list[str] = []
+    vuote = [p.numero for p, n in zip(pagine, car_pagine) if n == 0]
+    if vuote:
+        avvisi.append(f"Pagine senza testo (vuote, solo immagini o scansioni): {_elenco_pagine(vuote)}.")
+    cid = [p.numero for p in pagine if any("(cid:" in r.testo for box in p.box for r in box)]
+    if cid:
+        avvisi.append("Caratteri illeggibili «(cid:…)» (font senza tabella dei caratteri) nelle pagine: "
+                      f"{_elenco_pagine(cid)}.")
+    car_figure = sum(p.car_figure for p in pagine)
+    if car_figure:
+        avvisi.append(f"Testo dentro figure o disegni non letto: {car_figure} caratteri.")
+
+    paragrafi = [par for p in pagine for par in _paragrafi_pagina(p)]
+
+    # metadati
+    meta = reader.metadata or {}
+    titolo = " ".join(str(meta.get("/Title") or "").split())
+    if not titolo or _ESADECIMALE.search(titolo) or _TITOLO_SPAZZATURA.fullmatch(titolo):
+        if titolo:
+            avvisi.append(f"Titolo nei metadati non valido («{titolo}»): uso il nome del file.")
+        titolo = percorso.stem
+    autore = " ".join(str(meta.get("/Author") or "").split())
+    try:
+        lingua = str(reader.trailer["/Root"].get("/Lang") or "").strip()
+    except (PyPdfError, KeyError, TypeError, ValueError):
+        lingua = ""
+    if lingua and lingua.lower().split("-")[0] != "it":
+        avvisi.append(f"Lingua dichiarata nel file: {lingua}.")
+
+    # capitoli (passo 4a): un capitolo unico o blocchi di circa DIM_BLOCCO caratteri, tagliati tra paragrafi
+    blocchi = parti_per_paragrafi([p.testo for p in paragrafi], DIM_BLOCCO)
+    unico = len(blocchi) == 1
+    capitoli = [
+        Chapter(
+            "Testo" if unico else f"Blocco {k}",
+            "\n\n".join(p.testo for p in paragrafi[a:b]), k - 1, _origine(paragrafi[a:b]),
+            incerto=True,
+            motivo_incerto="Nessun capitolo trovato nel file" if unico
+            else "Capitoli non trovati: testo diviso in blocchi di dimensione fissa",
+        )
+        for k, (a, b) in enumerate(blocchi, 1)
+    ]
+    avvisi.append("Nessun capitolo trovato: il file è un unico capitolo." if unico
+                  else "Nessun capitolo trovato: testo diviso in blocchi di dimensione fissa.")
+
+    if sum(_conta(c.testo) for c in capitoli) != sum(car_pagine):
+        avvisi.append("Controllo caratteri: la somma dei capitoli non coincide con il testo delle pagine.")
+
+    return Book(
+        titolo=titolo, autore=autore, lingua=lingua, capitoli=capitoli, avvisi=avvisi,
+        metodo_capitoli="unico" if unico else "blocchi",
+    )

@@ -14,6 +14,7 @@ FORMATI = {
     ".markdown": "extractors.md",
     ".epub": "extractors.epub",
     ".docx": "extractors.docx",
+    ".pdf": "extractors.pdf",
 }
 
 # Formati riconosciuti ma non letti: messaggio dedicato, e non figurano tra i formati accettati.
