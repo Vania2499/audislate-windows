@@ -232,7 +232,7 @@ def test_trattini_ripetibile():
 
 
 def test_regole_conosciute():
-    assert REGOLE == ("virgolette", "apostrofi", "trattini", "puntini", "parentesi")
+    assert REGOLE == ("virgolette", "apostrofi", "trattini", "puntini", "parentesi", "spazi")
 
 
 # ---------- puntini (regola 3) ----------
@@ -388,3 +388,71 @@ def test_parentesi_nella_pipeline():
     assert prepara_capitolo(c).testo == "Il gatto (nero) dorme."
     assert prepara_capitolo(c, Opzioni(parentesi_come="virgole")).testo == "Il gatto, nero, dorme."
     assert prepara_capitolo(c, Opzioni(parentesi_come="trattini")).testo == "Il gatto – nero – dorme."
+
+
+# ---------- spazi attorno ai segni (regola 5) ----------
+
+@pytest.mark.parametrize("prima, dopo", [
+    ("perché ?", "perché?"),
+    ("Vieni qui !", "Vieni qui!"),
+    ("uno , due ; tre : quattro", "uno, due; tre: quattro"),
+    ("Fine .", "Fine."),
+    ("Fine . Poi", "Fine. Poi"),
+    ("Dopo tre  ?", "Dopo tre?"),                                   # più spazi
+    ("« Ciao » disse", "«Ciao» disse"),
+    ("disse « Ciao ! » e", "disse «Ciao!» e"),
+    ("« Sì », rispose", "«Sì», rispose"),
+    ("« Sì ».", "«Sì»."),
+    ("« testo “ nidificato ” fine »", "«testo “nidificato” fine»"),
+    ("( testo )", "(testo)"),
+    ("a ( b ) c", "a (b) c"),
+    ("«« Sì »»", "««Sì»»"),
+])
+def test_spazi_di_troppo_tolti(prima, dopo):
+    assert norm(prima) == dopo
+
+
+@pytest.mark.parametrize("testo", [
+    "un file .odt e un file .doc",                          # il punto davanti a lettere
+    "parola … altra",                                       # lo spazio davanti ai puntini è voluto
+    "parola … .",
+    "a .. b",
+    "«Ciao» disse «Via»",
+    "( )",
+    "disse «Ciao»",
+    "uno, due; tre: quattro? sì!",
+    "prezzo – cinque euro",
+    "Il gatto (nero) dorme",
+])
+def test_spazi_che_non_si_toccano(testo):
+    assert norm(testo) == testo
+
+
+def test_spazi_rapporto_e_conti():
+    r = Rapporto()
+    prima = "« Ciao ! » disse perché ? e ( ok )."
+    dopo = normalizza_punteggiatura([prima], r)[0]
+    assert dopo == "«Ciao!» disse perché? e (ok)."
+    assert r.contatori["pun_spazi_segni"] == 2 and r.contatori["pun_spazi_virgolette"] == 2
+    assert r.contatori["pun_spazi_parentesi"] == 2
+    assert non_spazi(dopo) == non_spazi(prima) and r.car_tolti == 0 and r.car_aggiunti == 0
+
+
+def test_spazi_disattivabili():
+    assert norm("perché ? « Sì »", disattive=frozenset({"spazi"})) == "perché ? « Sì »"
+
+
+def test_spazi_ripetibile():
+    una = norm("« Ciao ! » disse perché ? e ( ok ) . Poi")
+    assert norm(una) == una
+
+
+def test_spazi_con_la_regola_delle_parentesi():
+    r = Rapporto()
+    out = normalizza_punteggiatura(["Il gatto ( nero ) dorme ."], r, parentesi_come="virgole")[0]
+    assert out == "Il gatto, nero, dorme."
+
+
+def test_spazi_nella_pipeline():
+    c = Chapter(titolo="Uno", testo="« Dove vai ? » chiese .", ordine=1, origine="txt")
+    assert prepara_capitolo(c).testo == "«Dove vai?» chiese."

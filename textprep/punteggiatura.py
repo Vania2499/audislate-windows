@@ -22,6 +22,12 @@ c'è una parola davanti e uno spazio, la chiusura è seguita da spazio o da . , 
 parole e nessun . ! ? ; : virgolette o parentesi, e la coppia non sta dentro un'altra parentesi. Se dopo la chiusura
 c'è già un segno, la chiusura sparisce (un carattere in meno, in `car_tolti`). Il resto resta com'è (all'inizio o alla
 fine del paragrafo, lungo, con frasi, annidato, quadre): solo un conteggio (`pun_parentesi_lasciate`), non una nota.
+Spazi (regola `spazi`): si tolgono gli spazi di troppo attorno ai segni, mai lettere (i conti dei caratteri non cambiano).
+Prima di , ; : ? ! se prima c'è una lettera o una cifra («perché ?» → «perché?»); prima del punto solo se prima c'è una
+lettera o una cifra e dopo uno spazio o la fine («Fine . Poi» → «Fine. Poi»; «.odt» resta); dentro le virgolette
+(«« Ciao »» → ««Ciao»», anche “ ”: nessuno spazio dopo l'apertura, se sta all'inizio, dopo spazio o dopo un segno
+d'apertura, né prima della chiusura, se è seguita da spazio, segno o fine); dentro le tonde («( testo )» → «(testo)»).
+Non si toccano: « …» (lo spazio davanti ai puntini delle omissioni è voluto), «, ,» e simili, il punto prima di lettere.
 Apostrofi: ’ ʼ diventano ' sempre, ´ e ` solo tra due lettere. Il carattere ’ che chiude una ‘ non è un apostrofo.
 Ogni regola è disattivabile (`Opzioni.regole_disattive`) e conta nel rapporto come `pun_<nome>`.
 """
@@ -31,7 +37,7 @@ import re
 
 from .modelli import Nota, Rapporto
 
-REGOLE = ("virgolette", "apostrofi", "trattini", "puntini", "parentesi")
+REGOLE = ("virgolette", "apostrofi", "trattini", "puntini", "parentesi", "spazi")
 PARENTESI_COME = ("lascia", "virgole", "trattini")
 
 _APERTURE = frozenset("([{«“‘„—–-/")
@@ -164,6 +170,24 @@ def _parentesi(s: str, come: str, rapporto: Rapporto) -> str:
     return _PARENTESI.sub(sostituisci, s)
 
 
+_ALNUM = r"[^\W_]"
+_SPAZIO_PRIMA_DEL_SEGNO = re.compile(r"(?<=" + _ALNUM + r") +(?=[,;:?!])|(?<=" + _ALNUM + r") +(?=\.(?:\s|$))")
+_SPAZIO_DOPO_APERTURA = re.compile(r"(?:^|(?<=[\s(\[–—«“-]))([«“]) +(?=\S)")
+_SPAZIO_PRIMA_CHIUSURA = re.compile(r"(?<=\S) +([»”])(?=[\s.,;:!?)\]…»”]|$)")
+_SPAZIO_NELLE_TONDE = re.compile(r"\( +(?=" + _ALNUM + r")|(?<=" + _ALNUM + r") +\)")
+
+
+def _spazi(s: str, rapporto: Rapporto) -> str:
+    s, n = _SPAZIO_PRIMA_DEL_SEGNO.subn("", s)
+    rapporto.conta("pun_spazi_segni", n)
+    s, n1 = _SPAZIO_DOPO_APERTURA.subn(lambda m: m.group(1), s)
+    s, n2 = _SPAZIO_PRIMA_CHIUSURA.subn(lambda m: m.group(1), s)
+    rapporto.conta("pun_spazi_virgolette", n1 + n2)
+    s, n = _SPAZIO_NELLE_TONDE.subn(lambda m: "(" if m.group().startswith("(") else ")", s)
+    rapporto.conta("pun_spazi_parentesi", n)
+    return s
+
+
 def normalizza_punteggiatura(paragrafi: list[str], rapporto: Rapporto, disattive: frozenset[str] = frozenset(),
                              parentesi_come: str = "lascia") -> list[str]:
     if parentesi_come not in PARENTESI_COME:
@@ -203,6 +227,8 @@ def normalizza_punteggiatura(paragrafi: list[str], rapporto: Rapporto, disattive
             prima = p
             p = _parentesi(p, parentesi_come, rapporto)
             rapporto.misura(prima, p)
+        if "spazi" not in disattive:
+            p = _spazi(p, rapporto)
         out.append(p)
         if dubbi:
             rapporto.conta("pun_puntini_da_rivedere")
