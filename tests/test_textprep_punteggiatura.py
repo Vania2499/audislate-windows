@@ -4,7 +4,14 @@ import pytest
 from extractors.modelli import Chapter
 from textprep import Opzioni, Rapporto, prepara_capitolo
 from textprep.modelli import non_spazi
-from textprep.punteggiatura import REGOLE, normalizza_punteggiatura
+from textprep.punteggiatura import REGOLE
+from textprep.punteggiatura import normalizza_punteggiatura as _normalizza
+
+
+def normalizza_punteggiatura(paragrafi, rapporto, disattive=frozenset(), parentesi_come="lascia"):
+    """Nei test delle regole 1-5 il punto mancante (regola 6) è disattivato: ogni test misura solo la sua regola.
+    La regola 6 si prova più sotto, con `_normalizza` direttamente."""
+    return _normalizza(paragrafi, rapporto, frozenset(disattive) | {"punto"}, parentesi_come)
 
 
 def norm(testo, **kw):
@@ -232,7 +239,7 @@ def test_trattini_ripetibile():
 
 
 def test_regole_conosciute():
-    assert REGOLE == ("virgolette", "apostrofi", "trattini", "puntini", "parentesi", "spazi")
+    assert REGOLE == ("virgolette", "apostrofi", "trattini", "puntini", "parentesi", "spazi", "punto")
 
 
 # ---------- puntini (regola 3) ----------
@@ -456,3 +463,110 @@ def test_spazi_con_la_regola_delle_parentesi():
 def test_spazi_nella_pipeline():
     c = Chapter(titolo="Uno", testo="« Dove vai ? » chiese .", ordine=1, origine="txt")
     assert prepara_capitolo(c).testo == "«Dove vai?» chiese."
+
+
+# ---------- punto mancante e titolo parlato (regola 6) ----------
+
+def punto(paragrafi, **kw):
+    r = Rapporto()
+    return _normalizza(paragrafi, r, **kw), r
+
+
+@pytest.mark.parametrize("prima, dopo", [
+    (["Titolo", "Inizia il testo."], ["Titolo.", "Inizia il testo."]),
+    (["Una frase breve", "«Disse» lui."], ["Una frase breve.", "«Disse» lui."]),
+    (["Una frase breve", "– Disse lui."], ["Una frase breve.", "– Disse lui."]),
+    (["Ultima riga"], ["Ultima riga."]),
+    (["Prima", "Seconda"], ["Prima.", "Seconda."]),
+    (["Una frase breve", "Poi 2 volte."], ["Una frase breve.", "Poi 2 volte."]),
+])
+def test_punto_aggiunto(prima, dopo):
+    assert punto(prima)[0] == dopo
+
+
+@pytest.mark.parametrize("paragrafi", [
+    ["una frase che", "continua qui."],                      # il paragrafo dopo comincia con una minuscola
+    ["una frase che", "«e poi» disse."],                      # anche dopo un'apertura
+    ["una frase che", "– e poi disse."],                      # e dopo un trattino
+    ["Disse:", "Sì."],
+    ["Uno,", "Due."],
+    ["Uno;", "Due."],
+    ["Vedi (la nota)", "Poi."],
+    ["Disse «sì»", "Poi."],
+    ["Già finita.", "Poi."],
+    ["Che?", "Poi."],
+    ["Eh…", "Poi."],
+])
+def test_punto_non_aggiunto(paragrafi):
+    assert punto(paragrafi)[0] == paragrafi
+
+
+def test_punto_rapporto_e_conti():
+    r = Rapporto()
+    prima = ["Titolo", "Testo che continua", "e basta"]
+    dopo = _normalizza(prima, r)
+    assert dopo == ["Titolo.", "Testo che continua", "e basta."]
+    assert r.contatori["pun_punto_aggiunto"] == 2 and r.contatori["pun_punto_frase_continua"] == 1
+    assert r.car_aggiunti == 2 == non_spazi("".join(dopo)) - non_spazi("".join(prima)) and r.car_tolti == 0
+
+
+def test_punto_disattivabile():
+    assert punto(["Titolo", "Testo."], disattive=frozenset({"punto"}))[0] == ["Titolo", "Testo."]
+
+
+def test_punto_ripetibile():
+    una = punto(["Titolo", "Testo che continua", "e basta"])[0]
+    assert punto(una)[0] == una
+
+
+def test_punto_nella_pipeline():
+    c = Chapter(titolo="Uno", testo="Titolo\n\nTesto qui.", ordine=1, origine="txt")
+    assert prepara_capitolo(c).paragrafi == ["Titolo.", "Testo qui."]
+
+
+def tit(titolo, **kw):
+    c = Chapter(titolo=titolo, testo="Una frase.", ordine=1, origine="txt", **kw)
+    return prepara_capitolo(c)
+
+
+@pytest.mark.parametrize("titolo, parlato", [
+    ("Capitolo XIV", "Capitolo quattordicesimo."),
+    ("Capitolo 3", "Capitolo tre."),
+    ("Il 1998: un anno", "Il millenovecentonovantotto: un anno."),
+    ("Introduzione", "Introduzione."),
+    ("  Introduzione \n ", "Introduzione."),
+    ("Dove vai?", "Dove vai?"),                                  # chiude già
+    ("CAPITOLO PRIMO.", "CAPITOLO PRIMO."),
+    ("I PROMESSI SPOSI", "I PROMESSI SPOSI."),                    # maiuscolo: non si tocca
+    ("Cap. 5 (parte seconda)", "Capitolo cinque (parte seconda)"),
+])
+def test_titolo_parlato(titolo, parlato):
+    assert tit(titolo).titolo_parlato == parlato
+
+
+def test_titolo_originale_non_cambia():
+    assert tit("Capitolo XIV").titolo == "Capitolo XIV"
+
+
+def test_titolo_parlato_vuoto_se_il_capitolo_non_si_legge():
+    p = tit("Capitolo XIV", tipo="indice")
+    assert not p.letto and p.titolo_parlato == ""
+
+
+def test_titolo_parlato_vuoto_se_il_titolo_e_vuoto():
+    assert tit("   ").titolo_parlato == ""
+
+
+def test_titolo_parlato_senza_punto_se_disattivato():
+    c = Chapter(titolo="Introduzione", testo="Una frase.", ordine=1, origine="txt")
+    assert prepara_capitolo(c, Opzioni(regole_disattive=frozenset({"punto"}))).titolo_parlato == "Introduzione"
+
+
+def test_titolo_con_solo_un_romano_resta_cosi_limite_noto():
+    # I romani si leggono solo in contesto (capitolo, parte, secolo...): un titolo fatto solo di «XIV» non cambia.
+    assert tit("XIV").titolo_parlato == "XIV."
+
+
+def test_i_conti_del_testo_non_includono_il_titolo():
+    p = tit("Capitolo XIV")
+    assert not [k for k in p.rapporto.contatori if k.startswith(("num_", "abb_", "pun_"))]

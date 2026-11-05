@@ -28,6 +28,11 @@ lettera o una cifra e dopo uno spazio o la fine («Fine . Poi» → «Fine. Poi�
 («« Ciao »» → ««Ciao»», anche “ ”: nessuno spazio dopo l'apertura, se sta all'inizio, dopo spazio o dopo un segno
 d'apertura, né prima della chiusura, se è seguita da spazio, segno o fine); dentro le tonde («( testo )» → «(testo)»).
 Non si toccano: « …» (lo spazio davanti ai puntini delle omissioni è voluto), «, ,» e simili, il punto prima di lettere.
+Punto mancante (regola `punto`): un paragrafo che finisce con una lettera o una cifra prende il punto se il paragrafo dopo
+comincia con una maiuscola, una cifra o un segno (non con una minuscola, nemmeno dopo un'apertura o un trattino:
+la frase continua) oppure è l'ultimo. Non si tocca ciò che finisce con : , ; ) » o una virgoletta aperta. Il punto
+è un carattere in più (`car_aggiunti`); i casi lasciati perché la frase continua sono contati (`pun_punto_frase_continua`).
+Chiamata con il solo titolo, la funzione gli dà il punto finale (titolo parlato).
 Apostrofi: ’ ʼ diventano ' sempre, ´ e ` solo tra due lettere. Il carattere ’ che chiude una ‘ non è un apostrofo.
 Ogni regola è disattivabile (`Opzioni.regole_disattive`) e conta nel rapporto come `pun_<nome>`.
 """
@@ -37,7 +42,7 @@ import re
 
 from .modelli import Nota, Rapporto
 
-REGOLE = ("virgolette", "apostrofi", "trattini", "puntini", "parentesi", "spazi")
+REGOLE = ("virgolette", "apostrofi", "trattini", "puntini", "parentesi", "spazi", "punto")
 PARENTESI_COME = ("lascia", "virgole", "trattini")
 
 _APERTURE = frozenset("([{«“‘„—–-/")
@@ -188,6 +193,24 @@ def _spazi(s: str, rapporto: Rapporto) -> str:
     return s
 
 
+_APERTURE_INIZIO = "«“‘\"'([–—- "
+
+
+def _punto_mancante(paragrafi: list[str], rapporto: Rapporto) -> list[str]:
+    out = list(paragrafi)
+    for i, p in enumerate(out):
+        t = p.rstrip()
+        if not t or not t[-1].isalnum():
+            continue
+        if i + 1 < len(out) and out[i + 1].lstrip(_APERTURE_INIZIO)[:1].islower():
+            rapporto.conta("pun_punto_frase_continua")
+            continue
+        out[i] = t + "."
+        rapporto.conta("pun_punto_aggiunto")
+        rapporto.car_aggiunti += 1
+    return out
+
+
 def normalizza_punteggiatura(paragrafi: list[str], rapporto: Rapporto, disattive: frozenset[str] = frozenset(),
                              parentesi_come: str = "lascia") -> list[str]:
     if parentesi_come not in PARENTESI_COME:
@@ -241,4 +264,6 @@ def normalizza_punteggiatura(paragrafi: list[str], rapporto: Rapporto, disattive
         riportata = [voce for voce in pila if voce[2] == i]
     for voce in riportata:  # aperte fino alla fine del testo
         segnala(voce[2])
+    if "punto" not in disattive:
+        out = _punto_mancante(out, rapporto)
     return out

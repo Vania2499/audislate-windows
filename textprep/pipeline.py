@@ -1,5 +1,5 @@
 """Preparazione del testo: 2a quali capitoli leggere e pulizia di base, 2b rimozioni prudenti, 2c abbreviazioni, 2d numeri,
-2e punteggiatura.
+2e punteggiatura (anche punto mancante e titolo parlato).
 
 Le regole successive (spezzoni) si aggiungono qui come passi separati.
 Il capitolo originale non viene mai modificato.
@@ -28,6 +28,20 @@ def _decidi_se_leggere(c: Chapter, opzioni: Opzioni) -> tuple[bool, str]:
     return True, ""
 
 
+def _titolo_parlato(titolo: str, opzioni: Opzioni) -> str:
+    """Il titolo come si legge: passa dagli stessi passi del testo (abbreviazioni, numeri, punteggiatura) e, essendo
+    da solo, prende il punto finale se manca. I conteggi si scartano: non fanno parte dei conti del testo."""
+    r = Rapporto()
+    t = " ".join(normalizza_unicode(titolo, r).split())
+    if not t:
+        return ""
+    d = opzioni.regole_disattive
+    parti = espandi_abbreviazioni([t], r, d)
+    parti = espandi_numeri(parti, r, d, opzioni.romani_come)
+    parti = normalizza_punteggiatura(parti, r, d, opzioni.parentesi_come)
+    return " ".join(parti)
+
+
 def prepara_capitolo(c: Chapter, opzioni: Opzioni | None = None) -> PreparedChapter:
     opzioni = opzioni or Opzioni()
     rapporto = Rapporto()
@@ -53,6 +67,7 @@ def prepara_capitolo(c: Chapter, opzioni: Opzioni | None = None) -> PreparedChap
     return PreparedChapter(
         titolo=c.titolo, ordine=c.ordine, origine=c.origine, tipo=c.tipo, incerto=c.incerto, letto=letto,
         motivo_esclusione=motivo, paragrafi=paragrafi, rapporto=rapporto, car_originali=len(c.testo),
+        titolo_parlato=_titolo_parlato(c.titolo, opzioni) if letto else "",
     )
 
 

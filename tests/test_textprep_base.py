@@ -70,7 +70,7 @@ def test_nfc_e_separatori_unicode_di_riga():
 
 
 def test_spazi_multipli_e_tabulazioni():
-    assert paragrafi("a   b\t c \n d") == ["a b c d"]
+    assert paragrafi("a   b\t c \n d") == ["a b c d."]
 
 
 def test_conti_dei_caratteri_quadrano():
@@ -96,9 +96,9 @@ def test_righe_di_impaginazione_riunite_e_paragrafi_separati():
 
 
 def test_trattino_a_fine_riga():
-    assert paragrafi("una paro-\nla spezzata") == ["una parola spezzata"]
-    assert paragrafi("tra Emilia-\nRomagna e Veneto") == ["tra Emilia-Romagna e Veneto"]
-    assert paragrafi("ciao -\nanzi no") == ["ciao – anzi no"]  # un trattino staccato non è una spezzatura (2e lo porta a «–»)
+    assert paragrafi("una paro-\nla spezzata") == ["una parola spezzata."]
+    assert paragrafi("tra Emilia-\nRomagna e Veneto") == ["tra Emilia-Romagna e Veneto."]
+    assert paragrafi("ciao -\nanzi no") == ["ciao – anzi no."]  # un trattino staccato non è una spezzatura (2e lo porta a «–»)
 
 
 def test_il_conteggio_dei_trattini():
@@ -142,7 +142,7 @@ MD = ("## Titolo\n\nUn **testo** con [un link](http://esempio.it) e `codice`, To
 
 def test_markdown_diventa_testo():
     p = prepara_capitolo(cap(MD, origine="md:righe 1-12"))
-    assert p.paragrafi == ["Titolo", "Un testo con un link e codice, Tom & Jerry.", "voce uno", "voce due",
+    assert p.paragrafi == ["Titolo.", "Un testo con un link e codice, Tom & Jerry.", "voce uno", "voce due.",
                            "Ultimo paragrafo."]
     r = p.rapporto.contatori
     assert (r["md_titoli"], r["md_enfasi"], r["md_link"], r["md_elenchi"], r["md_separatori"], r["md_immagini"]) \
@@ -151,7 +151,7 @@ def test_markdown_diventa_testo():
 
 
 def test_asterischi_fuori_dal_markdown_restano():
-    assert paragrafi("Un **testo** e [a] e #tag", origine="txt:righe 1-2") == ["Un **testo** e [a] e #tag"]
+    assert paragrafi("Un **testo** e [a] e #tag", origine="txt:righe 1-2") == ["Un **testo** e [a] e #tag."]
 
 
 def test_markdown_i_conti_dei_caratteri_quadrano():
@@ -162,7 +162,7 @@ def test_markdown_i_conti_dei_caratteri_quadrano():
 
 def test_blocco_di_codice_resta_come_testo():
     p = prepara_capitolo(cap("Prima.\n\n```\nuna riga di codice\n```\n\nDopo.", origine="md:righe 1-5"))
-    assert p.paragrafi == ["Prima.", "una riga di codice", "Dopo."] and p.rapporto.contatori["md_codice"] == 1
+    assert p.paragrafi == ["Prima.", "una riga di codice.", "Dopo."] and p.rapporto.contatori["md_codice"] == 1
 
 
 # ---------- proprietà e integrazione ----------

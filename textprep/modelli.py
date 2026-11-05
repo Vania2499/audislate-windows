@@ -86,6 +86,9 @@ class PreparedChapter:
     paragrafi: list[str]
     rapporto: Rapporto
     car_originali: int  # lunghezza del testo originale, in caratteri
+    # Il titolo come si legge ad alta voce (numeri in lettere, punto finale): vuoto se il capitolo non si legge.
+    # `titolo` resta quello originale.
+    titolo_parlato: str = ""
 
     @property
     def testo(self) -> str:
