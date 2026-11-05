@@ -70,8 +70,20 @@ class Opzioni:
     # Parentesi tonde brevi (incisi): "lascia" (predefinito, da decidere all'ascolto), "virgole" («a (b) c» → «a, b, c»)
     # o "trattini" («a – b – c»). Vedi textprep.punteggiatura.
     parentesi_come: str = "lascia"
+    # Lunghezza massima di uno spezzone (pezzo di testo dato al motore vocale), in caratteri. Da verificare per motore.
+    limite_spezzone: int = 300
+    # Abbreviazioni (minuscole, con il punto, per esempio "trad.") dopo le quali una frase non finisce. Per ora vuoto.
+    non_tagliare_dopo: frozenset[str] = frozenset()
     # Scelta capitolo per capitolo (chiave: `ordine` del capitolo): True = leggi, False = non leggere.
     sovrascrivi: dict[int, bool] = field(default_factory=dict)
+
+
+@dataclass
+class Spezzone:
+    """Un pezzo di testo da dare al motore vocale. Non attraversa mai un confine di paragrafo."""
+    testo: str
+    paragrafo: int  # indice in PreparedChapter.paragrafi
+    fine_paragrafo: bool  # ultimo spezzone del paragrafo: dopo c'è una pausa più lunga
 
 
 @dataclass
@@ -89,6 +101,7 @@ class PreparedChapter:
     # Il titolo come si legge ad alta voce (numeri in lettere, punto finale): vuoto se il capitolo non si legge.
     # `titolo` resta quello originale.
     titolo_parlato: str = ""
+    spezzoni: list[Spezzone] = field(default_factory=list)  # il testo diviso in pezzi per il motore (passo 2f)
 
     @property
     def testo(self) -> str:

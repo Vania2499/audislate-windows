@@ -1,7 +1,7 @@
 """Preparazione del testo: 2a quali capitoli leggere e pulizia di base, 2b rimozioni prudenti, 2c abbreviazioni, 2d numeri,
-2e punteggiatura (anche punto mancante e titolo parlato).
+2e punteggiatura (anche punto mancante e titolo parlato), 2f spezzoni.
 
-Le regole successive (spezzoni) si aggiungono qui come passi separati.
+Le regole successive si aggiungono qui come passi separati.
 Il capitolo originale non viene mai modificato.
 """
 from __future__ import annotations
@@ -15,6 +15,7 @@ from .modelli import Opzioni, PreparedBook, PreparedChapter, Rapporto
 from .numeri import espandi_numeri
 from .punteggiatura import normalizza_punteggiatura
 from .rimozioni import rimuovi_prudente
+from .spezzoni import spezza
 
 
 def _decidi_se_leggere(c: Chapter, opzioni: Opzioni) -> tuple[bool, str]:
@@ -68,6 +69,7 @@ def prepara_capitolo(c: Chapter, opzioni: Opzioni | None = None) -> PreparedChap
         titolo=c.titolo, ordine=c.ordine, origine=c.origine, tipo=c.tipo, incerto=c.incerto, letto=letto,
         motivo_esclusione=motivo, paragrafi=paragrafi, rapporto=rapporto, car_originali=len(c.testo),
         titolo_parlato=_titolo_parlato(c.titolo, opzioni) if letto else "",
+        spezzoni=spezza(paragrafi, opzioni.limite_spezzone, opzioni.non_tagliare_dopo, rapporto) if letto else [],
     )
 
 
