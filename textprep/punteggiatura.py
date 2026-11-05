@@ -16,6 +16,12 @@ Puntini (regola `puntini`): «...» e «…» diventano «…» (un solo caratte
 con i tre punti). Le omissioni tra parentesi, «(...)» e «[...]», diventano «…» senza le parentesi (restano una pausa).
 «..», «....» e le serie più lunghe (residui di indici puntinati) non si toccano e vanno in `da_rivedere`. I caratteri
 non spazio tolti sono registrati nel rapporto (`car_tolti`).
+Parentesi (regola `parentesi`, opzione `parentesi_come`): «lascia» (predefinito) non cambia nulla; «virgole» e
+«trattini» trasformano le tonde brevi a metà frase in incisi («a (b) c» → «a, b, c» / «a – b – c»). Si cambia solo se:
+c'è una parola davanti e uno spazio, la chiusura è seguita da spazio o da . , ; : ! ?, il contenuto ha da 1 a 10
+parole e nessun . ! ? ; : virgolette o parentesi, e la coppia non sta dentro un'altra parentesi. Se dopo la chiusura
+c'è già un segno, la chiusura sparisce (un carattere in meno, in `car_tolti`). Il resto resta com'è (all'inizio o alla
+fine del paragrafo, lungo, con frasi, annidato, quadre): solo un conteggio (`pun_parentesi_lasciate`), non una nota.
 Apostrofi: ’ ʼ diventano ' sempre, ´ e ` solo tra due lettere. Il carattere ’ che chiude una ‘ non è un apostrofo.
 Ogni regola è disattivabile (`Opzioni.regole_disattive`) e conta nel rapporto come `pun_<nome>`.
 """
@@ -25,7 +31,8 @@ import re
 
 from .modelli import Nota, Rapporto
 
-REGOLE = ("virgolette", "apostrofi", "trattini", "puntini")
+REGOLE = ("virgolette", "apostrofi", "trattini", "puntini", "parentesi")
+PARENTESI_COME = ("lascia", "virgole", "trattini")
 
 _APERTURE = frozenset("([{«“‘„—–-/")
 _APOSTROFI = "’ʼ"  # sempre apostrofi, tranne l'’ che chiude una ‘
@@ -134,8 +141,33 @@ def _puntini(s: str) -> tuple[str, int, int, bool]:
     return s, omissioni, tre, bool(_PUNTI_DUBBI.search(s))
 
 
-def normalizza_punteggiatura(paragrafi: list[str], rapporto: Rapporto,
-                             disattive: frozenset[str] = frozenset()) -> list[str]:
+_PARENTESI = re.compile(r"(?<=\w) \(([^()]*)\)(?=[ .,;:!?])")
+_NON_AMMESSI_DENTRO = re.compile(r"[.!?;:«»“”\"…\[\]{}]")
+
+
+def _parentesi(s: str, come: str, rapporto: Rapporto) -> str:
+    def sostituisci(m: re.Match) -> str:
+        if s.count("(", 0, m.start()) > s.count(")", 0, m.start()):  # dentro un'altra parentesi
+            return m.group()
+        contenuto = m.group(1).strip()
+        if not 1 <= len(contenuto.split()) <= 10 or _NON_AMMESSI_DENTRO.search(contenuto):
+            rapporto.conta("pun_parentesi_lasciate")
+            return m.group()
+        rapporto.conta("pun_parentesi")
+        dopo_spazio = s[m.end()] == " "
+        if not dopo_spazio:
+            rapporto.conta("pun_parentesi_chiusura_tolta")
+        if come == "virgole":
+            return f", {contenuto}" + ("," if dopo_spazio else "")
+        return f" – {contenuto}" + (" –" if dopo_spazio else "")
+
+    return _PARENTESI.sub(sostituisci, s)
+
+
+def normalizza_punteggiatura(paragrafi: list[str], rapporto: Rapporto, disattive: frozenset[str] = frozenset(),
+                             parentesi_come: str = "lascia") -> list[str]:
+    if parentesi_come not in PARENTESI_COME:
+        raise ValueError(f"parentesi_come deve essere uno tra {PARENTESI_COME}, non «{parentesi_come}»")
     out: list[str] = []
     segnalati: set[int] = set()
     riportata: list = []  # aperture rimaste aperte alla fine del paragrafo prima
@@ -166,6 +198,10 @@ def normalizza_punteggiatura(paragrafi: list[str], rapporto: Rapporto,
             p, omissioni, tre, dubbi = _puntini(p)
             rapporto.conta("pun_puntini_omissioni", omissioni)
             rapporto.conta("pun_puntini", tre)
+            rapporto.misura(prima, p)
+        if "parentesi" not in disattive and parentesi_come != "lascia":
+            prima = p
+            p = _parentesi(p, parentesi_come, rapporto)
             rapporto.misura(prima, p)
         out.append(p)
         if dubbi:

@@ -232,7 +232,7 @@ def test_trattini_ripetibile():
 
 
 def test_regole_conosciute():
-    assert REGOLE == ("virgolette", "apostrofi", "trattini", "puntini")
+    assert REGOLE == ("virgolette", "apostrofi", "trattini", "puntini", "parentesi")
 
 
 # ---------- puntini (regola 3) ----------
@@ -297,3 +297,94 @@ def test_puntini_disattivabili():
 def test_puntini_ripetibile():
     una = norm("a... b (...) c.. d")
     assert norm(una) == una
+
+
+# ---------- parentesi (regola 4, opzione parentesi_come) ----------
+
+def par(testo, come, **kw):
+    return normalizza_punteggiatura([testo], Rapporto(), parentesi_come=come, **kw)[0]
+
+
+def test_parentesi_predefinito_non_cambia_nulla():
+    r = Rapporto()
+    assert normalizza_punteggiatura(["Il gatto (nero) dorme (molto)."], r)[0] == "Il gatto (nero) dorme (molto)."
+    assert "pun_parentesi" not in r.contatori and "pun_parentesi_lasciate" not in r.contatori
+
+
+@pytest.mark.parametrize("prima, dopo", [
+    ("Il gatto (nero) dorme", "Il gatto, nero, dorme"),
+    ("Il gatto (nero), dorme", "Il gatto, nero, dorme"),            # la chiusura sparisce: c'è già una virgola
+    ("Il gatto dorme (molto).", "Il gatto dorme, molto."),
+    ("Il gatto (nero) dorme (molto) bene", "Il gatto, nero, dorme, molto, bene"),
+    ("Il gatto ( nero ) dorme", "Il gatto, nero, dorme"),
+    ("Il gatto (molto nero e grosso) dorme", "Il gatto, molto nero e grosso, dorme"),
+])
+def test_parentesi_come_virgole(prima, dopo):
+    assert par(prima, "virgole") == dopo
+
+
+@pytest.mark.parametrize("prima, dopo", [
+    ("Il gatto (nero) dorme", "Il gatto – nero – dorme"),
+    ("Il gatto dorme (molto).", "Il gatto dorme – molto."),
+    ("Il gatto (nero); dorme", "Il gatto – nero; dorme"),
+])
+def test_parentesi_come_trattini(prima, dopo):
+    assert par(prima, "trattini") == dopo
+
+
+@pytest.mark.parametrize("testo", [
+    "(Nota) subito",                                      # inizio paragrafo
+    "Fine del testo (nota)",                              # chiude il paragrafo
+    "Il gatto (nero. Poi dorme) bene",                    # frase dentro
+    "Il gatto (nero: bene) dorme",
+    "Il gatto («nero») dorme",                            # virgolette dentro
+    "Il gatto (nero (scuro) e grosso) dorme",             # annidata
+    "Il gatto (uno due tre quattro cinque sei sette otto nove dieci undici) dorme",  # lunga
+    "Il gatto () dorme",                                  # vuota
+    "Fine. (nota) poi",                                   # dopo un segno
+    "Il gatto, (nero) dorme",
+    "Il gatto [nero] dorme",                              # quadre
+    "Il gatto(nero) dorme",                               # attaccata
+    "Il gatto (nero)dorme",
+    "Il gatto (a",                                        # sbilanciata
+])
+@pytest.mark.parametrize("come", ["virgole", "trattini"])
+def test_parentesi_che_non_si_toccano(testo, come):
+    assert par(testo, come) == testo
+
+
+def test_parentesi_nessuna_nota_per_quelle_lasciate():
+    r = Rapporto()
+    normalizza_punteggiatura(["Il gatto (nero. Poi dorme) bene", "(Nota) subito"], r, parentesi_come="virgole")
+    assert not r.da_rivedere and r.contatori["pun_parentesi_lasciate"] == 1
+
+
+@pytest.mark.parametrize("come", ["virgole", "trattini"])
+def test_parentesi_conti_dei_caratteri(come):
+    r = Rapporto()
+    prima = "Il gatto (nero) dorme (molto)."
+    dopo = normalizza_punteggiatura([prima], r, parentesi_come=come)[0]
+    assert r.contatori["pun_parentesi"] == 2 and r.contatori["pun_parentesi_chiusura_tolta"] == 1
+    assert r.car_tolti == non_spazi(prima) - non_spazi(dopo) == 1 and r.car_aggiunti == 0
+
+
+@pytest.mark.parametrize("come", ["virgole", "trattini"])
+def test_parentesi_ripetibile(come):
+    una = par("Il gatto (nero) dorme (molto) e (poi) basta.", come)
+    assert par(una, come) == una
+
+
+def test_parentesi_disattivabili():
+    assert par("Il gatto (nero) dorme", "virgole", disattive=frozenset({"parentesi"})) == "Il gatto (nero) dorme"
+
+
+def test_parentesi_valore_non_valido():
+    with pytest.raises(ValueError, match="parentesi_come"):
+        par("a (b) c", "boh")
+
+
+def test_parentesi_nella_pipeline():
+    c = Chapter(titolo="Uno", testo="Il gatto (nero) dorme.", ordine=1, origine="txt")
+    assert prepara_capitolo(c).testo == "Il gatto (nero) dorme."
+    assert prepara_capitolo(c, Opzioni(parentesi_come="virgole")).testo == "Il gatto, nero, dorme."
+    assert prepara_capitolo(c, Opzioni(parentesi_come="trattini")).testo == "Il gatto – nero – dorme."

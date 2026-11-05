@@ -49,7 +49,7 @@ def prepara_capitolo(c: Chapter, opzioni: Opzioni | None = None) -> PreparedChap
             else:
                 paragrafi = espandi_abbreviazioni(paragrafi, rapporto, opzioni.regole_disattive)
                 paragrafi = espandi_numeri(paragrafi, rapporto, opzioni.regole_disattive, opzioni.romani_come)
-                paragrafi = normalizza_punteggiatura(paragrafi, rapporto, opzioni.regole_disattive)
+                paragrafi = normalizza_punteggiatura(paragrafi, rapporto, opzioni.regole_disattive, opzioni.parentesi_come)
     return PreparedChapter(
         titolo=c.titolo, ordine=c.ordine, origine=c.origine, tipo=c.tipo, incerto=c.incerto, letto=letto,
         motivo_esclusione=motivo, paragrafi=paragrafi, rapporto=rapporto, car_originali=len(c.testo),

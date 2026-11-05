@@ -67,6 +67,9 @@ class Opzioni:
     # Numeri romani di capitolo, parte, libro, secolo...: "ordinale" («capitolo quattordicesimo») o "cardinale"
     # («capitolo quattordici»). Predefinito ordinale come l'app Android; da decidere all'ascolto.
     romani_come: str = "ordinale"
+    # Parentesi tonde brevi (incisi): "lascia" (predefinito, da decidere all'ascolto), "virgole" («a (b) c» → «a, b, c»)
+    # o "trattini" («a – b – c»). Vedi textprep.punteggiatura.
+    parentesi_come: str = "lascia"
     # Scelta capitolo per capitolo (chiave: `ordine` del capitolo): True = leggi, False = non leggere.
     sovrascrivi: dict[int, bool] = field(default_factory=dict)
 
