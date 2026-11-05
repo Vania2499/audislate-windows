@@ -12,6 +12,10 @@ Trattini (regola `trattini`): un - – — isolato, preceduto da uno spazio e se
 (, . ; : ! ? » )) o da « “, diventa «–» (incisi: «parola - parola» → «parola – parola»). Restano come sono: i
 trattini tra lettere, «-parola» attaccato, il trattino a inizio paragrafo (dialogo o elenco), le sequenze di più
 trattini. Si sostituisce un carattere con un altro: i conti dei caratteri non cambiano.
+Puntini (regola `puntini`): «...» e «…» diventano «…» (un solo carattere: il punto di fine frase non si confonde
+con i tre punti). Le omissioni tra parentesi, «(...)» e «[...]», diventano «…» senza le parentesi (restano una pausa).
+«..», «....» e le serie più lunghe (residui di indici puntinati) non si toccano e vanno in `da_rivedere`. I caratteri
+non spazio tolti sono registrati nel rapporto (`car_tolti`).
 Apostrofi: ’ ʼ diventano ' sempre, ´ e ` solo tra due lettere. Il carattere ’ che chiude una ‘ non è un apostrofo.
 Ogni regola è disattivabile (`Opzioni.regole_disattive`) e conta nel rapporto come `pun_<nome>`.
 """
@@ -21,7 +25,7 @@ import re
 
 from .modelli import Nota, Rapporto
 
-REGOLE = ("virgolette", "apostrofi", "trattini")
+REGOLE = ("virgolette", "apostrofi", "trattini", "puntini")
 
 _APERTURE = frozenset("([{«“‘„—–-/")
 _APOSTROFI = "’ʼ"  # sempre apostrofi, tranne l'’ che chiude una ‘
@@ -118,6 +122,18 @@ def _trattini(s: str) -> tuple[str, int]:
     return _TRATTINO_INCISO.sub(sostituisci, s), cambiati
 
 
+_OMISSIONE = re.compile(r"\(\s*(?:\.{3}|…)\s*\)|\[\s*(?:\.{3}|…)\s*\]")
+_TRE_PUNTI = re.compile(r"(?<!\.)\.{3}(?!\.)")
+_PUNTI_DUBBI = re.compile(r"(?<!\.)(?:\.{2}|\.{4,})(?!\.)")
+
+
+def _puntini(s: str) -> tuple[str, int, int, bool]:
+    """Restituisce (testo, omissioni, puntini cambiati, ci sono punti dubbi: «..», «....» o serie lunghe)."""
+    s, omissioni = _OMISSIONE.subn("…", s)
+    s, tre = _TRE_PUNTI.subn("…", s)
+    return s, omissioni, tre, bool(_PUNTI_DUBBI.search(s))
+
+
 def normalizza_punteggiatura(paragrafi: list[str], rapporto: Rapporto,
                              disattive: frozenset[str] = frozenset()) -> list[str]:
     out: list[str] = []
@@ -144,7 +160,17 @@ def normalizza_punteggiatura(paragrafi: list[str], rapporto: Rapporto,
         if "trattini" not in disattive:
             p, n = _trattini(p)
             rapporto.conta("pun_trattini", n)
+        dubbi = False
+        if "puntini" not in disattive:
+            prima = p
+            p, omissioni, tre, dubbi = _puntini(p)
+            rapporto.conta("pun_puntini_omissioni", omissioni)
+            rapporto.conta("pun_puntini", tre)
+            rapporto.misura(prima, p)
         out.append(p)
+        if dubbi:
+            rapporto.conta("pun_puntini_da_rivedere")
+            rapporto.da_rivedere.append(Nota("pun_puntini", i, p[:200]))
         if problema:
             segnala(i)
         for voce in pila:  # aperture del paragrafo prima che nessuna chiusura ha chiuso

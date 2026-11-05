@@ -231,5 +231,69 @@ def test_trattini_ripetibile():
     assert norm(una) == una
 
 
-def test_regole_conosciute_con_i_trattini():
-    assert REGOLE == ("virgolette", "apostrofi", "trattini")
+def test_regole_conosciute():
+    assert REGOLE == ("virgolette", "apostrofi", "trattini", "puntini")
+
+
+# ---------- puntini (regola 3) ----------
+
+@pytest.mark.parametrize("prima, dopo", [
+    ("Disse...", "Disse…"),
+    ("E poi... basta", "E poi… basta"),
+    ("«Non so...»", "«Non so…»"),
+    ("Che?... Boh", "Che?… Boh"),
+    ("Già… basta", "Già… basta"),                                # già nella forma finale
+    ("Uno... due... tre", "Uno… due… tre"),
+])
+def test_puntini_unificati(prima, dopo):
+    assert norm(prima) == dopo
+
+
+@pytest.mark.parametrize("prima, dopo", [
+    ("Il testo (...) continua", "Il testo … continua"),
+    ("Il testo [...] continua", "Il testo … continua"),
+    ("Il testo ( ... ) continua", "Il testo … continua"),
+    ("Il testo (…) continua", "Il testo … continua"),
+    ("Fine (...).", "Fine …."),
+    ("Il testo (...] continua", "Il testo (…] continua"),        # parentesi diverse: solo i puntini
+])
+def test_omissioni_tra_parentesi(prima, dopo):
+    assert norm(prima) == dopo
+
+
+@pytest.mark.parametrize("testo", ["uno.. due", "uno.... due", "Capitolo ........ pagina", "vai in ../cartella"])
+def test_punti_dubbi_non_si_toccano_e_si_segnalano(testo):
+    r = Rapporto()
+    assert normalizza_punteggiatura([testo], r)[0] == testo
+    assert r.contatori["pun_puntini_da_rivedere"] == 1
+    assert r.da_rivedere[0].regola == "pun_puntini" and r.da_rivedere[0].paragrafo == 0
+
+
+def test_puntini_normali_non_si_segnalano():
+    r = Rapporto()
+    normalizza_punteggiatura(["Uno... due (...) tre…"], r)
+    assert not r.da_rivedere and "pun_puntini_da_rivedere" not in r.contatori
+
+
+def test_un_solo_avviso_per_paragrafo():
+    r = Rapporto()
+    normalizza_punteggiatura(["uno.. due.... tre"], r)
+    assert r.contatori["pun_puntini_da_rivedere"] == 1 and len(r.da_rivedere) == 1
+
+
+def test_puntini_rapporto_e_conti():
+    r = Rapporto()
+    prima = "a... b (...) c… d"
+    dopo = normalizza_punteggiatura([prima], r)[0]
+    assert dopo == "a… b … c… d"
+    assert r.contatori["pun_puntini"] == 1 and r.contatori["pun_puntini_omissioni"] == 1
+    assert r.car_tolti == non_spazi(prima) - non_spazi(dopo) == 2 + 4 and r.car_aggiunti == 0
+
+
+def test_puntini_disattivabili():
+    assert norm("a... b (...) c", disattive=frozenset({"puntini"})) == "a... b (...) c"
+
+
+def test_puntini_ripetibile():
+    una = norm("a... b (...) c.. d")
+    assert norm(una) == una
