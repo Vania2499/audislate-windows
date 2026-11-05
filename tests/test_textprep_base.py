@@ -98,7 +98,7 @@ def test_righe_di_impaginazione_riunite_e_paragrafi_separati():
 def test_trattino_a_fine_riga():
     assert paragrafi("una paro-\nla spezzata") == ["una parola spezzata"]
     assert paragrafi("tra Emilia-\nRomagna e Veneto") == ["tra Emilia-Romagna e Veneto"]
-    assert paragrafi("ciao -\nanzi no") == ["ciao - anzi no"]  # un trattino staccato non è una spezzatura
+    assert paragrafi("ciao -\nanzi no") == ["ciao – anzi no"]  # un trattino staccato non è una spezzatura (2e lo porta a «–»)
 
 
 def test_il_conteggio_dei_trattini():

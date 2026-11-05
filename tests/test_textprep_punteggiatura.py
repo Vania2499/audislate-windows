@@ -79,10 +79,6 @@ def test_indice_del_paragrafo_nella_nota():
 
 # ---------- rapporto, regole disattivabili ----------
 
-def test_regole_conosciute():
-    assert REGOLE == ("virgolette", "apostrofi")
-
-
 def test_disattivare_le_virgolette():
     assert norm("“Vieni” disse", disattive=frozenset({"virgolette"})) == "“Vieni” disse"
 
@@ -186,3 +182,54 @@ def test_ripetibile_su_piu_paragrafi():
     una, _ = norm_par(["“Prima parte,", "seconda parte.”", "«Poi,", "«fine»"])
     due, r = norm_par(una)
     assert una == due and not r.da_rivedere
+
+
+# ---------- trattini d'inciso (regola 2) ----------
+
+@pytest.mark.parametrize("prima, dopo", [
+    ("parola - parola", "parola – parola"),
+    ("parola — parola", "parola – parola"),
+    ("parola – parola", "parola – parola"),                       # già nella forma finale
+    ("Torino - Milano e Roma - Napoli", "Torino – Milano e Roma – Napoli"),
+    ("disse -, e uscì", "disse –, e uscì"),                        # inciso chiuso da un segno
+    ("andò — «Torno» — e uscì", "andò – «Torno» – e uscì"),
+    ("andò -«Torno»", "andò –«Torno»"),
+    ("e basta -", "e basta –"),                                    # a fine paragrafo
+])
+def test_trattini_incisi_unificati(prima, dopo):
+    assert norm(prima) == dopo
+
+
+@pytest.mark.parametrize("testo", [
+    "socio-economico e anti-fascista",                             # tra lettere
+    "- Vieni, disse",                                              # inizio paragrafo: dialogo o elenco
+    "— Vieni, disse",
+    "una -parola attaccata",
+    "pre- e post-guerra",
+    "riga +------+ di tabella",                                   # sequenze di trattini
+    "uno -- due",
+    "(-) e basta",
+])
+def test_trattini_che_non_si_toccano(testo):
+    assert norm(testo) == testo
+
+
+def test_trattini_rapporto_e_conti():
+    r = Rapporto()
+    dopo = normalizza_punteggiatura(["a - b — c – d"], r)[0]
+    assert dopo == "a – b – c – d"
+    assert r.contatori["pun_trattini"] == 2  # il terzo era già «–»
+    assert non_spazi(dopo) == non_spazi("a - b — c – d") and r.car_tolti == 0
+
+
+def test_trattini_disattivabili():
+    assert norm("a - b", disattive=frozenset({"trattini"})) == "a - b"
+
+
+def test_trattini_ripetibile():
+    una = norm("a - b — c, -, d")
+    assert norm(una) == una
+
+
+def test_regole_conosciute_con_i_trattini():
+    assert REGOLE == ("virgolette", "apostrofi", "trattini")

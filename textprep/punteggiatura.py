@@ -8,14 +8,20 @@ Virgolette: tutte le forme (“ ” " ‘ ’ „ «) diventano « » al livello
   riprende con un'apertura («Prima parte, / «seconda parte»: uso italiano) o contiene la chiusura che manca
   (uso inglese) la citazione è a posto; altrimenti il paragrafo dove era rimasta aperta va in `da_rivedere`.
   Vanno in `da_rivedere` anche una chiusura senza apertura e le " dispari (che non si toccano).
+Trattini (regola `trattini`): un - – — isolato, preceduto da uno spazio e seguito da uno spazio, da un segno
+(, . ; : ! ? » )) o da « “, diventa «–» (incisi: «parola - parola» → «parola – parola»). Restano come sono: i
+trattini tra lettere, «-parola» attaccato, il trattino a inizio paragrafo (dialogo o elenco), le sequenze di più
+trattini. Si sostituisce un carattere con un altro: i conti dei caratteri non cambiano.
 Apostrofi: ’ ʼ diventano ' sempre, ´ e ` solo tra due lettere. Il carattere ’ che chiude una ‘ non è un apostrofo.
 Ogni regola è disattivabile (`Opzioni.regole_disattive`) e conta nel rapporto come `pun_<nome>`.
 """
 from __future__ import annotations
 
+import re
+
 from .modelli import Nota, Rapporto
 
-REGOLE = ("virgolette", "apostrofi")
+REGOLE = ("virgolette", "apostrofi", "trattini")
 
 _APERTURE = frozenset("([{«“‘„—–-/")
 _APOSTROFI = "’ʼ"  # sempre apostrofi, tranne l'’ che chiude una ‘
@@ -97,6 +103,21 @@ def _apostrofi(s: str) -> tuple[str, int]:
     return "".join(out), n
 
 
+_TRATTINO_INCISO = re.compile(r"(?<=\s)(?<![-–—])[-–—](?![-–—])(?=\s|[,.;:!?»)«“]|$)")
+
+
+def _trattini(s: str) -> tuple[str, int]:
+    """Restituisce (testo, trattini cambiati): quelli già «–» non contano."""
+    cambiati = 0
+
+    def sostituisci(m: re.Match) -> str:
+        nonlocal cambiati
+        cambiati += m.group() != "–"
+        return "–"
+
+    return _TRATTINO_INCISO.sub(sostituisci, s), cambiati
+
+
 def normalizza_punteggiatura(paragrafi: list[str], rapporto: Rapporto,
                              disattive: frozenset[str] = frozenset()) -> list[str]:
     out: list[str] = []
@@ -120,6 +141,9 @@ def normalizza_punteggiatura(paragrafi: list[str], rapporto: Rapporto,
         if "apostrofi" not in disattive:
             p, n = _apostrofi(p)
             rapporto.conta("pun_apostrofi", n)
+        if "trattini" not in disattive:
+            p, n = _trattini(p)
+            rapporto.conta("pun_trattini", n)
         out.append(p)
         if problema:
             segnala(i)
