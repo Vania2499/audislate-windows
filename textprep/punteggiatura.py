@@ -4,8 +4,10 @@ Virgolette: tutte le forme (“ ” " ‘ ’ „ «) diventano « » al livello
 (uso italiano). Si lavora paragrafo per paragrafo e si cambia solo la forma, mai il numero di caratteri.
 - Il verso di “ ” « » è chiaro dal segno; per le " dritte e le ‘ ’ conta il contesto (apre dopo spazio, inizio o
   segno d'apertura e prima di un carattere non spazio; ‘ solo se più avanti c'è un ’ che non sia un apostrofo).
-- Paragrafo con " dispari, o con virgolette non chiuse/non aperte: le " dispari non si toccano; tutti i casi
-  finiscono in `da_rivedere` (una citazione può continuare nel paragrafo dopo: non si indovina).
+- Una citazione può continuare nel paragrafo dopo. Si guarda un solo paragrafo avanti: se il paragrafo dopo
+  riprende con un'apertura («Prima parte, / «seconda parte»: uso italiano) o contiene la chiusura che manca
+  (uso inglese) la citazione è a posto; altrimenti il paragrafo dove era rimasta aperta va in `da_rivedere`.
+  Vanno in `da_rivedere` anche una chiusura senza apertura e le " dispari (che non si toccano).
 Apostrofi: ’ ʼ diventano ' sempre, ´ e ` solo tra due lettere. Il carattere ’ che chiude una ‘ non è un apostrofo.
 Ogni regola è disattivabile (`Opzioni.regole_disattive`) e conta nel rapporto come `pun_<nome>`.
 """
@@ -34,24 +36,28 @@ def _chiusura_singola_dopo(s: str, i: int) -> bool:
     return False
 
 
-def _virgolette(s: str) -> tuple[str, int, str]:
-    """Restituisce (testo, caratteri cambiati, problema: '' o descrizione breve)."""
+def _inizia_con_apertura(s: str) -> bool:
+    return s[:1] in ("«", "“", "„", "‘") or (s[:1] == '"' and _apre(s, 0))
+
+
+def _virgolette(s: str, pila: list, idx: int) -> tuple[str, int, str]:
+    """`pila`: aperture rimaste aperte dal paragrafo prima (voci (segno originale, forma scritta, paragrafo)); si
+    aggiorna sul posto. Restituisce (testo, caratteri cambiati, problema: '' o descrizione breve)."""
     dritte = s.count('"')
     out = list(s)
-    pila: list[tuple[str, str]] = []  # (segno originale, forma scritta)
     cambiati = 0
     problema = ""
     for i, ch in enumerate(s):
         nuova = None
         if ch == "«":
-            pila.append((ch, "«"))
+            pila.append((ch, "«", idx))
         elif ch in "“„" and not (ch == "“" and pila and pila[-1][0] == "„"):
             nuova = "«" if not pila else "“"
-            pila.append((ch, nuova))
+            pila.append((ch, nuova, idx))
         elif ch == '"' and dritte % 2 == 0:
             if _apre(s, i):
                 nuova = "«" if not pila else "“"
-                pila.append((ch, nuova))
+                pila.append((ch, nuova, idx))
             elif pila and pila[-1][0] == '"':
                 nuova = "»" if pila.pop()[1] == "«" else "”"
             elif pila:
@@ -61,7 +67,7 @@ def _virgolette(s: str) -> tuple[str, int, str]:
                 problema = "virgolette chiusa senza apertura"
         elif ch == "‘" and _apre(s, i) and _chiusura_singola_dopo(s, i):
             nuova = "«" if not pila else "“"
-            pila.append((ch, nuova))
+            pila.append((ch, nuova, idx))
         elif ch == "’" and pila and pila[-1][0] == "‘" and not (
                 s[i - 1].isalpha() and i + 1 < len(s) and s[i + 1].isalpha()):
             nuova = "»" if pila.pop()[1] == "«" else "”"
@@ -75,8 +81,6 @@ def _virgolette(s: str) -> tuple[str, int, str]:
         if nuova and nuova != ch:
             out[i] = nuova
             cambiati += 1
-    if pila:
-        problema = problema or "virgolette non chiuse"
     if dritte % 2:
         problema = "virgolette dritte dispari"
     return "".join(out), cambiati, problema
@@ -95,16 +99,34 @@ def _apostrofi(s: str) -> tuple[str, int]:
 
 def normalizza_punteggiatura(paragrafi: list[str], rapporto: Rapporto,
                              disattive: frozenset[str] = frozenset()) -> list[str]:
-    out = []
+    out: list[str] = []
+    segnalati: set[int] = set()
+    riportata: list = []  # aperture rimaste aperte alla fine del paragrafo prima
+
+    def segnala(idx: int) -> None:
+        if idx not in segnalati:
+            segnalati.add(idx)
+            rapporto.conta("pun_virgolette_da_rivedere")
+            rapporto.da_rivedere.append(Nota("pun_virgolette", idx, out[idx][:200]))
+
     for i, p in enumerate(paragrafi):
+        problema = ""
+        pila: list = []
         if "virgolette" not in disattive:
-            p, n, problema = _virgolette(p)
+            # Apertura ripetuta all'inizio: la citazione prima continua qui (uso italiano), non si segnala.
+            pila = [] if riportata and _inizia_con_apertura(p) else riportata
+            p, n, problema = _virgolette(p, pila, i)
             rapporto.conta("pun_virgolette", n)
-            if problema:
-                rapporto.conta("pun_virgolette_da_rivedere")
-                rapporto.da_rivedere.append(Nota("pun_virgolette", i, p[:200]))
         if "apostrofi" not in disattive:
             p, n = _apostrofi(p)
             rapporto.conta("pun_apostrofi", n)
         out.append(p)
+        if problema:
+            segnala(i)
+        for voce in pila:  # aperture del paragrafo prima che nessuna chiusura ha chiuso
+            if voce[2] < i:
+                segnala(voce[2])
+        riportata = [voce for voce in pila if voce[2] == i]
+    for voce in riportata:  # aperte fino alla fine del testo
+        segnala(voce[2])
     return out

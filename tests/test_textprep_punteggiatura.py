@@ -123,3 +123,66 @@ def test_nella_pipeline_regola_disattivata():
     c = Chapter(titolo="Uno", testo="“Vieni” disse.", ordine=1, origine="txt")
     p = prepara_capitolo(c, Opzioni(regole_disattive=frozenset({"virgolette"})))
     assert p.testo == "“Vieni” disse."
+
+
+# ---------- citazioni su più paragrafi (si guarda un solo paragrafo avanti) ----------
+
+def norm_par(paragrafi, **kw):
+    r = Rapporto()
+    return normalizza_punteggiatura(paragrafi, r, **kw), r
+
+
+def test_citazione_ripresa_con_apertura_non_si_segnala():  # uso italiano
+    out, r = norm_par(["«Prima parte,", "«seconda parte,", "«terza» fine."])
+    assert out == ["«Prima parte,", "«seconda parte,", "«terza» fine."] and not r.da_rivedere
+
+
+def test_citazione_ripresa_con_apertura_diversa_dalla_chiusura():
+    out, r = norm_par(["“Prima parte,", "“seconda parte.”"])
+    assert out == ["«Prima parte,", "«seconda parte.»"] and not r.da_rivedere
+
+
+def test_citazione_chiusa_nel_paragrafo_dopo_non_si_segnala():  # uso inglese
+    out, r = norm_par(["“Prima parte,", "seconda parte.” Poi uscì."])
+    assert out == ["«Prima parte,", "seconda parte.» Poi uscì."] and not r.da_rivedere
+
+
+def test_citazione_annidata_riportata_si_chiude_una_a_una():
+    out, r = norm_par(["“Dice «ciao,", "ancora» e basta”"])
+    assert out == ["«Dice «ciao,", "ancora» e basta»"] and not r.da_rivedere
+
+
+def test_citazione_mai_chiusa_si_segnala_il_paragrafo_di_apertura():
+    out, r = norm_par(["Inizio.", "“Prima parte,", "Altro paragrafo.", "Fine."])
+    assert [n.paragrafo for n in r.da_rivedere] == [1] and r.contatori["pun_virgolette_da_rivedere"] == 1
+
+
+def test_citazione_aperta_a_fine_testo_si_segnala():
+    out, r = norm_par(["Inizio.", "“Prima parte,"])
+    assert [n.paragrafo for n in r.da_rivedere] == [1]
+
+
+def test_chiusura_orfana_si_segnala_anche_dopo_paragrafo_chiuso():
+    out, r = norm_par(["Prima.", "Chiusa” senza"])
+    assert out[1] == "Chiusa» senza" and [n.paragrafo for n in r.da_rivedere] == [1]
+
+
+def test_riporto_di_un_solo_paragrafo():
+    out, r = norm_par(["“a", "b", "c”"])  # si guarda un solo paragrafo avanti: due segnalazioni
+    assert sorted(n.paragrafo for n in r.da_rivedere) == [0, 2]
+
+
+def test_nessun_doppione_nelle_segnalazioni():
+    out, r = norm_par(['Uno " solo, “aperta'])
+    assert len(r.da_rivedere) == 1 and r.contatori["pun_virgolette_da_rivedere"] == 1
+
+
+def test_riporto_con_virgolette_disattivate():
+    out, r = norm_par(["“Prima parte,", "seconda”"], disattive=frozenset({"virgolette"}))
+    assert out == ["“Prima parte,", "seconda”"] and not r.da_rivedere
+
+
+def test_ripetibile_su_piu_paragrafi():
+    una, _ = norm_par(["“Prima parte,", "seconda parte.”", "«Poi,", "«fine»"])
+    due, r = norm_par(una)
+    assert una == due and not r.da_rivedere
