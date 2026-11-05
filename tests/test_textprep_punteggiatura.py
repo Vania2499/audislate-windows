@@ -1,0 +1,125 @@
+"""Test del passo 2e, regola 1: virgolette e apostrofi."""
+import pytest
+
+from extractors.modelli import Chapter
+from textprep import Opzioni, Rapporto, prepara_capitolo
+from textprep.modelli import non_spazi
+from textprep.punteggiatura import REGOLE, normalizza_punteggiatura
+
+
+def norm(testo, **kw):
+    return normalizza_punteggiatura([testo], Rapporto(), **kw)[0]
+
+
+# ---------- virgolette ----------
+
+@pytest.mark.parametrize("prima, dopo", [
+    ("“Vieni” disse", "«Vieni» disse"),
+    ('"Vieni" disse', "«Vieni» disse"),
+    ("«Vieni» disse", "«Vieni» disse"),                                   # già in forma finale
+    ("“Dice ‘ciao’ a tutti” e partì", "«Dice “ciao” a tutti» e partì"),  # citazione dentro citazione
+    ("«Dice “ciao” a tutti»", "«Dice “ciao” a tutti»"),
+    ("«Dice \"ciao\" a tutti»", "«Dice “ciao” a tutti»"),
+    ("Disse: „ciao“ e partì", "Disse: «ciao» e partì"),
+    ("(“sì”) e basta", "(«sì») e basta"),                                  # apertura dopo parentesi
+])
+def test_virgolette_unificate(prima, dopo):
+    assert norm(prima) == dopo
+
+
+# ---------- apostrofi ----------
+
+@pytest.mark.parametrize("prima, dopo", [
+    ("L’amico d’infanzia dell’autore", "L'amico d'infanzia dell'autore"),
+    ("Nel ’45 e po’ dopo", "Nel '45 e po' dopo"),
+    ("È l´amico", "È l'amico"),
+    ("“L’amico” disse", "«L'amico» disse"),                               # ’ tra lettere non chiude
+    ("“Dice ‘l’amico’ a tutti”", "«Dice “l'amico” a tutti»"),
+])
+def test_apostrofi(prima, dopo):
+    assert norm(prima) == dopo
+
+
+def test_accento_grave_isolato_non_e_un_apostrofo():
+    assert norm("a `b` c") == "a `b` c"
+
+
+# ---------- casi da non toccare / da rivedere ----------
+
+@pytest.mark.parametrize("testo", ['Misura 5" e basta', 'Uno " solo'])
+def test_virgolette_dritte_dispari_restano(testo):
+    r = Rapporto()
+    assert normalizza_punteggiatura([testo], r)[0] == testo
+    assert r.contatori["pun_virgolette_da_rivedere"] == 1
+    assert len(r.da_rivedere) == 1 and r.da_rivedere[0].regola == "pun_virgolette"
+
+
+@pytest.mark.parametrize("prima, dopo", [
+    ("“Non chiusa", "«Non chiusa"),
+    ("Chiusa” senza", "Chiusa» senza"),
+])
+def test_non_bilanciate_si_convertono_e_si_segnalano(prima, dopo):
+    r = Rapporto()
+    assert normalizza_punteggiatura([prima], r)[0] == dopo
+    assert r.contatori["pun_virgolette_da_rivedere"] == 1
+    assert r.da_rivedere[0].paragrafo == 0
+
+
+def test_paragrafo_bilanciato_non_finisce_in_da_rivedere():
+    r = Rapporto()
+    normalizza_punteggiatura(["“Vieni” disse", "Poi uscì."], r)
+    assert not r.da_rivedere and "pun_virgolette_da_rivedere" not in r.contatori
+
+
+def test_indice_del_paragrafo_nella_nota():
+    r = Rapporto()
+    normalizza_punteggiatura(["Tutto bene.", "“Aperta", "Fine."], r)
+    assert [n.paragrafo for n in r.da_rivedere] == [1]
+
+
+# ---------- rapporto, regole disattivabili ----------
+
+def test_regole_conosciute():
+    assert REGOLE == ("virgolette", "apostrofi")
+
+
+def test_disattivare_le_virgolette():
+    assert norm("“Vieni” disse", disattive=frozenset({"virgolette"})) == "“Vieni” disse"
+
+
+def test_disattivare_gli_apostrofi():
+    assert norm("L’amico", disattive=frozenset({"apostrofi"})) == "L’amico"
+
+
+def test_contatori_del_rapporto():
+    r = Rapporto()
+    normalizza_punteggiatura(["“L’amico” disse"], r)
+    assert r.contatori["pun_virgolette"] == 2 and r.contatori["pun_apostrofi"] == 1
+
+
+def test_nessun_carattere_perso_o_aggiunto():
+    testo = "“Dice ‘l’amico’ a tutti” e \"poi\" «via», nel ’45."
+    r = Rapporto()
+    dopo = normalizza_punteggiatura([testo], r)[0]
+    assert len(dopo) == len(testo) and non_spazi(dopo) == non_spazi(testo)
+    assert r.car_tolti == 0 and r.car_aggiunti == 0
+
+
+def test_ripetibile():
+    una = norm("“Dice ‘l’amico’ a tutti” e \"poi\" nel ’45")
+    assert norm(una) == una
+
+
+# ---------- nella pipeline ----------
+
+def test_nella_pipeline_dopo_i_numeri():
+    c = Chapter(titolo="Uno", testo="“Nel ’45 c’erano 3 case”, disse.", ordine=1, origine="txt")
+    p = prepara_capitolo(c)
+    assert p.paragrafi == ["«Nel quarantacinque c'erano tre case», disse."]
+    assert p.rapporto.contatori["pun_virgolette"] == 2
+
+
+def test_nella_pipeline_regola_disattivata():
+    c = Chapter(titolo="Uno", testo="“Vieni” disse.", ordine=1, origine="txt")
+    p = prepara_capitolo(c, Opzioni(regole_disattive=frozenset({"virgolette"})))
+    assert p.testo == "“Vieni” disse."
