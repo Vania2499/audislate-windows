@@ -1,0 +1,3 @@
+Ripetizione del banco di Fase 0 (punto 5 di 2g), prima misura.
+Piano energetico: Bilanciato. Alimentazione: a BATTERIA (84%). Clock 2803 MHz. Carico CPU all'avvio 17% (Chrome, Explorer, Claude Code aperti).
+INTERROTTA: il caricabatterie e' stato collegato mentre Kokoro girava; misura scartata (nessun risultato valido).

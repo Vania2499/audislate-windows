@@ -1,0 +1,5 @@
+[piper/cpu] 3041 caratteri, 17 frammenti
+  paola: sintesi 68.6s, audio 170.0s, RTF 0.40
+  caricamento 2.3s, memoria max 508 MB
+piper 2 thread -> exit 0
+FINITO

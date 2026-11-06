@@ -1,0 +1,10 @@
+[kokoro/cpu] 3041 caratteri, 17 frammenti
+  if_sara: sintesi 111.7s, audio 186.4s, RTF 0.60
+  im_nicola: sintesi 123.8s, audio 198.9s, RTF 0.62
+  caricamento 1.9s, memoria max 1267 MB
+kokoro 4 thread -> exit 0
+[piper/cpu] 3041 caratteri, 17 frammenti
+  paola: sintesi 996.4s, audio 170.7s, RTF 5.84
+  caricamento 2.0s, memoria max 510 MB
+piper 2 thread -> exit 0
+FINITO
