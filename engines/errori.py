@@ -1,0 +1,52 @@
+"""Errori dei motori vocali. Messaggi sempre in italiano, brevi, mai con il testo del libro.
+
+Regola di progetto: se un pezzo di testo non viene sintetizzato si solleva un errore chiaro. Mai un'altra voce, mai
+silenzio al suo posto.
+"""
+from __future__ import annotations
+
+
+class ErroreMotore(Exception):
+    """Base di tutti gli errori dei motori."""
+
+
+class ImpostazioneNonValida(ErroreMotore):
+    """Una impostazione (thread, provider, voce) non è accettabile."""
+
+
+class ModelloMancante(ErroreMotore):
+    """Il modello non è stato scaricato (o è incompleto)."""
+
+    def __init__(self, nome_modello: str):
+        self.nome_modello = nome_modello
+        super().__init__(f"Il modello «{nome_modello}» non è scaricato. Scaricalo prima di avviare la conversione.")
+
+
+class ModelloCorrotto(ErroreMotore):
+    """Il file scaricato non corrisponde allo SHA-256 atteso, oppure mancano file dopo l'estrazione."""
+
+    def __init__(self, nome_modello: str, dettaglio: str):
+        self.nome_modello = nome_modello
+        super().__init__(f"Il modello «{nome_modello}» non è integro: {dettaglio}. Riscaricalo.")
+
+
+class ProviderNonDisponibile(ErroreMotore):
+    """Il provider richiesto (per esempio la GPU) non è disponibile: non si passa in silenzio alla CPU."""
+
+    def __init__(self, provider: str, dettaglio: str = ""):
+        self.provider = provider
+        extra = f" {dettaglio}" if dettaglio else ""
+        super().__init__(f"Il provider «{provider}» non è disponibile su questo computer.{extra} "
+                         "Scegli la CPU nelle impostazioni.")
+
+
+class SintesiFallita(ErroreMotore):
+    """Un pezzo di testo non è stato sintetizzato. Porta solo indice e lunghezza, mai il testo."""
+
+    def __init__(self, motivo: str, indice: int | None = None, totale: int | None = None, caratteri: int | None = None):
+        self.motivo, self.indice, self.totale, self.caratteri = motivo, indice, totale, caratteri
+        dove = ""
+        if indice is not None:
+            dove = f" (spezzone {indice}" + (f" di {totale}" if totale is not None else "") + ")"
+        quanti = f", {caratteri} caratteri" if caratteri is not None else ""
+        super().__init__(f"Sintesi non riuscita{dove}{quanti}: {motivo}. Mi fermo senza cambiare voce.")
