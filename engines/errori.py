@@ -30,6 +30,14 @@ class ModelloCorrotto(ErroreMotore):
         super().__init__(f"Il modello «{nome_modello}» non è integro: {dettaglio}. Riscaricalo.")
 
 
+class CaricamentoFallito(ErroreMotore):
+    """Il motore non si è caricato (configurazione non valida, memoria, file illeggibile)."""
+
+    def __init__(self, nome_modello: str, motivo: str):
+        self.nome_modello = nome_modello
+        super().__init__(f"Non riesco a caricare «{nome_modello}»: {motivo}.")
+
+
 class ErroreScarico(ErroreMotore):
     """Il download del modello non è riuscito (rete, spazio, server). I dati scaricati si conservano per riprendere."""
 

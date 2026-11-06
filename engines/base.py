@@ -18,7 +18,8 @@ from pathlib import Path
 
 import numpy as np
 
-from .errori import ErroreMotore, ImpostazioneNonValida, ModelloMancante, ProviderNonDisponibile, SintesiFallita
+from .errori import (CaricamentoFallito, ErroreMotore, ImpostazioneNonValida, ModelloMancante, ProviderNonDisponibile,
+                     SintesiFallita)
 from .modelli import DefinizioneModello
 
 PROVIDER = ("cpu", "directml")
@@ -129,7 +130,12 @@ class TtsEngine(ABC):
             return
         self._controlla_modello()
         self._provider_disponibile(self.impostazioni.provider)
-        self._carica()
+        try:
+            self._carica()
+        except ErroreMotore:
+            raise
+        except Exception as e:  # errore del motore sottostante: si dice il tipo
+            raise CaricamentoFallito(self.MODELLO.nome, f"errore del motore ({type(e).__name__})") from None
         self._caricato = True
 
     def sintetizza(self, testo: str, voce_id: str | None = None, indice: int | None = None,

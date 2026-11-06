@@ -1,0 +1,47 @@
+"""Motore Piper (voce Paola, italiano) con sherpa-onnx.
+
+Parametri scelti in Fase 0 e confermati all'ascolto: modello float32 (non l'int8 di Android: circa 4 volte più
+veloce), frammenti corti, noise_scale 0,5 e noise_scale_w 0,6, length_scale 1,0 (1,05 allungava l'audio solo dell'1%
+senza migliorare l'ascolto), 2 thread, CPU, senza debug. Piper non è ripetibile: lo stesso testo dà audio leggermente
+diverso a ogni sintesi.
+
+sherpa-onnx si importa solo al caricamento: importare `engines` non lo richiede.
+"""
+from __future__ import annotations
+
+import numpy as np
+
+from .base import Audio, TtsEngine, Voce
+from .errori import CaricamentoFallito
+from .modelli import PIPER_PAOLA
+
+NOISE_SCALE = 0.5
+NOISE_SCALE_W = 0.6
+LENGTH_SCALE = 1.0
+
+
+class PiperEngine(TtsEngine):
+    MODELLO = PIPER_PAOLA
+    THREAD_PREDEFINITI = 2  # Fase 0: con 4 thread Piper è più lento (RTF 0,80 contro 0,40 con 1-2, int8)
+
+    def _carica(self) -> None:
+        import sherpa_onnx as so
+
+        d = self.cartella_modello
+        vits = so.OfflineTtsVitsModelConfig(
+            model=str(d / self.MODELLO.file_modello), tokens=str(d / "tokens.txt"),
+            data_dir=str(d / "espeak-ng-data"),
+            noise_scale=NOISE_SCALE, noise_scale_w=NOISE_SCALE_W, length_scale=LENGTH_SCALE)
+        modello = so.OfflineTtsModelConfig(vits=vits, num_threads=self.thread, debug=False,
+                                           provider=self.impostazioni.provider)
+        config = so.OfflineTtsConfig(model=modello)
+        if not config.validate():
+            raise CaricamentoFallito(self.MODELLO.nome, "configurazione non valida")
+        self._tts = so.OfflineTts(config)
+
+    def _sintetizza(self, testo: str, voce: Voce) -> Audio:
+        risultato = self._tts.generate(testo, sid=voce.speaker_id, speed=1.0)
+        return Audio(np.asarray(risultato.samples, dtype=np.float32), int(self._tts.sample_rate))
+
+    def _chiudi(self) -> None:
+        self._tts = None

@@ -1,0 +1,40 @@
+"""Fixture comuni. I modelli vocali veri si cercano nella cartella dati dell'utente e, se non ci sono, in quella di
+Fase 0 (fase0/modelli, ignorata da git). Se non si trovano, le prove che li usano si saltano."""
+from pathlib import Path
+
+import pytest
+
+from engines import KOKORO_MULTILINGUA, PIPER_PAOLA
+from engines.scarico import cartella_modello, modello_presente
+
+RADICE = Path(__file__).resolve().parent.parent
+FASE0 = RADICE / "fase0" / "modelli"
+CARTELLE_FASE0 = {
+    PIPER_PAOLA.id: FASE0 / "piper_fp32",
+    KOKORO_MULTILINGUA.id: FASE0 / "kokoro",
+}
+
+
+def trova_cartella_modello(definizione):
+    """Cartella con il modello già pronto, o None."""
+    if modello_presente(definizione):
+        return cartella_modello(definizione)
+    radice = CARTELLE_FASE0[definizione.id]
+    return radice / definizione.cartella if modello_presente(definizione, radice) else None
+
+
+def _fixture_modello(definizione):
+    cartella = trova_cartella_modello(definizione)
+    if cartella is None:
+        pytest.skip(f"Modello «{definizione.nome}» non trovato: prova saltata")
+    return cartella
+
+
+@pytest.fixture(scope="session")
+def cartella_piper():
+    return _fixture_modello(PIPER_PAOLA)
+
+
+@pytest.fixture(scope="session")
+def cartella_kokoro():
+    return _fixture_modello(KOKORO_MULTILINGUA)
