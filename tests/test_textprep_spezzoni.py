@@ -45,10 +45,17 @@ def test_senza_segni_forti_si_taglia_dopo_la_virgola():
     assert pezzi[0].endswith("tredici,") and pezzi[1] == "quattordici quindici sedici"
 
 
-def test_taglio_prima_del_trattino():
+def test_taglio_dopo_il_trattino():
     f = "uno due tre quattro cinque sei – sette otto nove dieci undici dodici tredici quattordici quindici sedici"
     pezzi = pezzi_di([f], 60)
-    assert pezzi[0] == "uno due tre quattro cinque sei" and pezzi[1].startswith("– sette")
+    assert pezzi[0] == "uno due tre quattro cinque sei –" and pezzi[1].startswith("sette")
+    assert not any(p.startswith("–") for p in pezzi) and " ".join(pezzi) == f
+
+
+def test_trattino_attaccato_alle_lettere_non_e_un_taglio():
+    f = "uno due tre quattro cinque sei-sette otto nove dieci undici dodici tredici quattordici quindici sedici"
+    pezzi = pezzi_di([f], 60)
+    assert not pezzi[0].endswith("-") and " ".join(pezzi) == f
 
 
 def test_taglio_su_spazio_senza_segni():

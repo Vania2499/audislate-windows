@@ -6,8 +6,8 @@ Principi:
 - Si divide in frasi (dopo . ! ? … più eventuali chiusure » ” ) ], se segue una maiuscola, una cifra o un'apertura)
   e si impacchettano frasi intere fino al limite (`Opzioni.limite_spezzone`, predefinito 300 caratteri: da
   verificare per motore, vedi CLAUDE.md).
-- Una frase più lunga del limite si taglia su uno spazio, nell'ordine di preferenza: dopo «;» o «:» o prima di « – »,
-  poi dopo la virgola, infine su un qualunque spazio; sempre l'ultimo taglio possibile entro il limite e, se c'è, non
+- Una frase più lunga del limite si taglia su uno spazio, nell'ordine di preferenza: dopo «;» o «:» o dopo un « – »
+  (il trattino chiude il pezzo che precede, come è risultato meglio all'ascolto), poi dopo la virgola, infine su un qualunque spazio; sempre l'ultimo taglio possibile entro il limite e, se c'è, non
   più vicino all'inizio di un terzo del limite (per non fare pezzi minuscoli). Una parola più lunga del limite resta
   intera (spezzone oltre il limite, contato).
 - Non si perde e non si aggiunge nessun carattere: unendo gli spezzoni di un paragrafo con uno spazio si ritrova il
@@ -45,8 +45,8 @@ def _frasi(testo: str, non_tagliare_dopo: frozenset[str]) -> list[str]:
 
 
 def _classe_del_taglio(frase: str, i: int) -> str:
-    """Classe del taglio sullo spazio in posizione i: forte (dopo ; : o prima di «–»), virgola, spazio."""
-    if frase[i - 1] in ";:" or frase[i + 1:i + 2] == "–":
+    """Classe del taglio sullo spazio in posizione i: forte (dopo ; : o dopo un « – » isolato), virgola, spazio."""
+    if frase[i - 1] in ";:" or (frase[i - 1] == "–" and frase[i - 2:i - 1] == " "):
         return "forte"
     if frase[i - 1] == ",":
         return "virgola"
