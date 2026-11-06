@@ -1,0 +1,268 @@
+{
+  "motore": "kokoro",
+  "voce": "sara",
+  "ripetizioni": 3,
+  "casi": [
+    {
+      "id": "u_dieresi",
+      "descrizione": "ü (nomi tedeschi)",
+      "con": {
+        "testo": "Il signor Müller arrivò da Zürich con la moglie.",
+        "caratteri_non_spazio": 40,
+        "durate_s": [
+          2.71,
+          2.71,
+          2.71
+        ],
+        "mediana_s": 2.71,
+        "s_per_car": 0.0677,
+        "avvisi": []
+      },
+      "controllo": {
+        "testo": "Il signor Muller arrivò da Zurich con la moglie.",
+        "caratteri_non_spazio": 40,
+        "durate_s": [
+          2.7,
+          2.71,
+          2.71
+        ],
+        "mediana_s": 2.71,
+        "s_per_car": 0.0677,
+        "avvisi": []
+      },
+      "rapporto_con_su_controllo": 1.0
+    },
+    {
+      "id": "o_dieresi",
+      "descrizione": "ö",
+      "con": {
+        "testo": "Il signor Schönberg suonava ogni sera in salotto.",
+        "caratteri_non_spazio": 42,
+        "durate_s": [
+          2.88,
+          2.88,
+          2.88
+        ],
+        "mediana_s": 2.88,
+        "s_per_car": 0.0686,
+        "avvisi": []
+      },
+      "controllo": {
+        "testo": "Il signor Schonberg suonava ogni sera in salotto.",
+        "caratteri_non_spazio": 42,
+        "durate_s": [
+          2.88,
+          2.88,
+          2.88
+        ],
+        "mediana_s": 2.88,
+        "s_per_car": 0.0686,
+        "avvisi": []
+      },
+      "rapporto_con_su_controllo": 1.0
+    },
+    {
+      "id": "e_dieresi",
+      "descrizione": "ë",
+      "con": {
+        "testo": "Il cane si chiamava Chloë e dormiva sul divano.",
+        "caratteri_non_spazio": 39,
+        "durate_s": [
+          2.85,
+          2.85,
+          2.85
+        ],
+        "mediana_s": 2.85,
+        "s_per_car": 0.073,
+        "avvisi": []
+      },
+      "controllo": {
+        "testo": "Il cane si chiamava Chloe e dormiva sul divano.",
+        "caratteri_non_spazio": 39,
+        "durate_s": [
+          2.85,
+          2.85,
+          2.85
+        ],
+        "mediana_s": 2.85,
+        "s_per_car": 0.073,
+        "avvisi": []
+      },
+      "rapporto_con_su_controllo": 1.0
+    },
+    {
+      "id": "c_cediglia",
+      "descrizione": "ç",
+      "con": {
+        "testo": "Il suo comportamento era una façade di cortesia.",
+        "caratteri_non_spazio": 41,
+        "durate_s": [
+          3.06,
+          3.06,
+          3.06
+        ],
+        "mediana_s": 3.06,
+        "s_per_car": 0.0746,
+        "avvisi": []
+      },
+      "controllo": {
+        "testo": "Il suo comportamento era una facade di cortesia.",
+        "caratteri_non_spazio": 41,
+        "durate_s": [
+          3.01,
+          3.01,
+          3.01
+        ],
+        "mediana_s": 3.01,
+        "s_per_car": 0.0734,
+        "avvisi": []
+      },
+      "rapporto_con_su_controllo": 1.017
+    },
+    {
+      "id": "eszett",
+      "descrizione": "ß",
+      "con": {
+        "testo": "Abitava in una casa di Hauptstraße vicino alla stazione.",
+        "caratteri_non_spazio": 48,
+        "durate_s": [
+          3.32,
+          3.32,
+          3.32
+        ],
+        "mediana_s": 3.32,
+        "s_per_car": 0.0691,
+        "avvisi": []
+      },
+      "controllo": {
+        "testo": "Abitava in una casa di Hauptstrasse vicino alla stazione.",
+        "caratteri_non_spazio": 49,
+        "durate_s": [
+          3.42,
+          3.42,
+          3.42
+        ],
+        "mediana_s": 3.42,
+        "s_per_car": 0.0697,
+        "avvisi": []
+      },
+      "rapporto_con_su_controllo": 0.971
+    },
+    {
+      "id": "o_acuta",
+      "descrizione": "ó",
+      "con": {
+        "testo": "Il poeta Różewicz scrisse quella poesia nel quaranta.",
+        "caratteri_non_spazio": 46,
+        "durate_s": [
+          3.17,
+          3.17,
+          3.17
+        ],
+        "mediana_s": 3.17,
+        "s_per_car": 0.069,
+        "avvisi": []
+      },
+      "controllo": {
+        "testo": "Il poeta Rozewicz scrisse quella poesia nel quaranta.",
+        "caratteri_non_spazio": 46,
+        "durate_s": [
+          3.12,
+          3.12,
+          3.12
+        ],
+        "mediana_s": 3.12,
+        "s_per_car": 0.0679,
+        "avvisi": []
+      },
+      "rapporto_con_su_controllo": 1.016
+    },
+    {
+      "id": "punto_elenco",
+      "descrizione": "• a inizio paragrafo",
+      "con": {
+        "testo": "• Prima voce dell'elenco, con un breve commento.",
+        "caratteri_non_spazio": 41,
+        "durate_s": [
+          2.73,
+          2.73,
+          2.73
+        ],
+        "mediana_s": 2.73,
+        "s_per_car": 0.0666,
+        "avvisi": []
+      },
+      "controllo": {
+        "testo": "Prima voce dell'elenco, con un breve commento.",
+        "caratteri_non_spazio": 40,
+        "durate_s": [
+          2.73,
+          2.73,
+          2.73
+        ],
+        "mediana_s": 2.73,
+        "s_per_car": 0.0683,
+        "avvisi": []
+      },
+      "rapporto_con_su_controllo": 1.0
+    },
+    {
+      "id": "o_cirillica",
+      "descrizione": "о cirillica dentro una parola italiana",
+      "con": {
+        "testo": "Il vecchio spedо la lettera domani mattina.",
+        "caratteri_non_spazio": 37,
+        "durate_s": [
+          2.93,
+          2.93,
+          2.93
+        ],
+        "mediana_s": 2.93,
+        "s_per_car": 0.0792,
+        "avvisi": []
+      },
+      "controllo": {
+        "testo": "Il vecchio spedo la lettera domani mattina.",
+        "caratteri_non_spazio": 37,
+        "durate_s": [
+          2.51,
+          2.51,
+          2.51
+        ],
+        "mediana_s": 2.51,
+        "s_per_car": 0.0678,
+        "avvisi": []
+      },
+      "rapporto_con_su_controllo": 1.167
+    },
+    {
+      "id": "virgoletta_alta",
+      "descrizione": "‘ apertura singola",
+      "con": {
+        "testo": "Disse ‘basta’ e uscì dalla stanza senza voltarsi.",
+        "caratteri_non_spazio": 42,
+        "durate_s": [
+          3.01,
+          3.01,
+          3.01
+        ],
+        "mediana_s": 3.01,
+        "s_per_car": 0.0718,
+        "avvisi": []
+      },
+      "controllo": {
+        "testo": "Disse 'basta' e uscì dalla stanza senza voltarsi.",
+        "caratteri_non_spazio": 42,
+        "durate_s": [
+          3.01,
+          3.01,
+          3.01
+        ],
+        "mediana_s": 3.01,
+        "s_per_car": 0.0718,
+        "avvisi": []
+      },
+      "rapporto_con_su_controllo": 1.0
+    }
+  ]
+}
