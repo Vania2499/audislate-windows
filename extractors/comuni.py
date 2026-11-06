@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import codecs
 import re
+import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -71,6 +72,41 @@ def leggi_byte(percorso: Path) -> bytes:
         raise ExtractionError(f"Impossibile leggere il file «{percorso.name}»: {e.strerror or e}") from None
 
 
+# Codifiche a 8 bit: charset_normalizer dà spesso chaos 0 a più codifiche (cp1252, cp1250, cp1257, cp1258...) e ne sceglie
+# una che per l'italiano rovina le vocali accentate (cp1258: segni combinanti staccati, ś ṛ ṭ). Si guarda il contenuto.
+CHAOS_TOLLERANZA = 0.05  # candidate considerate: chaos entro questa distanza dalla migliore
+SOSPETTO_ALTO = 0.2  # la scelta di charset_normalizer si cambia solo se più di così dei caratteri non ASCII sono strani
+SOSPETTO_BASSO = 0.05  # ...e solo per una candidata che ne ha meno di così
+_LETTERE_ACCETTATE = frozenset("àèéìòùÀÈÉÌÒÙáíóúÁÍÓÚâêîôûÂÊÎÔÛäëïöüÄËÏÖÜçÇñÑß")
+_PUNTEGGIATURA_ACCETTATA = frozenset("°«»€·•")
+
+
+def _sospetto(testo: str) -> float:
+    """Quota dei caratteri non ASCII (dopo l'NFC) che un testo italiano non contiene: segni combinanti rimasti, lettere
+    rare (ś ṛ ŕ ě...), simboli (¹ ³ ¿), carattere di sostituzione. 0 se non ci sono caratteri non ASCII."""
+    non_ascii = [c for c in unicodedata.normalize("NFC", testo) if ord(c) > 127]
+    if not non_ascii:
+        return 0.0
+    strani = sum(1 for c in non_ascii
+                 if not (c in _LETTERE_ACCETTATE or c in _PUNTEGGIATURA_ACCETTATA or 0x2000 <= ord(c) <= 0x206F))
+    return strani / len(non_ascii)
+
+
+def _scegli_codifica(candidate):
+    """La migliore secondo charset_normalizer, a meno che dia testo non italiano e un'altra candidata alla pari dia
+    testo italiano. Con una sola candidata, o se nessuna è chiaramente meglio, non cambia nulla."""
+    elenco = list(candidate)
+    if not elenco:
+        return None
+    migliore = elenco[0]
+    if _sospetto(str(migliore)) <= SOSPETTO_ALTO:
+        return migliore
+    alla_pari = [m for m in elenco[1:] if m.chaos <= migliore.chaos + CHAOS_TOLLERANZA]
+    punteggi = [(_sospetto(str(m)), i, m) for i, m in enumerate(alla_pari)]
+    punteggi = [x for x in punteggi if x[0] <= SOSPETTO_BASSO]
+    return min(punteggi, key=lambda x: (x[0], x[1]))[2] if punteggi else migliore
+
+
 def decodifica(dati: bytes, nome: str) -> tuple[str, str]:
     """Restituisce (testo, nome della codifica). Errore chiaro se non è testo leggibile."""
     for bom, codifica in _BOM:
@@ -92,7 +128,7 @@ def decodifica(dati: bytes, nome: str) -> tuple[str, str]:
     except UnicodeDecodeError:
         pass
 
-    m = from_bytes(dati).best()
+    m = _scegli_codifica(from_bytes(dati))
     if m is not None:
         return str(m), m.encoding
     try:

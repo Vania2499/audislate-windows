@@ -1,3 +1,5 @@
+import unicodedata
+
 import pytest
 
 from extractors import txt
@@ -54,6 +56,23 @@ def test_cp1252_con_accenti_e_avviso(tmp_path):
     t = book.capitoli[0].testo
     assert "città" in t and "perché" in t and "più" in t and "�" not in t
     assert any("Codifica" in a for a in book.avvisi)
+
+
+def test_cp1252_non_scambiata_per_cp1258(tmp_path):
+    # charset_normalizer dà chaos 0 sia a cp1252 sia a cp1258 (vietnamita): quest'ultima rovina le vocali accentate
+    # (segni combinanti staccati, lettere come ś ṛ ṭ). Si deve scegliere la codifica che dà testo italiano.
+    testo = "Così è andata, perché lui è già più forte; però non può farlo. Ciò che è stato, è stato.\n\n" * 40
+    book = txt.extract(scrivi(tmp_path, testo, codifica="cp1252"))
+    t = book.capitoli[0].testo
+    assert "Così è andata, perché" in t and "più forte; però non può" in t
+    assert not any(unicodedata.category(c).startswith("M") for c in unicodedata.normalize("NFC", t))
+    assert any("cp1252" in a for a in book.avvisi)
+
+
+def test_cp1250_polacco_non_diventa_cp1252(tmp_path):
+    testo = "Zażółć gęślą jaźń, a potem łódź płynęła ścieżką przez mgłę. Źródło było już głęboko.\n\n" * 40
+    book = txt.extract(scrivi(tmp_path, testo, codifica="cp1250"))
+    assert "Zażółć gęślą jaźń" in book.capitoli[0].testo
 
 
 def test_utf16_senza_bom(tmp_path):
