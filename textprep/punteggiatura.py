@@ -16,8 +16,8 @@ Puntini (regola `puntini`): «...» e «…» diventano «…» (un solo caratte
 con i tre punti). Le omissioni tra parentesi, «(...)» e «[...]», diventano «…» senza le parentesi (restano una pausa).
 «..», «....» e le serie più lunghe (residui di indici puntinati) non si toccano e vanno in `da_rivedere`. I caratteri
 non spazio tolti sono registrati nel rapporto (`car_tolti`).
-Parentesi (regola `parentesi`, opzione `parentesi_come`): «lascia» (predefinito) non cambia nulla; «virgole» e
-«trattini» trasformano le tonde brevi a metà frase in incisi («a (b) c» → «a, b, c» / «a – b – c»). Si cambia solo se:
+Parentesi (regola `parentesi`, opzione `parentesi_come`): «trattini» (predefinito, scelto all'ascolto) e «virgole»
+trasformano le tonde brevi a metà frase in incisi («a (b) c» → «a – b – c» / «a, b, c»); «lascia» non cambia nulla. Si cambia solo se:
 c'è una parola davanti e uno spazio, la chiusura è seguita da spazio o da . , ; : ! ?, il contenuto ha da 1 a 10
 parole e nessun . ! ? ; : virgolette o parentesi, e la coppia non sta dentro un'altra parentesi. Se dopo la chiusura
 c'è già un segno, la chiusura sparisce (un carattere in meno, in `car_tolti`). Il resto resta com'è (all'inizio o alla
@@ -212,7 +212,7 @@ def _punto_mancante(paragrafi: list[str], rapporto: Rapporto) -> list[str]:
 
 
 def normalizza_punteggiatura(paragrafi: list[str], rapporto: Rapporto, disattive: frozenset[str] = frozenset(),
-                             parentesi_come: str = "lascia") -> list[str]:
+                             parentesi_come: str = "trattini") -> list[str]:
     if parentesi_come not in PARENTESI_COME:
         raise ValueError(f"parentesi_come deve essere uno tra {PARENTESI_COME}, non «{parentesi_come}»")
     out: list[str] = []

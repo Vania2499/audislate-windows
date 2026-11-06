@@ -312,9 +312,14 @@ def par(testo, come, **kw):
     return normalizza_punteggiatura([testo], Rapporto(), parentesi_come=come, **kw)[0]
 
 
-def test_parentesi_predefinito_non_cambia_nulla():
+def test_parentesi_predefinito_della_funzione_e_trattini():
+    assert _normalizza(["Il gatto (nero) dorme."], Rapporto(), frozenset({"punto"})) == ["Il gatto – nero – dorme."]
+
+
+def test_parentesi_lascia_non_cambia_nulla():
     r = Rapporto()
-    assert normalizza_punteggiatura(["Il gatto (nero) dorme (molto)."], r)[0] == "Il gatto (nero) dorme (molto)."
+    out = normalizza_punteggiatura(["Il gatto (nero) dorme (molto)."], r, parentesi_come="lascia")
+    assert out == ["Il gatto (nero) dorme (molto)."]
     assert "pun_parentesi" not in r.contatori and "pun_parentesi_lasciate" not in r.contatori
 
 
@@ -392,7 +397,9 @@ def test_parentesi_valore_non_valido():
 
 def test_parentesi_nella_pipeline():
     c = Chapter(titolo="Uno", testo="Il gatto (nero) dorme.", ordine=1, origine="txt")
-    assert prepara_capitolo(c).testo == "Il gatto (nero) dorme."
+    assert Opzioni().parentesi_come == "trattini"
+    assert prepara_capitolo(c).testo == "Il gatto – nero – dorme."
+    assert prepara_capitolo(c, Opzioni(parentesi_come="lascia")).testo == "Il gatto (nero) dorme."
     assert prepara_capitolo(c, Opzioni(parentesi_come="virgole")).testo == "Il gatto, nero, dorme."
     assert prepara_capitolo(c, Opzioni(parentesi_come="trattini")).testo == "Il gatto – nero – dorme."
 

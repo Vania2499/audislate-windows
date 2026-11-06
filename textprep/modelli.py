@@ -67,9 +67,9 @@ class Opzioni:
     # Numeri romani di capitolo, parte, libro, secolo...: "ordinale" («capitolo quattordicesimo») o "cardinale"
     # («capitolo quattordici»). Predefinito ordinale come l'app Android; da decidere all'ascolto.
     romani_come: str = "ordinale"
-    # Parentesi tonde brevi (incisi): "lascia" (predefinito, da decidere all'ascolto), "virgole" («a (b) c» → «a, b, c»)
-    # o "trattini" («a – b – c»). Vedi textprep.punteggiatura.
-    parentesi_come: str = "lascia"
+    # Parentesi tonde brevi (incisi): "trattini" («a (b) c» → «a – b – c», predefinito: scelto all'ascolto con Piper e
+    # Kokoro Sara), "virgole" («a, b, c») o "lascia" (non cambia nulla). Vedi textprep.punteggiatura.
+    parentesi_come: str = "trattini"
     # Lunghezza massima di uno spezzone (pezzo di testo dato al motore vocale), in caratteri. Da verificare per motore.
     limite_spezzone: int = 300
     # Abbreviazioni (minuscole, con il punto, per esempio "trad.") dopo le quali una frase non finisce. Per ora vuoto.
