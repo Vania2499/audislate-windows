@@ -33,6 +33,7 @@ class DefinizioneModello:
     file_attesi: tuple[str, ...]  # tutti i file/cartelle da controllare dopo l'estrazione
     sha256_archivio: str  # minuscolo
     byte_archivio: int
+    byte_estratti: int  # somma dei file dopo l'estrazione: tetto contro le bombe di decompressione
     voci: tuple[DefinizioneVoce, ...]
     note: str = ""
 
@@ -52,6 +53,7 @@ KOKORO_MULTILINGUA = DefinizioneModello(
     # SHA-256 di Fase 0 (fase0/RESOCONTO.md), confermato sul file locale; dimensione = Android (archiveBytes).
     sha256_archivio="60703707bc05ccd48d60e1eb723f38b07d6e474795a0b6a588d7220400e0f7a4",
     byte_archivio=349_886_476,
+    byte_estratti=401_239_297,  # Android (extractedBytes), confermato sull'archivio locale
     voci=(
         DefinizioneVoce("kokoro_if_sara", "Sara", "femminile", 35),
         DefinizioneVoce("kokoro_im_nicola", "Nicola", "maschile", 36),
@@ -67,10 +69,11 @@ PIPER_PAOLA = DefinizioneModello(
     file_modello="it_IT-paola-medium.onnx",
     file_attesi=("it_IT-paola-medium.onnx", "tokens.txt", "espeak-ng-data"),
     # Float32, scelto in Fase 0 (Android usa l'int8). SHA-256 e dimensione calcolati sul file locale di Fase 0
-    # (fase0/modelli/archivi_paola), NON confrontati con una fonte ufficiale; l'URL segue lo schema degli altri
-    # archivi ma non è verificato: da confermare con il primo download vero (passo 3b).
+    # (fase0/modelli/archivi_paola). Confermati il 2026-11-07 con un download vero dall'URL qui sotto: stesso SHA-256
+    # e stessa dimensione, estrazione riuscita (passo 3b). Non esiste una fonte ufficiale dello SHA da confrontare.
     sha256_archivio="7541f75778afa164e44e34baaef63befad7698595df26a95ca944b63ef1a16b4",
     byte_archivio=67_221_173,
+    byte_estratti=81_153_749,  # somma dei file dell'archivio locale di Fase 0
     voci=(DefinizioneVoce("piper_paola", "Paola", "femminile", 0),),
     note="Float32 con frammenti corti. Licenza della voce non verificata (dataset CC0).",
 )

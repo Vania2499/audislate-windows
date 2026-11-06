@@ -30,6 +30,17 @@ class ModelloCorrotto(ErroreMotore):
         super().__init__(f"Il modello «{nome_modello}» non è integro: {dettaglio}. Riscaricalo.")
 
 
+class ErroreScarico(ErroreMotore):
+    """Il download del modello non è riuscito (rete, spazio, server). I dati scaricati si conservano per riprendere."""
+
+
+class ScaricoAnnullato(ErroreMotore):
+    """L'utente ha annullato lo scarico. Il file parziale resta, così si può riprendere."""
+
+    def __init__(self):
+        super().__init__("Scarico annullato. Potrai riprenderlo da dove era arrivato.")
+
+
 class ProviderNonDisponibile(ErroreMotore):
     """Il provider richiesto (per esempio la GPU) non è disponibile: non si passa in silenzio alla CPU."""
 
