@@ -1,4 +1,4 @@
-"""Preparazione del testo: 2a quali capitoli leggere e pulizia di base, 2b rimozioni prudenti, 2c abbreviazioni, 2d numeri,
+"""Preparazione del testo: 2a quali capitoli leggere, pulizia di base e omoglifi, 2b rimozioni prudenti, 2c abbreviazioni, 2d numeri,
 2e punteggiatura (anche punto mancante e titolo parlato), 2f spezzoni.
 
 Le regole successive si aggiungono qui come passi separati.
@@ -12,6 +12,7 @@ from .base import in_paragrafi, normalizza_unicode
 from .md import md_a_testo
 from .abbreviazioni import espandi_abbreviazioni
 from .modelli import Opzioni, PreparedBook, PreparedChapter, Rapporto
+from .omoglifi import sostituisci_omoglifi
 from .numeri import espandi_numeri
 from .punteggiatura import normalizza_punteggiatura
 from .rimozioni import rimuovi_prudente
@@ -37,6 +38,7 @@ def _titolo_parlato(titolo: str, opzioni: Opzioni) -> str:
     if not t:
         return ""
     d = opzioni.regole_disattive
+    t = sostituisci_omoglifi([t], r, d)[0]
     parti = espandi_abbreviazioni([t], r, d)
     parti = espandi_numeri(parti, r, d, opzioni.romani_come)
     parti = normalizza_punteggiatura(parti, r, d, opzioni.parentesi_come)
@@ -54,7 +56,7 @@ def prepara_capitolo(c: Chapter, opzioni: Opzioni | None = None) -> PreparedChap
             prima = testo
             testo = md_a_testo(testo, rapporto)
             rapporto.misura(prima, testo)
-        paragrafi = in_paragrafi(testo, rapporto)
+        paragrafi = sostituisci_omoglifi(in_paragrafi(testo, rapporto), rapporto, opzioni.regole_disattive)
         if not paragrafi:
             letto, motivo = False, "Capitolo senza testo"
         else:

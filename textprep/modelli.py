@@ -62,7 +62,7 @@ class Rapporto:
 @dataclass
 class Opzioni:
     tipi_esclusi: frozenset[str] = TIPI_ESCLUSI
-    # Regole da non applicare (nomi in textprep.rimozioni.REGOLE, abbreviazioni.GRUPPI, numeri.REGOLE).
+    # Regole da non applicare (nomi in textprep.rimozioni.REGOLE, abbreviazioni.GRUPPI, numeri.REGOLE, "omoglifi").
     regole_disattive: frozenset[str] = frozenset()
     # Numeri romani di capitolo, parte, libro, secolo...: "ordinale" («capitolo quattordicesimo») o "cardinale"
     # («capitolo quattordici»). Predefinito ordinale come l'app Android; da decidere all'ascolto.
