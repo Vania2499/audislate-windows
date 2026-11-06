@@ -1,0 +1,10 @@
+p1_puntini: puntini: un solo carattere «…» contro tre punti «...»
+  un_carattere: 1 spezzoni, sintesi 1.7 s, audio 5.9 s, RTF 0.282
+  tre_punti: 1 spezzoni, sintesi 1.2 s, audio 5.8 s, RTF 0.2
+p3_virgolette: virgolette: «Ciao» contro « Ciao » (spazi dentro)
+  senza_spazi: 1 spezzoni, sintesi 0.8 s, audio 4.1 s, RTF 0.198
+  con_spazi: 1 spezzoni, sintesi 0.8 s, audio 3.8 s, RTF 0.211
+p5_romani: numeri romani: ordinali contro cardinali
+  ordinale: 1 spezzoni, sintesi 1.0 s, audio 4.6 s, RTF 0.211
+  cardinale: 1 spezzoni, sintesi 0.9 s, audio 4.4 s, RTF 0.213
+Fatto. Memoria massima 233 MB.

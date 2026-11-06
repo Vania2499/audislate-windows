@@ -1,0 +1,6 @@
+alimentazione 2 alle 23:28:57
+piper -> exit 0
+alimentazione 2 alle 23:29:02
+kokoro -> exit 0
+alimentazione 2 alle 23:29:29
+FINITO

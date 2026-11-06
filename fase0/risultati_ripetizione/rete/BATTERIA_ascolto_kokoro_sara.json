@@ -1,0 +1,100 @@
+{
+  "motore": "kokoro",
+  "voce": "sara",
+  "pausa_spezzone_s": 0.25,
+  "pausa_paragrafo_s": 0.7,
+  "coppie": [
+    {
+      "id": "p1_puntini",
+      "descrizione": "puntini: un solo carattere «…» contro tre punti «...»",
+      "varianti": {
+        "un_carattere": {
+          "spezzoni": 1,
+          "caratteri": 115,
+          "sintesi_s": 7.8,
+          "parlato_s": 6.6,
+          "audio_s": 6.6,
+          "rtf": 1.178,
+          "file": "p1_puntini__un_carattere.wav",
+          "testo_in_chiaro": [
+            "Non so, forse hai ragione… ma non ne sono sicuro. Aspettò un momento, poi disse piano: «Vedremo… domani.» E tacque…"
+          ]
+        },
+        "tre_punti": {
+          "spezzoni": 1,
+          "caratteri": 121,
+          "sintesi_s": 8.3,
+          "parlato_s": 6.6,
+          "audio_s": 6.6,
+          "rtf": 1.259,
+          "file": "p1_puntini__tre_punti.wav",
+          "testo_in_chiaro": [
+            "Non so, forse hai ragione... ma non ne sono sicuro. Aspettò un momento, poi disse piano: «Vedremo... domani.» E tacque..."
+          ]
+        }
+      }
+    },
+    {
+      "id": "p3_virgolette",
+      "descrizione": "virgolette: «Ciao» contro « Ciao » (spazi dentro)",
+      "varianti": {
+        "senza_spazi": {
+          "spezzoni": 1,
+          "caratteri": 71,
+          "sintesi_s": 6.5,
+          "parlato_s": 4.8,
+          "audio_s": 4.8,
+          "rtf": 1.349,
+          "file": "p3_virgolette__senza_spazi.wav",
+          "testo_in_chiaro": [
+            "«Dove vai?» chiese la donna. «A casa» rispose lui, «ma tornerò presto»."
+          ]
+        },
+        "con_spazi": {
+          "spezzoni": 1,
+          "caratteri": 77,
+          "sintesi_s": 6.5,
+          "parlato_s": 4.8,
+          "audio_s": 4.8,
+          "rtf": 1.352,
+          "file": "p3_virgolette__con_spazi.wav",
+          "testo_in_chiaro": [
+            "« Dove vai? » chiese la donna. « A casa » rispose lui, « ma tornerò presto »."
+          ]
+        }
+      }
+    },
+    {
+      "id": "p5_romani",
+      "descrizione": "numeri romani: ordinali contro cardinali",
+      "varianti": {
+        "ordinale": {
+          "spezzoni": 1,
+          "caratteri": 102,
+          "sintesi_s": 7.1,
+          "parlato_s": 6.4,
+          "audio_s": 6.4,
+          "rtf": 1.116,
+          "file": "p5_romani__ordinale.wav",
+          "testo_in_chiaro": [
+            "Nel capitolo quattordicesimo il narratore ricorda il secolo diciannovesimo e il regno di Carlo quinto."
+          ]
+        },
+        "cardinale": {
+          "spezzoni": 1,
+          "caratteri": 94,
+          "sintesi_s": 6.2,
+          "parlato_s": 5.5,
+          "audio_s": 5.5,
+          "rtf": 1.133,
+          "file": "p5_romani__cardinale.wav",
+          "testo_in_chiaro": [
+            "Nel capitolo quattordici il narratore ricorda il secolo diciannove e il regno di Carlo quinto."
+          ]
+        }
+      }
+    }
+  ],
+  "caricamento_s": 2.0,
+  "memoria_max_mb": 638
+}

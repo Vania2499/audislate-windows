@@ -1,0 +1,1 @@
+Prove con ascolto.py (p1,p3,p5), prima serie: a BATTERIA (caricabatterie scollegato alle 23:21:10, prove 23:26-23:27). File con prefisso BATTERIA_.
