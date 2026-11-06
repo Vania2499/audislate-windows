@@ -1,0 +1,52 @@
+{
+  "motore": "kokoro",
+  "voce": "nicola",
+  "pausa_spezzone_s": 0.25,
+  "pausa_paragrafo_s": 0.7,
+  "coppie": [
+    {
+      "id": "p2_parentesi",
+      "descrizione": "parentesi: lasciate, come virgole, come trattini",
+      "varianti": {
+        "lascia": {
+          "spezzoni": 1,
+          "caratteri": 145,
+          "sintesi_s": 9.3,
+          "parlato_s": 8.6,
+          "audio_s": 8.6,
+          "rtf": 1.087,
+          "file": "p2_parentesi__lascia.wav",
+          "testo_in_chiaro": [
+            "Il vecchio gatto (quello nero del vicino) dormiva sul muro. La casa (che era molto antica) aveva un grande giardino, e nessuno ci andava da anni."
+          ]
+        },
+        "virgole": {
+          "spezzoni": 1,
+          "caratteri": 145,
+          "sintesi_s": 10.2,
+          "parlato_s": 8.8,
+          "audio_s": 8.8,
+          "rtf": 1.166,
+          "file": "p2_parentesi__virgole.wav",
+          "testo_in_chiaro": [
+            "Il vecchio gatto, quello nero del vicino, dormiva sul muro. La casa, che era molto antica, aveva un grande giardino, e nessuno ci andava da anni."
+          ]
+        },
+        "trattini": {
+          "spezzoni": 1,
+          "caratteri": 149,
+          "sintesi_s": 10.3,
+          "parlato_s": 8.9,
+          "audio_s": 8.9,
+          "rtf": 1.154,
+          "file": "p2_parentesi__trattini.wav",
+          "testo_in_chiaro": [
+            "Il vecchio gatto – quello nero del vicino – dormiva sul muro. La casa – che era molto antica – aveva un grande giardino, e nessuno ci andava da anni."
+          ]
+        }
+      }
+    }
+  ],
+  "caricamento_s": 1.9,
+  "memoria_max_mb": 593
+}

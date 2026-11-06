@@ -1,0 +1,277 @@
+{
+  "motore": "piper",
+  "voce": "paola",
+  "pausa_spezzone_s": 0.25,
+  "pausa_paragrafo_s": 0.7,
+  "coppie": [
+    {
+      "id": "p1_puntini",
+      "descrizione": "puntini: un solo carattere «…» contro tre punti «...»",
+      "varianti": {
+        "un_carattere": {
+          "spezzoni": 1,
+          "caratteri": 115,
+          "sintesi_s": 1.4,
+          "parlato_s": 6.0,
+          "audio_s": 6.0,
+          "rtf": 0.226,
+          "file": "p1_puntini__un_carattere.wav",
+          "testo_in_chiaro": [
+            "Non so, forse hai ragione… ma non ne sono sicuro. Aspettò un momento, poi disse piano: «Vedremo… domani.» E tacque…"
+          ]
+        },
+        "tre_punti": {
+          "spezzoni": 1,
+          "caratteri": 121,
+          "sintesi_s": 1.1,
+          "parlato_s": 6.0,
+          "audio_s": 6.0,
+          "rtf": 0.184,
+          "file": "p1_puntini__tre_punti.wav",
+          "testo_in_chiaro": [
+            "Non so, forse hai ragione... ma non ne sono sicuro. Aspettò un momento, poi disse piano: «Vedremo... domani.» E tacque..."
+          ]
+        }
+      }
+    },
+    {
+      "id": "p2_parentesi",
+      "descrizione": "parentesi: lasciate, come virgole, come trattini",
+      "varianti": {
+        "lascia": {
+          "spezzoni": 1,
+          "caratteri": 145,
+          "sintesi_s": 1.3,
+          "parlato_s": 6.6,
+          "audio_s": 6.6,
+          "rtf": 0.194,
+          "file": "p2_parentesi__lascia.wav",
+          "testo_in_chiaro": [
+            "Il vecchio gatto (quello nero del vicino) dormiva sul muro. La casa (che era molto antica) aveva un grande giardino, e nessuno ci andava da anni."
+          ]
+        },
+        "virgole": {
+          "spezzoni": 1,
+          "caratteri": 145,
+          "sintesi_s": 1.3,
+          "parlato_s": 7.2,
+          "audio_s": 7.2,
+          "rtf": 0.181,
+          "file": "p2_parentesi__virgole.wav",
+          "testo_in_chiaro": [
+            "Il vecchio gatto, quello nero del vicino, dormiva sul muro. La casa, che era molto antica, aveva un grande giardino, e nessuno ci andava da anni."
+          ]
+        },
+        "trattini": {
+          "spezzoni": 1,
+          "caratteri": 149,
+          "sintesi_s": 1.5,
+          "parlato_s": 7.6,
+          "audio_s": 7.6,
+          "rtf": 0.202,
+          "file": "p2_parentesi__trattini.wav",
+          "testo_in_chiaro": [
+            "Il vecchio gatto – quello nero del vicino – dormiva sul muro. La casa – che era molto antica – aveva un grande giardino, e nessuno ci andava da anni."
+          ]
+        }
+      }
+    },
+    {
+      "id": "p3_virgolette",
+      "descrizione": "virgolette: «Ciao» contro « Ciao » (spazi dentro)",
+      "varianti": {
+        "senza_spazi": {
+          "spezzoni": 1,
+          "caratteri": 71,
+          "sintesi_s": 0.9,
+          "parlato_s": 3.8,
+          "audio_s": 3.8,
+          "rtf": 0.234,
+          "file": "p3_virgolette__senza_spazi.wav",
+          "testo_in_chiaro": [
+            "«Dove vai?» chiese la donna. «A casa» rispose lui, «ma tornerò presto»."
+          ]
+        },
+        "con_spazi": {
+          "spezzoni": 1,
+          "caratteri": 77,
+          "sintesi_s": 0.7,
+          "parlato_s": 3.9,
+          "audio_s": 3.9,
+          "rtf": 0.187,
+          "file": "p3_virgolette__con_spazi.wav",
+          "testo_in_chiaro": [
+            "« Dove vai? » chiese la donna. « A casa » rispose lui, « ma tornerò presto »."
+          ]
+        }
+      }
+    },
+    {
+      "id": "p4_incisi",
+      "descrizione": "incisi: trattino «–» contro virgole",
+      "varianti": {
+        "trattino": {
+          "spezzoni": 1,
+          "caratteri": 108,
+          "sintesi_s": 1.1,
+          "parlato_s": 6.1,
+          "audio_s": 6.1,
+          "rtf": 0.176,
+          "file": "p4_incisi__trattino.wav",
+          "testo_in_chiaro": [
+            "Il treno – lo sapevano tutti – arrivava sempre in ritardo. La stazione – piccola e fredda – era quasi vuota."
+          ]
+        },
+        "virgole": {
+          "spezzoni": 1,
+          "caratteri": 104,
+          "sintesi_s": 1.0,
+          "parlato_s": 5.7,
+          "audio_s": 5.7,
+          "rtf": 0.173,
+          "file": "p4_incisi__virgole.wav",
+          "testo_in_chiaro": [
+            "Il treno, lo sapevano tutti, arrivava sempre in ritardo. La stazione, piccola e fredda, era quasi vuota."
+          ]
+        }
+      }
+    },
+    {
+      "id": "p5_romani",
+      "descrizione": "numeri romani: ordinali contro cardinali",
+      "varianti": {
+        "ordinale": {
+          "spezzoni": 1,
+          "caratteri": 102,
+          "sintesi_s": 0.9,
+          "parlato_s": 4.8,
+          "audio_s": 4.8,
+          "rtf": 0.18,
+          "file": "p5_romani__ordinale.wav",
+          "testo_in_chiaro": [
+            "Nel capitolo quattordicesimo il narratore ricorda il secolo diciannovesimo e il regno di Carlo quinto."
+          ]
+        },
+        "cardinale": {
+          "spezzoni": 1,
+          "caratteri": 94,
+          "sintesi_s": 0.8,
+          "parlato_s": 4.3,
+          "audio_s": 4.3,
+          "rtf": 0.183,
+          "file": "p5_romani__cardinale.wav",
+          "testo_in_chiaro": [
+            "Nel capitolo quattordici il narratore ricorda il secolo diciannove e il regno di Carlo quinto."
+          ]
+        }
+      }
+    },
+    {
+      "id": "p6_titolo",
+      "descrizione": "titolo letto: con il punto finale contro senza",
+      "varianti": {
+        "con_punto": {
+          "spezzoni": 2,
+          "caratteri": 73,
+          "sintesi_s": 0.8,
+          "parlato_s": 3.9,
+          "audio_s": 4.6,
+          "rtf": 0.193,
+          "file": "p6_titolo__con_punto.wav",
+          "testo_in_chiaro": [
+            "Capitolo quattordicesimo.",
+            "Era una mattina di novembre e pioveva da giorni."
+          ]
+        },
+        "senza_punto": {
+          "spezzoni": 2,
+          "caratteri": 72,
+          "sintesi_s": 0.7,
+          "parlato_s": 3.8,
+          "audio_s": 4.5,
+          "rtf": 0.186,
+          "file": "p6_titolo__senza_punto.wav",
+          "testo_in_chiaro": [
+            "Capitolo quattordicesimo",
+            "Era una mattina di novembre e pioveva da giorni."
+          ]
+        }
+      }
+    },
+    {
+      "id": "p7_taglio_trattino",
+      "descrizione": "taglio vicino a «–»: il trattino apre il pezzo dopo contro chiude il pezzo prima",
+      "varianti": {
+        "trattino_apre": {
+          "spezzoni": 2,
+          "caratteri": 147,
+          "sintesi_s": 1.3,
+          "parlato_s": 6.6,
+          "audio_s": 6.8,
+          "rtf": 0.193,
+          "file": "p7_taglio_trattino__trattino_apre.wav",
+          "testo_in_chiaro": [
+            "Quella sera il vecchio maestro uscì di casa senza dire una parola a nessuno",
+            "– nemmeno alla moglie che lo aspettava da ore – e camminò fino al fiume."
+          ]
+        },
+        "trattino_chiude": {
+          "spezzoni": 2,
+          "caratteri": 147,
+          "sintesi_s": 1.4,
+          "parlato_s": 6.7,
+          "audio_s": 6.9,
+          "rtf": 0.202,
+          "file": "p7_taglio_trattino__trattino_chiude.wav",
+          "testo_in_chiaro": [
+            "Quella sera il vecchio maestro uscì di casa senza dire una parola a nessuno –",
+            "nemmeno alla moglie che lo aspettava da ore – e camminò fino al fiume."
+          ]
+        }
+      }
+    },
+    {
+      "id": "p8_limiti",
+      "descrizione": "passo reale (capitolo 3, paragrafi 8-9, 1703 caratteri): limite degli spezzoni 200, 300, 400",
+      "varianti": {
+        "limite_200": {
+          "spezzoni": 12,
+          "caratteri": 1693,
+          "sintesi_s": 15.5,
+          "parlato_s": 82.8,
+          "audio_s": 86.0,
+          "rtf": 0.187,
+          "file": "p8_limiti__limite_200.wav",
+          "testo_in_chiaro": null
+        },
+        "limite_300": {
+          "spezzoni": 8,
+          "caratteri": 1697,
+          "sintesi_s": 15.2,
+          "parlato_s": 83.8,
+          "audio_s": 86.0,
+          "rtf": 0.181,
+          "file": "p8_limiti__limite_300.wav",
+          "testo_in_chiaro": null
+        },
+        "limite_400": {
+          "spezzoni": 6,
+          "caratteri": 1699,
+          "sintesi_s": 15.8,
+          "parlato_s": 83.1,
+          "audio_s": 84.8,
+          "rtf": 0.19,
+          "file": "p8_limiti__limite_400.wav",
+          "testo_in_chiaro": null
+        }
+      }
+    }
+  ],
+  "caricamento_s": 2.0,
+  "memoria_max_mb": 640,
+  "p8_rifatto": {
+    "passo": "DOCX, capitolo 3, paragrafi 8-9 (il primo p8, su un TXT con vocali accentate perse, e' scartato)",
+    "caricamento_s": 2.7,
+    "memoria_max_mb": 608
+  }
+}
