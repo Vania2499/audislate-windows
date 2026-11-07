@@ -1,0 +1,24 @@
+"""Errori del pacchetto audio: sempre in italiano e mai con testo del libro né percorsi personali. Un errore grezzo di FFmpeg
+non si mostra mai: contiene percorsi e titoli. Lo scarico di FFmpeg usa gli errori di engines.errori (ErroreScarico,
+StrumentoCorrotto, ScaricoAnnullato)."""
+from __future__ import annotations
+
+
+class ErroreAudio(Exception):
+    """Base degli errori di audio."""
+
+
+class FfmpegMancante(ErroreAudio):
+    def __init__(self):
+        super().__init__("FFmpeg non è stato trovato. Scaricalo dalle impostazioni oppure indica dove si trova.")
+
+
+class FfmpegNonAdatto(ErroreAudio):
+    def __init__(self, motivo: str):
+        self.motivo = motivo
+        super().__init__(f"Questo FFmpeg non va bene: {motivo}.")
+
+
+class FfmpegNonParte(ErroreAudio):
+    def __init__(self, motivo: str):
+        super().__init__(f"FFmpeg non si avvia o non risponde ({motivo}).")

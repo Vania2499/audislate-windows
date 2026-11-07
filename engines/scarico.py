@@ -1,4 +1,6 @@
 """Passo 3b: scarico dei modelli nella cartella dati dell'utente, con controllo SHA-256, ripresa ed estrazione sicura.
+Dal passo 5a vale anche per gli strumenti (FFmpeg): l'archivio può essere `tar.bz2` (modelli) o `zip` (strumenti), e una
+definizione con `tipo = "strumento"` dà errori con il testo giusto.
 
 Percorso: `scarica_modello(definizione)` → cartella del modello pronta. Passi:
 1. se il modello è già presente (tutti i file attesi) non si fa nulla;
@@ -21,11 +23,12 @@ import shutil
 import tarfile
 import urllib.error
 import urllib.request
+import zipfile
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
-from typing import Callable
+from typing import Callable, Protocol
 
-from .errori import ErroreScarico, ModelloCorrotto, ScaricoAnnullato
+from .errori import ErroreScarico, ModelloCorrotto, ScaricoAnnullato, StrumentoCorrotto
 from .modelli import DefinizioneModello
 
 BLOCCO = 64 * 1024
@@ -45,17 +48,38 @@ FunzioneAvanzamento = Callable[[Avanzamento], None]
 FunzioneAnnulla = Callable[[], bool]
 
 
+class Archivio(Protocol):
+    """Ciò che serve per scaricare e estrarre: DefinizioneModello (tar.bz2) o DefinizioneStrumento (audio.ffmpeg, zip).
+    Gli attributi facoltativi `formato` («tar.bz2» o «zip») e `tipo` («modello» o «strumento») hanno i valori predefiniti
+    dei modelli."""
+    nome: str
+    cartella: str
+    url: str
+    sha256_archivio: str
+    byte_archivio: int
+    byte_estratti: int
+    file_attesi: tuple[str, ...]
+
+
+def _formato(d: Archivio) -> str:
+    return getattr(d, "formato", "tar.bz2")
+
+
+def _corrotto(d: Archivio, dettaglio: str) -> ModelloCorrotto:
+    return (StrumentoCorrotto if getattr(d, "tipo", "modello") == "strumento" else ModelloCorrotto)(d.nome, dettaglio)
+
+
 def cartella_dati() -> Path:
     """Cartella dei modelli: %LOCALAPPDATA%\\Audislate\\modelli (nessun percorso personale nel codice)."""
     base = os.environ.get("LOCALAPPDATA")
     return (Path(base) if base else Path.home() / "AppData" / "Local") / "Audislate" / "modelli"
 
 
-def cartella_modello(definizione: DefinizioneModello, radice: str | Path | None = None) -> Path:
+def cartella_modello(definizione: Archivio, radice: str | Path | None = None) -> Path:
     return (Path(radice) if radice else cartella_dati()) / definizione.cartella
 
 
-def modello_presente(definizione: DefinizioneModello, radice: str | Path | None = None) -> bool:
+def modello_presente(definizione: Archivio, radice: str | Path | None = None) -> bool:
     """Vero se la cartella del modello esiste con tutti i file attesi. Non rifà lo SHA-256 (vedi `scarica_modello`:
     la cartella finale nasce solo da un archivio verificato, con rinomina atomica)."""
     c = cartella_modello(definizione, radice)
@@ -71,7 +95,7 @@ def _controlla_annulla(annulla: FunzioneAnnulla | None) -> None:
         raise ScaricoAnnullato()
 
 
-def _spazio_sufficiente(radice: Path, d: DefinizioneModello, gia_scaricati: int) -> None:
+def _spazio_sufficiente(radice: Path, d: Archivio, gia_scaricati: int) -> None:
     servono = int((d.byte_archivio - gia_scaricati + d.byte_estratti) * MARGINE_SPAZIO)
     liberi = shutil.disk_usage(radice).free
     if liberi < servono:
@@ -87,7 +111,7 @@ def _inizio_content_range(valore: str | None) -> int | None:
         return None
 
 
-def _scarica(url: str, parziale: Path, d: DefinizioneModello, avanzamento: FunzioneAvanzamento | None,
+def _scarica(url: str, parziale: Path, d: Archivio, avanzamento: FunzioneAvanzamento | None,
              annulla: FunzioneAnnulla | None, timeout: float) -> None:
     def avvisa(fatti: int, messaggio: str = "") -> None:
         if avanzamento:
@@ -140,13 +164,13 @@ def _scarica(url: str, parziale: Path, d: DefinizioneModello, avanzamento: Funzi
             raise ErroreScarico(f"Scarico di «{d.nome}» interrotto. Riprova: riprenderà da dove era arrivato.") from None
     if fatti > d.byte_archivio:
         parziale.unlink(missing_ok=True)
-        raise ModelloCorrotto(d.nome, "il file scaricato è più grande del previsto")
+        raise _corrotto(d, "il file scaricato è più grande del previsto")
     if fatti < d.byte_archivio:
         raise ErroreScarico(f"Scarico di «{d.nome}» incompleto ({_megabyte(fatti)} di {_megabyte(d.byte_archivio)}). "
                             "Riprova: riprenderà da dove era arrivato.")
 
 
-def _verifica(parziale: Path, d: DefinizioneModello, avanzamento: FunzioneAvanzamento | None,
+def _verifica(parziale: Path, d: Archivio, avanzamento: FunzioneAvanzamento | None,
               annulla: FunzioneAnnulla | None) -> None:
     h = hashlib.sha256()
     fatti = 0
@@ -159,44 +183,100 @@ def _verifica(parziale: Path, d: DefinizioneModello, avanzamento: FunzioneAvanza
                 avanzamento(Avanzamento("verifica", fatti, d.byte_archivio))
     if h.hexdigest() != d.sha256_archivio.lower():
         parziale.unlink(missing_ok=True)  # un archivio sbagliato non si riprende: si riscarica da zero
-        raise ModelloCorrotto(d.nome, "il file scaricato non corrisponde allo SHA-256 atteso")
+        raise _corrotto(d, "il file scaricato non corrisponde allo SHA-256 atteso")
 
 
-def _controlla_membro(m: tarfile.TarInfo, d: DefinizioneModello) -> None:
-    nome = m.name
+def _controlla_nome(nome: str, d: Archivio) -> None:
     if nome.startswith(("/", "\\")) or "\\" in nome or ":" in nome:
-        raise ModelloCorrotto(d.nome, "l'archivio contiene percorsi non ammessi")
+        raise _corrotto(d, "l'archivio contiene percorsi non ammessi")
     parti = PurePosixPath(nome).parts
     if not parti or ".." in parti or parti[0] != d.cartella:
-        raise ModelloCorrotto(d.nome, "l'archivio contiene file fuori dalla cartella prevista")
+        raise _corrotto(d, "l'archivio contiene file fuori dalla cartella prevista")
+
+
+def _controlla_membro(m: tarfile.TarInfo, d: Archivio) -> None:
+    _controlla_nome(m.name, d)
     if not (m.isfile() or m.isdir()):
-        raise ModelloCorrotto(d.nome, "l'archivio contiene elementi non ammessi (link o file speciali)")
+        raise _corrotto(d, "l'archivio contiene elementi non ammessi (link o file speciali)")
 
 
-def _estrai(parziale: Path, radice: Path, d: DefinizioneModello, avanzamento: FunzioneAvanzamento | None,
+def _estrai_tar(parziale: Path, temporanea: Path, d: Archivio, avanzamento: FunzioneAvanzamento | None,
+                annulla: FunzioneAnnulla | None) -> None:
+    fatti = 0
+    try:
+        with tarfile.open(parziale, "r:bz2") as t:
+            for m in t:
+                _controlla_annulla(annulla)
+                _controlla_membro(m, d)
+                fatti += m.size
+                if fatti > d.byte_estratti:
+                    raise _corrotto(d, "l'archivio si espande più del previsto")
+                t.extract(m, temporanea, filter="data")
+                if avanzamento:
+                    avanzamento(Avanzamento("estrazione", fatti, d.byte_estratti))
+    except (tarfile.TarError, EOFError, OSError):
+        raise _corrotto(d, "l'archivio non si legge") from None
+
+
+def _estrai_zip(parziale: Path, temporanea: Path, d: Archivio, avanzamento: FunzioneAvanzamento | None,
+                annulla: FunzioneAnnulla | None) -> None:
+    """Solo file e cartelle dentro la cartella radice attesa; niente cifrati, link o file speciali; ogni file si copia a
+    blocchi contando i byte davvero scritti (non solo quelli dichiarati)."""
+    fatti = 0
+    try:
+        with zipfile.ZipFile(parziale) as z:
+            voci = z.infolist()
+            for v in voci:
+                _controlla_nome(v.filename, d)
+                tipo = (v.external_attr >> 16) & 0o170000
+                if v.flag_bits & 0x1:
+                    raise _corrotto(d, "l'archivio è cifrato")
+                if tipo not in (0, 0o100000, 0o040000) or (tipo == 0 and v.external_attr & 0x400):  # 0x400: reparse point
+                    raise _corrotto(d, "l'archivio contiene elementi non ammessi (link o file speciali)")
+            if sum(v.file_size for v in voci) > d.byte_estratti:
+                raise _corrotto(d, "l'archivio si espande più del previsto")
+            radice_sicura = temporanea.resolve()
+            for v in voci:
+                _controlla_annulla(annulla)
+                destinazione = (temporanea / v.filename).resolve()
+                # difesa in più: _controlla_nome già esclude «..», percorsi assoluti e radici diverse, quindi qui non dovrebbe
+                # scattare mai (nessun test la raggiunge: è voluto)
+                if radice_sicura not in destinazione.parents and destinazione != radice_sicura:
+                    raise _corrotto(d, "l'archivio contiene file fuori dalla cartella prevista")
+                if v.is_dir():
+                    destinazione.mkdir(parents=True, exist_ok=True)
+                    continue
+                destinazione.parent.mkdir(parents=True, exist_ok=True)
+                with z.open(v) as sorgente, open(destinazione, "wb") as f:
+                    while blocco := sorgente.read(BLOCCO * 16):
+                        _controlla_annulla(annulla)
+                        fatti += len(blocco)
+                        if fatti > d.byte_estratti:
+                            raise _corrotto(d, "l'archivio si espande più del previsto")
+                        f.write(blocco)
+                        if avanzamento:
+                            avanzamento(Avanzamento("estrazione", fatti, d.byte_estratti))
+    except (zipfile.BadZipFile, EOFError, OSError, NotImplementedError, RuntimeError):
+        raise _corrotto(d, "l'archivio non si legge") from None
+
+
+def _estrai(parziale: Path, radice: Path, d: Archivio, avanzamento: FunzioneAvanzamento | None,
             annulla: FunzioneAnnulla | None) -> Path:
     temporanea = radice / f".estrazione-{d.cartella}"
     shutil.rmtree(temporanea, ignore_errors=True)
     temporanea.mkdir(parents=True)
     try:
-        fatti = 0
-        try:
-            with tarfile.open(parziale, "r:bz2") as t:
-                for m in t:
-                    _controlla_annulla(annulla)
-                    _controlla_membro(m, d)
-                    fatti += m.size
-                    if fatti > d.byte_estratti:
-                        raise ModelloCorrotto(d.nome, "l'archivio si espande più del previsto")
-                    t.extract(m, temporanea, filter="data")
-                    if avanzamento:
-                        avanzamento(Avanzamento("estrazione", fatti, d.byte_estratti))
-        except (tarfile.TarError, EOFError, OSError):
-            raise ModelloCorrotto(d.nome, "l'archivio non si legge") from None
+        formato = _formato(d)
+        if formato == "tar.bz2":
+            _estrai_tar(parziale, temporanea, d, avanzamento, annulla)
+        elif formato == "zip":
+            _estrai_zip(parziale, temporanea, d, avanzamento, annulla)
+        else:
+            raise ValueError(f"Formato di archivio sconosciuto: «{formato}».")
         estratta = temporanea / d.cartella
         mancanti = [f for f in d.file_attesi if not (estratta / f).exists()]
         if mancanti:
-            raise ModelloCorrotto(d.nome, "mancano file dopo l'estrazione: " + ", ".join(mancanti))
+            raise _corrotto(d, "mancano file dopo l'estrazione: " + ", ".join(mancanti))
         finale = radice / d.cartella
         if finale.exists():  # cartella incompleta di un tentativo precedente
             shutil.rmtree(finale)
@@ -206,7 +286,7 @@ def _estrai(parziale: Path, radice: Path, d: DefinizioneModello, avanzamento: Fu
         shutil.rmtree(temporanea, ignore_errors=True)
 
 
-def scarica_modello(definizione: DefinizioneModello, radice: str | Path | None = None, *, url: str | None = None,
+def scarica_archivio(definizione: Archivio, radice: str | Path | None = None, *, url: str | None = None,
                     avanzamento: FunzioneAvanzamento | None = None, annulla: FunzioneAnnulla | None = None,
                     timeout: float = TIMEOUT_S) -> Path:
     """Porta il modello nella cartella dati (o in `radice`) e restituisce la sua cartella. Se c'è già, non fa nulla.
@@ -218,11 +298,14 @@ def scarica_modello(definizione: DefinizioneModello, radice: str | Path | None =
     try:
         radice.mkdir(parents=True, exist_ok=True)
     except OSError:
-        raise ErroreScarico(f"Non riesco a creare la cartella dei modelli ({radice.name}).") from None
-    parziale = radice / f"{definizione.cartella}.tar.bz2.part"
+        raise ErroreScarico(f"Non riesco a creare la cartella di destinazione ({radice.name}).") from None
+    parziale = radice / f"{definizione.cartella}.{_formato(definizione)}.part"
     _spazio_sufficiente(radice, definizione, parziale.stat().st_size if parziale.exists() else 0)
     _scarica(url or definizione.url, parziale, definizione, avanzamento, annulla, timeout)
     _verifica(parziale, definizione, avanzamento, annulla)
     cartella = _estrai(parziale, radice, definizione, avanzamento, annulla)
     parziale.unlink(missing_ok=True)
     return cartella
+
+
+scarica_modello = scarica_archivio  # nome storico (passo 3b)

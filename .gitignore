@@ -35,3 +35,6 @@ models/
 
 # Libri e documenti privati usati nei test (non condividere)
 tests/dati_privati/
+
+# Strumenti scaricati (FFmpeg e simili): non si committano
+strumenti/

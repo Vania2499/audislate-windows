@@ -30,6 +30,14 @@ class ModelloCorrotto(ErroreMotore):
         super().__init__(f"Il modello «{nome_modello}» non è integro: {dettaglio}. Riscaricalo.")
 
 
+class StrumentoCorrotto(ModelloCorrotto):
+    """Come ModelloCorrotto, ma per uno strumento scaricato (per esempio FFmpeg): stesso significato, testo adatto."""
+
+    def __init__(self, nome: str, dettaglio: str):
+        ErroreMotore.__init__(self, f"Lo strumento «{nome}» non è integro: {dettaglio}. Riscaricalo.")
+        self.nome_modello = nome
+
+
 class CaricamentoFallito(ErroreMotore):
     """Il motore non si è caricato (configurazione non valida, memoria, file illeggibile)."""
 
