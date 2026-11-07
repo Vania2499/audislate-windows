@@ -24,6 +24,7 @@ class PiperEngine(TtsEngine):
     MODELLO = PIPER_PAOLA
     # Fase 3g (float32, RTF su un capitolo): 1 thread 0,118, 2 0,087, 3 0,078, 4 0,074. Con l'int8 di Fase 0 4 thread erano
     # più lenti (0,80 contro 0,40), ma l'int8 non si usa.
+    PARAMETRI_AUDIO = {"noise_scale": NOISE_SCALE, "noise_scale_w": NOISE_SCALE_W, "length_scale": LENGTH_SCALE, "speed": 1.0}
     THREAD_PREDEFINITI = 4
 
     def _carica(self) -> None:

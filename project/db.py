@@ -371,7 +371,7 @@ class Progetto:
         file = _relativo_sicuro(file)
         if not self.percorso(file).is_file():
             raise StatoNonValido(f"Il file dello spezzone {indice} del capitolo {ordine} non esiste.")
-        if durata_s <= 0 or lavoro_s < 0 or not impronta:
+        if durata_s < 0 or lavoro_s < 0 or not impronta:  # durata 0: sola punteggiatura, audio vuoto lecito
             raise ImpostazioneProgettoNonValida("Durata, tempo di lavoro e impronta dello spezzone non sono validi.")
         with self._scrittura() as con:
             cap = self.capitolo(ordine)
@@ -393,6 +393,23 @@ class Progetto:
             con.execute(f"UPDATE spezzone SET {_AZZERA_SPEZZONE} WHERE capitolo = ? AND indice = ?", (ordine, indice))
         if r[0]:
             self.percorso(r[0]).unlink(missing_ok=True)
+
+    def libera_spezzoni(self, ordine: int) -> None:
+        """A capitolo finito cancella i file degli spezzoni (spazio su disco). Restano nel DB durata, impronta e secondi
+        di lavoro (servono alla stima del tempo); si azzera solo il campo del file, così verifica_coerenza non li
+        scambia per file spariti. Se il capitolo finito perde il suo file, si rifà da capo."""
+        with self._scrittura() as con:
+            cap = self.capitolo(ordine)
+            if cap.stato != "completato":
+                raise StatoNonValido(f"Il capitolo {ordine} è «{cap.stato}»: gli spezzoni si liberano solo a capitolo completato.")
+            file = [r[0] for r in con.execute("SELECT file FROM spezzone WHERE capitolo = ? AND file IS NOT NULL", (ordine,))]
+            con.execute("UPDATE spezzone SET file = NULL WHERE capitolo = ?", (ordine,))
+        for f in file:
+            self.percorso(f).unlink(missing_ok=True)
+        try:
+            self.percorso(f"spezzoni/cap_{ordine:04d}").rmdir()
+        except OSError:
+            pass
 
     def completa_capitolo(self, ordine: int, file: str, durata_s: float) -> None:
         """Il WAV del capitolo è scritto (rinomina già fatta) e tutti gli spezzoni hanno il loro audio."""

@@ -149,7 +149,7 @@ def test_segna_spezzone_rifiuta_dati_sbagliati(progetto):
     with pytest.raises(StatoNonValido):
         progetto.segna_spezzone(1, 99, percorso_spezzone(1, 0), 1.0, "a", 0.5)  # indice inesistente
     with pytest.raises(ImpostazioneProgettoNonValida):
-        progetto.segna_spezzone(1, 0, percorso_spezzone(1, 0), 0.0, "a", 0.5)
+        progetto.segna_spezzone(1, 0, percorso_spezzone(1, 0), -1.0, "a", 0.5)
     with pytest.raises(StatoNonValido, match="escluso"):
         progetto.segna_spezzone(0, 0, percorso_spezzone(1, 0), 1.0, "a", 0.5)
     with pytest.raises(CapitoloSconosciuto):
@@ -366,3 +366,38 @@ def test_crea_fallita_non_lascia_un_progetto_a_meta(tmp_path, monkeypatch):
     assert not list((tmp_path / "p").glob("stato.sqlite*"))
     monkeypatch.undo()
     Progetto.crea(tmp_path / "p", libro_preparato(), Configurazione("kokoro_if_sara")).chiudi()  # e si può riprovare
+
+
+# ---------- passo 4b: spezzoni liberati e audio vuoto ----------
+
+def test_libera_spezzoni_solo_a_capitolo_completato_e_tiene_i_dati(progetto):
+    fai_tutto(progetto, 1, impronta="firma")
+    with pytest.raises(StatoNonValido, match="completato"):
+        progetto.libera_spezzoni(1)
+    scrivi(progetto, percorso_capitolo(1))
+    progetto.completa_capitolo(1, percorso_capitolo(1), 9.0)
+    progetto.libera_spezzoni(1)
+    assert not progetto.percorso("spezzoni/cap_0001").exists() and progetto.percorso(percorso_capitolo(1)).exists()
+    s = progetto.spezzoni(1)
+    assert all(x.file is None and x.impronta == "firma" and x.durata_s == 1.5 and x.lavoro_s == 0.8 for x in s)
+    assert progetto.verifica_coerenza() == [] and progetto.capitolo(1).stato == "completato"
+    progetto.libera_spezzoni(1)                                      # ripetuto: non fa danni
+    with pytest.raises(StatoNonValido):
+        progetto.libera_spezzoni(2)
+
+
+def test_capitolo_liberato_con_file_sparito_torna_da_fare(progetto):
+    fai_tutto(progetto, 1)
+    scrivi(progetto, percorso_capitolo(1))
+    progetto.completa_capitolo(1, percorso_capitolo(1), 9.0)
+    progetto.libera_spezzoni(1)
+    progetto.percorso(percorso_capitolo(1)).unlink()
+    assert progetto.verifica_coerenza() == [1]
+    assert progetto.capitolo(1).stato == "da_fare" and not progetto.spezzone_valido(1, 0, "aa")
+
+
+def test_spezzone_con_audio_vuoto_ha_durata_zero(progetto):
+    rel = percorso_spezzone(1, 1)
+    scrivi(progetto, rel)
+    progetto.segna_spezzone(1, 1, rel, 0.0, "firma", 0.01)           # sola punteggiatura: audio vuoto lecito
+    assert progetto.spezzoni(1)[1].durata_s == 0.0 and progetto.spezzone_valido(1, 1, "firma")

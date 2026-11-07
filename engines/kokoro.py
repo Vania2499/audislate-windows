@@ -27,6 +27,7 @@ class KokoroEngine(TtsEngine):
     MODELLO = KOKORO_MULTILINGUA
     # Fase 0: RTF 0,60 con 4 thread, 0,83 con 2, 0,97 con 1. Fase 3g: 4 0,559, 6 0,511, 8 0,480; si resta a 4 per lasciare
     # CPU a interfaccia e FFmpeg (non misurato).
+    PARAMETRI_AUDIO = {"lang": "it", "speed": 1.0}
     THREAD_PREDEFINITI = 4
 
     def _carica(self) -> None:

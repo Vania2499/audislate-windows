@@ -69,6 +69,8 @@ class Impostazioni:
 
 class TtsEngine(ABC):
     MODELLO: DefinizioneModello  # definito dalle sottoclassi
+    # Parametri che cambiano l'audio (entrano nell'impronta degli spezzoni salvati, Fase 4b): le sottoclassi li dichiarano.
+    PARAMETRI_AUDIO: dict = {}
     THREAD_PREDEFINITI: int = 2  # le sottoclassi mettono il valore misurato (Fase 0 e 3g)
 
     def __init__(self, cartella_modello: str | Path, impostazioni: Impostazioni | None = None):

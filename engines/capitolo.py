@@ -96,7 +96,7 @@ def sintetizza_capitolo(motore: TtsEngine, capitolo: PreparedChapter, voce_id: s
     return Audio(np.concatenate(pezzi), frequenza)
 
 
-def _a_int16(campioni: np.ndarray) -> bytes:
+def a_int16(campioni: np.ndarray) -> bytes:
     return (np.clip(campioni, -1.0, 1.0) * 32767.0).astype("<i2").tobytes()
 
 
@@ -128,7 +128,7 @@ def sintetizza_capitolo_in_wav(motore: TtsEngine, capitolo: PreparedChapter, per
                 if frequenza is None:
                     frequenza = f
                     w.setframerate(f)
-                w.writeframes(_a_int16(campioni))
+                w.writeframes(a_int16(campioni))
                 frame += len(campioni)
         os.replace(temporaneo, percorso)
     except BaseException:
