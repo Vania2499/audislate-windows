@@ -49,6 +49,21 @@ class ScaricoAnnullato(ErroreMotore):
         super().__init__("Scarico annullato. Potrai riprenderlo da dove era arrivato.")
 
 
+class SintesiAnnullata(ErroreMotore):
+    """La sintesi di un capitolo è stata annullata dall'utente. Non resta nessun file parziale."""
+
+    def __init__(self):
+        super().__init__("Sintesi annullata.")
+
+
+class CapitoloNonLetto(ErroreMotore):
+    """Il capitolo non si legge ad alta voce (tipo escluso, senza testo)."""
+
+    def __init__(self, motivo: str):
+        self.motivo = motivo
+        super().__init__(f"Questo capitolo non si legge ad alta voce: {motivo or 'senza testo'}.")
+
+
 class ProviderNonDisponibile(ErroreMotore):
     """Il provider richiesto (per esempio la GPU) non è disponibile: non si passa in silenzio alla CPU."""
 
