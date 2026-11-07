@@ -3,11 +3,12 @@ un'altra voce al suo posto."""
 from .base import Audio, Impostazioni, TtsEngine, Voce
 from .errori import (CaricamentoFallito, ErroreMotore, ErroreScarico, ImpostazioneNonValida, ModelloCorrotto, ModelloMancante,
                      ProviderNonDisponibile, ScaricoAnnullato, SintesiFallita)
+from .kokoro import KokoroEngine
 from .piper import PiperEngine
 from .modelli import CATALOGO, KOKORO_MULTILINGUA, PIPER_PAOLA, DefinizioneModello, DefinizioneVoce, trova_modello, trova_voce
 
 __all__ = [
-    "Audio", "Impostazioni", "TtsEngine", "Voce", "PiperEngine", "CaricamentoFallito", "ErroreMotore", "ErroreScarico", "ScaricoAnnullato", "ImpostazioneNonValida", "ModelloCorrotto",
+    "Audio", "Impostazioni", "TtsEngine", "Voce", "KokoroEngine", "PiperEngine", "CaricamentoFallito", "ErroreMotore", "ErroreScarico", "ScaricoAnnullato", "ImpostazioneNonValida", "ModelloCorrotto",
     "ModelloMancante", "ProviderNonDisponibile", "SintesiFallita", "CATALOGO", "KOKORO_MULTILINGUA", "PIPER_PAOLA",
     "DefinizioneModello", "DefinizioneVoce", "trova_modello", "trova_voce",
 ]
