@@ -43,3 +43,8 @@ class StatoNonValido(ErroreProgetto):
 class LavoroGiaAttivo(ErroreProgetto):
     def __init__(self):
         super().__init__("C'è già una conversione in corso per questo libro.")
+
+
+class NienteDaConvertire(ErroreProgetto):
+    def __init__(self):
+        super().__init__("Non ci sono capitoli da convertire: sono già tutti fatti o esclusi.")

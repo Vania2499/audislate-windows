@@ -80,6 +80,7 @@ CREATE TABLE spezzone (
     durata_s REAL,
     impronta TEXT,
     lavoro_s REAL,
+    fatto_il REAL,
     PRIMARY KEY (capitolo, indice)
 );
 CREATE TABLE lavoro (
@@ -98,7 +99,7 @@ CREATE UNIQUE INDEX un_solo_lavoro_attivo ON lavoro((1)) WHERE stato IN ({_elenc
 
 _COLONNE_CAPITOLO = ("ordine, titolo, stato, motivo, spezzoni_totali, caratteri_totali, file, durata_s, lavoro_s, errore")
 _COLONNE_LAVORO = "id, stato, capitoli, pid, battito, errore, capitolo_corrente, alimentazione"
-_AZZERA_SPEZZONE = "file = NULL, durata_s = NULL, impronta = NULL, lavoro_s = NULL"
+_AZZERA_SPEZZONE = "file = NULL, durata_s = NULL, impronta = NULL, lavoro_s = NULL, fatto_il = NULL"
 _AZZERA_CAPITOLO = "file = NULL, durata_s = NULL, lavoro_s = NULL"
 
 
@@ -360,6 +361,31 @@ class Progetto:
         return [r[0] for r in self._con.execute(
             "SELECT ordine FROM capitolo WHERE stato IN ('da_fare', 'in_corso', 'errore') ORDER BY ordine LIMIT ?", (n,))]
 
+    def velocita_recente(self, quanti: int, min_caratteri: int) -> list[tuple[int, float, float]]:
+        """(caratteri, secondi di lavoro, secondi di audio) degli ultimi `quanti` spezzoni sintetizzati di almeno
+        `min_caratteri` caratteri e con audio, dal più recente. Valgono anche quelli di capitoli finiti (i dati restano
+        dopo la liberazione dei file). Serve alla stima del tempo (project.stima)."""
+        return [(r[0], r[1], r[2]) for r in self._con.execute(
+            "SELECT LENGTH(testo), lavoro_s, durata_s FROM spezzone WHERE impronta IS NOT NULL AND lavoro_s > 0 "
+            "AND durata_s > 0 AND LENGTH(testo) >= ? AND fatto_il IS NOT NULL ORDER BY fatto_il DESC LIMIT ?",
+            (min_caratteri, quanti))]
+
+    def da_fare(self, capitoli: list[int] | None = None) -> tuple[int, int, int, float]:
+        """(capitoli, spezzoni, caratteri, secondi di pausa) di ciò che manca: gli spezzoni senza impronta dei
+        capitoli da fare, in corso o in errore (tutti, oppure solo quelli dell'elenco). Completati ed esclusi non
+        contano."""
+        filtro, parametri = "", ()
+        if capitoli is not None:
+            filtro = f" AND c.ordine IN ({', '.join('?' * len(capitoli))})" if capitoli else " AND 0"
+            parametri = tuple(capitoli)
+        n_cap = self._con.execute(
+            "SELECT COUNT(*) FROM capitolo c WHERE c.stato IN ('da_fare', 'in_corso', 'errore')" + filtro, parametri).fetchone()[0]
+        spz, car, pausa = self._con.execute(
+            "SELECT COUNT(*), COALESCE(SUM(LENGTH(s.testo)), 0), COALESCE(SUM(s.pausa_dopo_s), 0) FROM spezzone s "
+            "JOIN capitolo c ON c.ordine = s.capitolo WHERE s.impronta IS NULL "
+            "AND c.stato IN ('da_fare', 'in_corso', 'errore')" + filtro, parametri).fetchone()
+        return n_cap, spz, car, pausa
+
     def spezzone_valido(self, ordine: int, indice: int, impronta: str) -> bool:
         """Lo spezzone è già sintetizzato con questa impronta e il suo file esiste: si può riusare."""
         r = self._con.execute("SELECT file, impronta FROM spezzone WHERE capitolo = ? AND indice = ?",
@@ -381,8 +407,9 @@ class Progetto:
             cap = self.capitolo(ordine)
             if cap.stato not in ("da_fare", "in_corso", "errore"):
                 raise StatoNonValido(f"Il capitolo {ordine} è «{cap.stato}»: non si registrano spezzoni.")
-            cur = con.execute("UPDATE spezzone SET file = ?, durata_s = ?, impronta = ?, lavoro_s = ? "
-                              "WHERE capitolo = ? AND indice = ?", (file, durata_s, impronta, lavoro_s, ordine, indice))
+            cur = con.execute("UPDATE spezzone SET file = ?, durata_s = ?, impronta = ?, lavoro_s = ?, fatto_il = ? "
+                              "WHERE capitolo = ? AND indice = ?",
+                              (file, durata_s, impronta, lavoro_s, self._ora(), ordine, indice))
             if cur.rowcount != 1:
                 raise StatoNonValido(f"Lo spezzone {indice} del capitolo {ordine} non esiste.")
             con.execute("UPDATE capitolo SET stato = 'in_corso', errore = '', aggiornato_il = ? WHERE ordine = ?",

@@ -9,8 +9,8 @@ import pytest
 
 from extractors.modelli import Book, Chapter
 from fabbrica_prova import SEGRETO_CREAZIONE
-from project import (Configurazione, Conversione, LavoroGiaAttivo, Progetto, StatoNonValido, lavoratore_vivo,
-                     prepara_ripresa)
+from project import (Configurazione, Conversione, ImpostazioneProgettoNonValida, LavoroGiaAttivo, NienteDaConvertire,
+                     Progetto, StatoNonValido, calcola_stima, lavoratore_vivo, prepara_ripresa)
 from project.blocco import Blocco, occupato
 from project.controllore import RADICE_APP
 from project.pulizia import pulisci_dopo_annullamento
@@ -357,3 +357,55 @@ def test_pulizia_dopo_annullamento_si_puo_ripetere(banco):
         assert pulisci_dopo_annullamento(p, i) == []                        # niente a metà
         assert p.lavoro(i).stato == "annullato"
         assert pulisci_dopo_annullamento(p, i) == [] and p.lavoro(i).stato == "annullato"   # ripetuto: nessun danno
+
+
+# ---------- «Converti i prossimi N capitoli» e stima del tempo ----------
+
+def test_converti_i_prossimi_n_capitoli(banco):
+    c = banco.crea()
+    c.avvia_prossimi(1)
+    assert c.attendi(60) and c.controlla().stato == "completato"
+    assert stati(banco) == {1: "completato", 2: "da_fare"} and len(chiamate(banco)) == 6    # solo il primo
+    prima = len(chiamate(banco))
+    d = banco.crea()
+    d.avvia_prossimi(5)                                                     # N più grande di quelli rimasti: basta il capitolo 2
+    assert d.attendi(60) and d.controlla().stato == "completato"
+    assert stati(banco) == {1: "completato", 2: "completato"} and len(chiamate(banco)) - prima == 3
+    with Progetto.apri(banco.cartella) as p:
+        assert p.lavoro(d.id_lavoro).capitoli == (2,)                       # il completato e l'escluso non contano
+    for n in (1, None):
+        with pytest.raises(NienteDaConvertire, match="già tutti fatti"):
+            banco.crea().avvia_prossimi(n)
+    with pytest.raises(ImpostazioneProgettoNonValida, match="almeno 1"):
+        banco.crea().avvia_prossimi(0)
+
+
+def test_converti_tutto_il_resto_dopo_una_fermata(banco):
+    c = banco.crea(AUDISLATE_PROVA_ATTESA_S="0.2")
+    c.avvia_prossimi(1)
+    aspetta(lambda: fatti(banco, 1) >= 2)
+    c.ferma()
+    assert c.attendi(30)
+    gia = fatti(banco, 1)
+    prima = len(chiamate(banco))
+    d = banco.crea()
+    d.avvia_prossimi(None)                                                  # il capitolo in corso è il primo da fare
+    assert d.attendi(60) and d.controlla().stato == "completato"
+    assert len(chiamate(banco)) - prima == (6 - gia) + 3 and stati(banco) == {1: "completato", 2: "completato"}
+
+
+def test_stima_durante_e_dopo_la_conversione(banco):
+    c = banco.crea(AUDISLATE_PROVA_ATTESA_S="0.15")
+    with Progetto.apri(banco.cartella) as p:
+        iniziale = calcola_stima(p, alimentazione="rete")
+        assert iniziale.livello == "iniziale" and iniziale.capitoli == 2
+    c.avvia_prossimi(None)
+    aspetta(lambda: fatti(banco, 2) >= 1)                                   # il capitolo 1 è finito: ci sono misure vere
+    with Progetto.apri(banco.cartella) as p:
+        a_meta = calcola_stima(p)
+        assert a_meta.livello == "misurata" and a_meta.capitoli == 1 and a_meta.campioni >= 5
+        assert a_meta.secondi_lavoro > 0 and a_meta.secondi_audio > 0 and a_meta.caratteri < iniziale.caratteri
+    assert c.attendi(60) and c.controlla().stato == "completato"
+    with Progetto.apri(banco.cartella) as p:
+        fine = calcola_stima(p)
+        assert (fine.livello, fine.secondi_lavoro, fine.secondi_audio, fine.capitoli) == ("nessuna", 0.0, 0.0, 0)

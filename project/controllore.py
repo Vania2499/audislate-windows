@@ -22,8 +22,9 @@ from pathlib import Path
 
 from . import blocco
 from .db import STATI_LAVORO_ATTIVI, Progetto, RigaLavoro
-from .errori import LavoroGiaAttivo, StatoNonValido
+from .errori import LavoroGiaAttivo, NienteDaConvertire, StatoNonValido
 from .pulizia import pulisci_dopo_annullamento
+from .stima import scegli_prossimi
 
 FILE_REGISTRO = "lavoratore.log"
 ATTESA_ANNULLA_S = 2.0
@@ -82,6 +83,15 @@ class Conversione:
                 p.aggiorna_lavoro(self.id_lavoro, "errore", errore=f"Non riesco ad avviare il processo di conversione ({type(e).__name__}).")
             raise
         return self.id_lavoro
+
+    def avvia_prossimi(self, n: int | None) -> int:
+        """«Converti i prossimi N capitoli»: i primi N ancora da fare, in ordine (N = None: tutti quelli rimasti).
+        I completati e gli esclusi non contano. Se non c'è niente da fare: NienteDaConvertire."""
+        with Progetto.apri(self.cartella) as p:
+            capitoli = scegli_prossimi(p, n)
+        if not capitoli:
+            raise NienteDaConvertire()
+        return self.avvia(capitoli)
 
     # ---------------------------------------------------------------- comandi
 

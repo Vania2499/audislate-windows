@@ -1,0 +1,111 @@
+"""Fase 4d: stima del tempo restante e piano di «Converti i prossimi N capitoli».
+
+La stima si basa sulla velocità MISURATA su questo computer: i secondi di lavoro per carattere sono la mediana degli
+ultimi 20 spezzoni sintetizzati (almeno 40 caratteri ciascuno, quelli corti hanno un costo fisso che falserebbe il
+conto). La mediana regge a uno spezzone anomalo (per esempio rallentato da una sospensione del computer) e la finestra
+scorre: se si stacca il caricabatterie e i tempi raddoppiano, la stima si adegua dopo circa 20 spezzoni. Con meno di 5
+spezzoni misurati la stima è «iniziale»: parte da valori misurati su un altro computer (vedi INIZIALE) e va dichiarata
+«non ancora misurata su questo computer».
+
+Non include il caricamento del modello (circa 2 s) né l'assemblaggio del capitolo; non prevede una sospensione del
+computer né un cambio di alimentazione futuro.
+"""
+from __future__ import annotations
+
+import math
+import statistics
+from dataclasses import dataclass
+
+from engines.modelli import KOKORO, PIPER
+
+from . import energia
+from .db import Progetto, RigaCapitolo
+from .errori import ImpostazioneProgettoNonValida
+
+FINESTRA = 20  # spezzoni recenti da cui si misura la velocità
+MIN_CARATTERI = 40  # sotto questa lunghezza uno spezzone non entra nella misura
+MIN_CAMPIONI = 5  # spezzoni misurati per passare da «iniziale» a «misurata»
+
+# Stima iniziale, da misure di un altro computer (CPU Intel i7-1165G7, 4 thread, a corrente): secondi di lavoro per
+# carattere = RTF × secondi di audio per carattere. Piper float32: 0,074 × 0,05 (Fase 3g e 3c). Kokoro: 0,559 × 0,0525
+# (Fase 3g e 3d). I secondi di audio per carattere sono quelli osservati in Fase 3 (circa 0,05 e 0,052-0,053).
+INIZIALE = {PIPER: (0.0037, 0.05), KOKORO: (0.0293, 0.0525)}  # motore: (lavoro, audio) per carattere
+FATTORE_BATTERIA = 2.0  # a batteria i tempi raddoppiano (misurato in Fase 2g, circa)
+
+NESSUNA, INIZIALE_LIVELLO, MISURATA = "nessuna", "iniziale", "misurata"
+
+
+@dataclass(frozen=True)
+class Stima:
+    livello: str  # nessuna (niente da fare), iniziale (non misurata su questo computer), misurata
+    capitoli: int  # capitoli ancora da fare nel perimetro
+    spezzoni: int
+    caratteri: int
+    secondi_lavoro: float  # tempo di lavoro restante
+    secondi_audio: float  # audio che si otterrà, pause comprese
+    campioni: int = 0  # spezzoni usati per la misura
+    secondi_per_carattere: float | None = None
+    a_batteria: bool = False  # solo per la stima iniziale: il fattore batteria è stato applicato
+
+
+@dataclass(frozen=True)
+class PianoConversione:
+    capitoli: list[RigaCapitolo]  # i capitoli scelti, in ordine
+    stima: Stima
+
+
+def calcola_stima(progetto: Progetto, capitoli: list[int] | None = None, *, alimentazione: str | None = None) -> Stima:
+    """Tempo e audio restanti per `capitoli` (o per tutti quelli ancora da fare)."""
+    n_cap, spezzoni, caratteri, pausa = progetto.da_fare(capitoli)
+    if spezzoni == 0:
+        return Stima(NESSUNA, n_cap, 0, 0, 0.0, 0.0)
+    campioni = progetto.velocita_recente(FINESTRA, MIN_CARATTERI)
+    if len(campioni) >= MIN_CAMPIONI:
+        lavoro = statistics.median(l / c for c, l, _ in campioni)
+        audio = statistics.median(d / c for c, _, d in campioni)
+        return Stima(MISURATA, n_cap, spezzoni, caratteri, caratteri * lavoro, caratteri * audio + pausa,
+                     len(campioni), lavoro)
+    lavoro, audio = INIZIALE[progetto.libro().motore]
+    batteria = (alimentazione if alimentazione is not None else energia.alimentazione()) == energia.BATTERIA
+    if batteria:
+        lavoro *= FATTORE_BATTERIA
+    return Stima(INIZIALE_LIVELLO, n_cap, spezzoni, caratteri, caratteri * lavoro, caratteri * audio + pausa,
+                 len(campioni), lavoro, a_batteria=batteria)
+
+
+def piano_prossimi(progetto: Progetto, n: int | None, *, alimentazione: str | None = None) -> PianoConversione:
+    """Cosa si convertirebbe con «Converti i prossimi N capitoli» (N = None: tutti quelli rimasti) e quanto ci vuole.
+    Di sola lettura: non cambia nulla."""
+    ordini = scegli_prossimi(progetto, n)
+    return PianoConversione([progetto.capitolo(o) for o in ordini], calcola_stima(progetto, ordini, alimentazione=alimentazione))
+
+
+def scegli_prossimi(progetto: Progetto, n: int | None) -> list[int]:
+    if n is not None and n < 1:
+        raise ImpostazioneProgettoNonValida("Il numero di capitoli da convertire deve essere almeno 1.")
+    return progetto.prossimi(n if n is not None else 10 ** 9)
+
+
+def formatta_durata(secondi: float) -> str:
+    """Una durata in italiano, breve e arrotondata: «meno di un minuto», «circa 12 minuti», «circa 2 ore e 10 minuti»."""
+    if secondi < 0 or math.isnan(secondi) or math.isinf(secondi):
+        raise ValueError("La durata deve essere un numero non negativo.")
+    if secondi < 60:
+        return "meno di un minuto"
+    minuti = math.floor(secondi / 60 + 0.5)
+    if minuti < 60:
+        return f"circa {minuti} minut{'o' if minuti == 1 else 'i'}"
+    minuti = 5 * math.floor(minuti / 5 + 0.5)  # da un'ora in su basta al cinque minuti
+    ore, resto = divmod(minuti, 60)
+    testo_ore = f"{ore} ora" if ore == 1 else f"{ore} ore"
+    return f"circa {testo_ore}" + (f" e {resto} minuti" if resto else "")
+
+
+def formatta_stima(s: Stima) -> str:
+    """Il tempo di lavoro restante per l'utente; la stima iniziale lo dice. Vuota se non c'è niente da fare."""
+    if s.livello == NESSUNA:
+        return ""
+    testo = formatta_durata(s.secondi_lavoro)
+    if s.livello == INIZIALE_LIVELLO:
+        testo += " (stima non ancora misurata su questo computer" + (", a batteria" if s.a_batteria else "") + ")"
+    return testo
