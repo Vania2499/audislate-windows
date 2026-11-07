@@ -435,3 +435,15 @@ def test_avanzamento_capitolo_conta_l_impronta_anche_dopo_la_liberazione(progett
     assert progetto.avanzamento_capitolo(1) == (totale, totale)              # file liberati, ma il lavoro fatto si vede
     with pytest.raises(CapitoloSconosciuto):
         progetto.avanzamento_capitolo(99)
+
+
+def test_interrompi_lavori_attivi_tocca_solo_quelli_attivi(progetto):
+    assert progetto.interrompi_lavori_attivi("niente") == []
+    i = progetto.nuovo_lavoro([1])
+    progetto.aggiorna_lavoro(i, "in_pausa", pid=3)
+    assert progetto.interrompi_lavori_attivi("Il processo non c'era più. " + "x" * 400) == [i]
+    r = progetto.lavoro(i)
+    assert r.stato == "interrotto" and 0 < len(r.errore) <= MAX_MESSAGGIO and progetto.lavoro_attivo() is None
+    j = progetto.nuovo_lavoro([1])
+    progetto.aggiorna_lavoro(j, "completato")
+    assert progetto.interrompi_lavori_attivi("x") == [] and progetto.lavoro(j).stato == "completato"

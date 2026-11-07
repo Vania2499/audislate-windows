@@ -15,8 +15,14 @@ Un thread a parte fa il battito nel database, con la propria connessione, anche 
 """
 from __future__ import annotations
 
+import argparse
+import importlib
+import json
 import os
+import sys
 import threading
+import time
+import traceback
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
@@ -24,11 +30,15 @@ from typing import Callable
 from engines.base import TtsEngine
 from engines.capitolo import AvanzamentoSintesi
 from engines.errori import ErroreMotore, SintesiAnnullata
+from engines.modelli import KOKORO, PIPER, trova_voce
+from engines.scarico import cartella_modello
 
 from . import energia
-from .db import Progetto
+from .blocco import NOME_FILE, Blocco
+from .db import Progetto, RigaLibro
 from .errori import ErroreProgetto, StatoNonValido
-from .sintesi import FunzioneAvanzamento, pulisci_temporanei, sintetizza_capitolo_su_disco
+from .pulizia import pulisci_dopo_annullamento
+from .sintesi import FunzioneAvanzamento, sintetizza_capitolo_su_disco
 
 INTERVALLO_BATTITO_S = 2.0
 
@@ -177,11 +187,7 @@ def esegui_lavoro(progetto: Progetto, motore: TtsEngine, id_lavoro: int, comandi
                     raise
                 return risultato
         if comandi.annullato:
-            for ordine in lavoro.capitoli:
-                if progetto.capitolo(ordine).stato == "in_corso":
-                    progetto.azzera_capitolo(ordine)
-                pulisci_temporanei(progetto, ordine)
-            progetto.aggiorna_lavoro(id_lavoro, "annullato")
+            pulisci_dopo_annullamento(progetto, id_lavoro)
             risultato = RisultatoLavoro("annullato", _completati(progetto, lavoro.capitoli))
         elif comandi.fermato:
             progetto.aggiorna_lavoro(id_lavoro, "interrotto", errore="Fermato: il lavoro fatto è salvato.")
@@ -207,3 +213,131 @@ def esegui_lavoro(progetto: Progetto, motore: TtsEngine, id_lavoro: int, comandi
 
 def _completati(progetto: Progetto, capitoli: tuple[int, ...]) -> list[int]:
     return [o for o in capitoli if progetto.capitolo(o).stato == "completato"]
+
+
+# ======================================================================== processo separato (4c-2)
+# `python -m project.lavoratore CARTELLA ID_LAVORO [--modelli RADICE] [--fabbrica modulo:funzione]`
+# Stdout e stderr vanno nel registro del progetto (lo apre il controllore): qui si scrivono solo conteggi, tempi e tipi
+# di errore, mai testo del libro. Codici di uscita: 0 lavoro finito in uno stato finale (anche errore), 1 errore
+# imprevisto, 3 un altro processo converte già questo progetto, 4 il lavoro non è in attesa.
+
+USCITA_OK, USCITA_IMPREVISTA, USCITA_BLOCCATO, USCITA_NON_IN_ATTESA = 0, 1, 3, 4
+
+
+def _scrivi(testo: str) -> None:
+    print(f"[{time.strftime('%H:%M:%S')}] {testo}", flush=True)
+
+
+def _riassunto_eccezione(e: BaseException) -> str:
+    """Il tipo e i punti del codice, senza il messaggio: un messaggio di terze parti potrebbe contenere testo."""
+    punti = "; ".join(f"{Path(f.filename).name}:{f.lineno} {f.name}" for f in traceback.extract_tb(e.__traceback__)[-6:])
+    return f"{type(e).__name__} ({punti})"
+
+
+def crea_motore(libro: RigaLibro, radice_modelli: str | None) -> TtsEngine:
+    """Il motore del progetto, con la sua voce e le sue impostazioni, dai modelli scaricati."""
+    from engines.base import Impostazioni
+    from engines.kokoro import KokoroEngine
+    from engines.piper import PiperEngine
+
+    c = libro.configurazione
+    definizione, _ = trova_voce(c.voce)
+    classe = {PIPER: PiperEngine, KOKORO: KokoroEngine}[definizione.motore]
+    return classe(cartella_modello(definizione, radice_modelli), Impostazioni(thread=c.thread, provider=c.provider))
+
+
+def _carica_fabbrica(specifica: str):
+    modulo, _, funzione = specifica.partition(":")
+    return getattr(importlib.import_module(modulo), funzione)
+
+
+def _leggi_comandi(comandi: Comandi) -> None:
+    """Un comando JSON per riga su stdin. Quando stdin si chiude (app chiusa o morta) si ferma tutto, tenendo il fatto."""
+    azioni = {"pausa": comandi.pausa, "riprendi": comandi.riprendi, "annulla": comandi.annulla, "ferma": comandi.ferma}
+    try:
+        for riga in sys.stdin:
+            try:
+                nome = json.loads(riga)["comando"]
+                azioni[nome]()
+                _scrivi(f"comando: {nome}")
+            except (ValueError, KeyError, TypeError):
+                _scrivi("comando non valido (ignorato)")
+    except (OSError, ValueError):
+        pass
+    comandi.ferma()
+    _scrivi("stdin chiuso: si ferma dopo lo spezzone in corso" if not comandi.annullato else "stdin chiuso")
+
+
+def principale(argv: list[str] | None = None) -> int:
+    try:
+        return _principale(argv)
+    except SystemExit:
+        raise
+    except BaseException as e:  # mai un messaggio di terze parti nel registro: solo tipo e punti del codice
+        _scrivi(f"Errore imprevisto: {_riassunto_eccezione(e)}")
+        return USCITA_IMPREVISTA
+
+
+def _principale(argv: list[str] | None) -> int:
+    ap = argparse.ArgumentParser(prog="project.lavoratore")
+    ap.add_argument("cartella")
+    ap.add_argument("id_lavoro", type=int)
+    ap.add_argument("--modelli", default=None, help="radice dei modelli (predefinita: la cartella dati dell'utente)")
+    ap.add_argument("--fabbrica", default=None, help="modulo:funzione che crea il motore (solo per i test)")
+    a = ap.parse_args(argv)
+    for flusso in (sys.stdout, sys.stderr, sys.stdin):
+        try:
+            flusso.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError):
+            pass
+    cartella = Path(a.cartella)
+
+    blocco = Blocco(cartella / NOME_FILE)
+    if not blocco.prendi():
+        _scrivi("Un altro processo sta già convertendo questo progetto: esco senza toccare niente.")
+        return USCITA_BLOCCATO
+    try:
+        comandi = Comandi()
+        threading.Thread(target=_leggi_comandi, args=(comandi,), daemon=True, name="comandi").start()
+        with Progetto.apri(cartella) as progetto:
+            lavoro = progetto.lavoro(a.id_lavoro)
+            if lavoro.stato != "in_attesa":
+                _scrivi(f"La conversione {a.id_lavoro} è «{lavoro.stato}»: non si esegue.")
+                return USCITA_NON_IN_ATTESA
+            _scrivi(f"Avvio: conversione {a.id_lavoro}, capitoli {list(lavoro.capitoli)}")
+            motore = None
+            try:
+                libro = progetto.libro()
+                motore = (_carica_fabbrica(a.fabbrica)(libro, a.modelli) if a.fabbrica else crea_motore(libro, a.modelli))
+                t = time.perf_counter()
+                motore.carica()
+                _scrivi(f"Motore «{motore.MODELLO.nome}» caricato in {time.perf_counter() - t:.1f} s")
+            except ErroreMotore as e:  # modello mancante o non caricabile: messaggio nostro, in italiano
+                progetto.aggiorna_lavoro(a.id_lavoro, "errore", errore=str(e))
+                _scrivi(f"Errore: {e}")
+                return USCITA_OK
+            except Exception as e:
+                progetto.aggiorna_lavoro(a.id_lavoro, "errore", errore=(
+                    f"Il processo di conversione non è partito (errore imprevisto: {type(e).__name__}). "
+                    "Vedi il registro del progetto."))
+                _scrivi(f"Errore imprevisto all'avvio: {_riassunto_eccezione(e)}")
+                return USCITA_IMPREVISTA
+            try:
+                def al_passo(p: AvanzamentoSintesi) -> None:
+                    _scrivi(f"spezzone {p.fatti}/{p.totale}, {p.secondi_audio:.0f} s di audio")
+
+                risultato = esegui_lavoro(progetto, motore, a.id_lavoro, comandi, avanzamento=al_passo)
+                _scrivi(f"Fine: {risultato.stato}, capitoli completati {risultato.completati}"
+                        + (f", {risultato.errore}" if risultato.errore else ""))
+                return USCITA_OK
+            except Exception as e:  # esegui_lavoro ha già segnato l'errore nel database
+                _scrivi(f"Errore imprevisto: {_riassunto_eccezione(e)}")
+                return USCITA_IMPREVISTA
+            finally:
+                motore.chiudi()
+    finally:
+        blocco.rilascia()
+
+
+if __name__ == "__main__":
+    raise SystemExit(principale())

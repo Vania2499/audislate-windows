@@ -547,6 +547,15 @@ class Progetto:
             con.execute(f"UPDATE lavoro SET battito = ? WHERE id = ? AND stato IN ({_elenco_sql(STATI_LAVORO_ATTIVI)})",
                         (self._ora(), id_lavoro))
 
+    def interrompi_lavori_attivi(self, motivo: str) -> list[int]:
+        """Porta a «interrotto» ogni conversione ancora attiva. Da usare solo quando si è SICURI che nessun processo la
+        sta eseguendo (project.blocco). I capitoli già fatti restano."""
+        with self._scrittura() as con:
+            ids = [r[0] for r in con.execute(f"SELECT id FROM lavoro WHERE stato IN ({_elenco_sql(STATI_LAVORO_ATTIVI)})")]
+            for i in ids:
+                con.execute("UPDATE lavoro SET stato = 'interrotto', errore = ? WHERE id = ?", (_taglia(motivo), i))
+        return ids
+
     def interrompi_orfani(self, scadenza_s: float) -> list[int]:
         """Una conversione attiva senza battito da più di `scadenza_s` secondi (il processo è morto, l'app è stata
         chiusa) passa a «interrotto»; i capitoli già fatti restano. Restituisce gli id interrotti."""
