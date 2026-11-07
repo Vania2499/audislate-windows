@@ -141,7 +141,7 @@ MD = ("## Titolo\n\nUn **testo** con [un link](http://esempio.it) e `codice`, To
 
 
 def test_markdown_diventa_testo():
-    p = prepara_capitolo(cap(MD, origine="md:righe 1-12"))
+    p = prepara_capitolo(cap(MD, origine="md:righe 1-12", titolo="Altro"))
     assert p.paragrafi == ["Titolo.", "Un testo con un link e codice, Tom & Jerry.", "voce uno", "voce due.",
                            "Ultimo paragrafo."]
     r = p.rapporto.contatori

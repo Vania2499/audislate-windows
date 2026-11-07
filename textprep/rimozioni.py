@@ -6,10 +6,12 @@ un solo indizio.
 from __future__ import annotations
 
 import re
+import unicodedata
 
 from .modelli import Rapporto, Rimozione
 
-REGOLE = ("separatori", "pagina", "indice_puntinato", "isbn", "legale", "bibliografia", "richiami_nota")
+REGOLE = ("separatori", "pagina", "indice_puntinato", "isbn", "legale", "bibliografia", "richiami_nota",
+          "titolo_ripetuto")
 # Ogni regola può essere disattivata (Opzioni.regole_disattive). Registro dei falsi positivi trovati sui libri reali:
 # «©» e «[1]» dentro frasi di un manuale (corretti sopra).
 
@@ -136,10 +138,25 @@ def _regola_per_paragrafo(p: str) -> str:
     return ""
 
 
-def rimuovi_prudente(paragrafi: list[str], rapporto: Rapporto, disattive: frozenset[str] = frozenset()) -> list[str]:
+def _chiave(s: str) -> str:
+    """Solo lettere e cifre, minuscole: maiuscole, punteggiatura e spazi non contano."""
+    return "".join(ch for ch in unicodedata.normalize("NFC", s).casefold() if ch.isalnum())
+
+
+def _titolo_ripetuto(paragrafi: list[str], titolo: str) -> bool:
+    """Il primo paragrafo è il titolo del capitolo (l'estrattore lo lascia nel testo e il titolo parlato si legge a
+    parte). Solo se restano altri paragrafi: un capitolo fatto del solo titolo si tiene."""
+    chiave = _chiave(titolo)
+    return bool(chiave) and len(paragrafi) > 1 and _chiave(paragrafi[0]) == chiave
+
+
+def rimuovi_prudente(paragrafi: list[str], rapporto: Rapporto, disattive: frozenset[str] = frozenset(),
+                     titolo: str = "") -> list[str]:
     """Restituisce i paragrafi senza il materiale estraneo; ciò che si toglie va in `rapporto.rimossi`."""
     prima = "".join(paragrafi)
     togli = _elenchi_di_voci(paragrafi, "bibliografia" not in disattive)
+    if "titolo_ripetuto" not in disattive and _titolo_ripetuto(paragrafi, titolo):
+        togli[0] = "titolo_ripetuto"
     for i, p in enumerate(paragrafi):
         if i not in togli:
             regola = _regola_per_paragrafo(p)

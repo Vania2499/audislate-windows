@@ -60,7 +60,7 @@ def prepara_capitolo(c: Chapter, opzioni: Opzioni | None = None) -> PreparedChap
         if not paragrafi:
             letto, motivo = False, "Capitolo senza testo"
         else:
-            paragrafi = rimuovi_prudente(paragrafi, rapporto, opzioni.regole_disattive)
+            paragrafi = rimuovi_prudente(paragrafi, rapporto, opzioni.regole_disattive, c.titolo)
             if not paragrafi:
                 letto, motivo = False, "Dopo le rimozioni non resta testo"
             else:

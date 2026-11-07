@@ -252,3 +252,48 @@ def test_nella_pipeline_le_regole_disattivate_non_agiscono():
     c = Chapter("Capitolo", f"Frase [1].\n\n* * *\n\n{NARRATIVA}", 0, "txt:x")
     p = prepara_capitolo(c, Opzioni(regole_disattive=frozenset({"separatori", "richiami_nota", "cardinali", "residui"})))
     assert p.paragrafi == ["Frase [1].", "* * *", NARRATIVA]
+
+
+# ---------- titolo ripetuto come primo paragrafo ----------
+
+def _con_titolo(titolo, *paragrafi, disattive=frozenset()):
+    r = Rapporto()
+    return rimuovi_prudente(list(paragrafi), r, disattive, titolo), r
+
+
+@pytest.mark.parametrize("titolo, primo", [
+    ("Capitolo 1", "Capitolo 1"), ("Capitolo 1", "CAPITOLO 1."), ("Il vecchio", "  Il  vecchio "),
+    ("L'arrivo", "L’arrivo!"),
+])
+def test_titolo_ripetuto_come_primo_paragrafo_si_toglie(titolo, primo):
+    out, r = _con_titolo(titolo, primo, NARRATIVA)
+    assert out == [NARRATIVA]
+    assert [(x.regola, x.testo) for x in r.rimossi] == [("titolo_ripetuto", primo)]
+    assert r.contatori["rim_titolo_ripetuto"] == 1
+
+
+def test_titolo_ripetuto_non_tocca_i_casi_dubbi():
+    assert _con_titolo("Capitolo 1", "Capitolo 1")[0] == ["Capitolo 1"]  # resta solo il titolo: si tiene
+    assert _con_titolo("L'arrivo", "Capitolo 1 – L'arrivo", NARRATIVA)[0] == ["Capitolo 1 – L'arrivo", NARRATIVA]
+    assert _con_titolo("Capitolo 1", NARRATIVA, "Capitolo 1")[0] == [NARRATIVA, "Capitolo 1"]  # non è il primo
+    frase = "Capitolo 1 si apre con una lunga descrizione."
+    assert _con_titolo("Capitolo 1", frase, NARRATIVA)[0] == [frase, NARRATIVA]
+    assert _con_titolo("", "Capitolo 1", NARRATIVA)[0] == ["Capitolo 1", NARRATIVA]
+    assert _con_titolo("...", "...", NARRATIVA)[0] == ["...", NARRATIVA]  # titolo senza lettere né cifre
+
+
+def test_titolo_ripetuto_si_disattiva():
+    p = ["Il vecchio", NARRATIVA]
+    assert "titolo_ripetuto" in REGOLE
+    assert _con_titolo("Il vecchio", *p, disattive=frozenset({"titolo_ripetuto"}))[0] == p
+
+
+def test_titolo_ripetuto_nel_capitolo_preparato():
+    c = Chapter(titolo="Il vecchio", testo=f"Il vecchio\n\n{NARRATIVA}", ordine=1, origine="epub:a.xhtml")
+    p = prepara_capitolo(c)
+    assert len(p.paragrafi) == 1 and not p.paragrafi[0].startswith("Il vecchio")
+    assert p.titolo_parlato.startswith("Il vecchio")
+    assert p.rapporto.contatori["rim_titolo_ripetuto"] == 1
+    assert prepara_capitolo(c, Opzioni(regole_disattive=frozenset({"titolo_ripetuto"}))).paragrafi[0] == "Il vecchio."
+    sotto = Chapter(titolo="Il vecchio", testo=f"Capitolo 1\n\n{NARRATIVA}", ordine=1, origine="txt:1")
+    assert prepara_capitolo(sotto).paragrafi[0] == "Capitolo uno."  # il titolo vero sta sotto «Capitolo N»: non si tocca
