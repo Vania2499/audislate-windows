@@ -239,7 +239,7 @@ def test_trattini_ripetibile():
 
 
 def test_regole_conosciute():
-    assert REGOLE == ("virgolette", "apostrofi", "trattini", "puntini", "parentesi", "spazi", "punto")
+    assert REGOLE == ("virgolette", "apostrofo_caporale", "apostrofi", "trattini", "puntini", "parentesi", "spazi", "punto")
 
 
 # ---------- puntini (regola 3) ----------
@@ -577,3 +577,62 @@ def test_titolo_con_solo_un_romano_resta_cosi_limite_noto():
 def test_i_conti_del_testo_non_includono_il_titolo():
     p = tit("Capitolo XIV")
     assert not [k for k in p.rapporto.contatori if k.startswith(("num_", "abb_", "pun_"))]
+
+
+# ---------- apostrofo seguito da caporale ----------
+
+@pytest.mark.parametrize("prima, dopo", [
+    ("Parlò dell'« egemonia » di allora.", "Parlò dell'egemonia di allora."),
+    ("Parlò dell'«egemonia» di allora.", "Parlò dell'egemonia di allora."),
+    ("Parlò dell’« egemonia culturale », di allora.", "Parlò dell'egemonia culturale, di allora."),
+    ("Parlò dell’“egemonia” di allora.", "Parlò dell'egemonia di allora."),
+    ("L'« egemonia »", "L'egemonia"),
+    ("Parlò dell'«egemonia». Poi uscì.", "Parlò dell'egemonia. Poi uscì."),
+    ("Disse «l'« egemonia » è finita» e uscì.", "Disse «l'egemonia è finita» e uscì."),  # dentro un'altra citazione
+])
+def test_apostrofo_seguito_da_caporale_si_toglie(prima, dopo):
+    r = Rapporto()
+    assert normalizza_punteggiatura([prima], r)[0] == dopo
+    assert r.contatori["pun_apostrofo_caporale"] == 1
+    assert r.car_tolti == non_spazi(prima) - non_spazi(dopo)
+
+
+@pytest.mark.parametrize("testo", [
+    "Parlò di « egemonia » di allora.",                    # apertura dopo spazio: citazione normale
+    "Parlò dell'« egemonia « interna » » di allora.",      # altre virgolette dentro
+    "Parlò dell'« egemonia di allora.",                    # senza chiusura
+    "Parlò dell'« » di allora.",                           # vuota
+    "Disse '« ciao » a tutti.",                            # l'apostrofo non segue una lettera
+])
+def test_apostrofo_caporale_casi_lasciati(testo):
+    r = Rapporto()
+    out = normalizza_punteggiatura([testo], r, disattive={"apostrofi", "spazi"})[0]
+    assert "pun_apostrofo_caporale" not in r.contatori
+    assert out.count("«") >= 1
+
+
+def test_apostrofo_caporale_con_citazione_su_due_paragrafi_si_lascia():
+    r = Rapporto()
+    out = normalizza_punteggiatura(["Parlò dell'« egemonia", "culturale » di allora."], r)
+    assert "pun_apostrofo_caporale" not in r.contatori
+    assert out[0].count("«") == 1
+
+
+def test_apostrofo_caporale_si_disattiva():
+    assert "apostrofo_caporale" in REGOLE
+    r = Rapporto()
+    out = normalizza_punteggiatura(["Parlò dell'« egemonia » di allora."], r, disattive={"apostrofo_caporale"})[0]
+    assert out == "Parlò dell'« egemonia» di allora."  # limite noto di 2e: lo spazio dopo una « attaccata a una lettera resta
+    assert "pun_apostrofo_caporale" not in r.contatori and "pun_apostrofo_caporale_lasciate" not in r.contatori
+
+
+def test_apostrofo_caporale_lasciata_si_conta():
+    r = Rapporto()
+    normalizza_punteggiatura(["Parlò dell'« egemonia « interna » » di allora."], r)
+    assert r.contatori["pun_apostrofo_caporale_lasciate"] == 1
+
+
+def test_apostrofo_caporale_due_coppie_nello_stesso_paragrafo():
+    r = Rapporto()
+    out = normalizza_punteggiatura(["Dell'« egemonia » e dell'« idea » insieme."], r)[0]
+    assert out == "Dell'egemonia e dell'idea insieme." and r.contatori["pun_apostrofo_caporale"] == 2
