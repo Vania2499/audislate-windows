@@ -1,0 +1,368 @@
+"""Test del passo 4a: stato del libro in SQLite (nessun processo, nessun motore)."""
+import sqlite3
+
+import pytest
+
+from extractors.modelli import Book, Chapter
+from project import (Configurazione, LavoroGiaAttivo, Progetto, ProgettoCorrotto, ProgettoGiaEsistente,
+                     ProgettoNonTrovato, StatoNonValido, VersioneNonSupportata, CapitoloSconosciuto,
+                     ImpostazioneProgettoNonValida, percorso_capitolo, percorso_spezzone)
+from project.db import MAX_MESSAGGIO, VERSIONE_FORMATO
+from textprep import prepara_libro
+
+PAR1 = "Era una sera d'autunno e la città dormiva già. Lui camminava lungo il fiume."
+PAR2 = "Pensava a ciò che era accaduto molti anni prima, e non riusciva a prendere sonno."
+SEGRETO = "FRASE-RISERVATA-DEL-LIBRO"  # non deve mai comparire nei messaggi d'errore
+
+
+def libro_preparato():
+    capitoli = [
+        Chapter("Copertina", "Immagine", 0, "epub:c.xhtml", tipo="copertina"),
+        Chapter("Il vecchio", f"Il vecchio\n\n{PAR1}\n\n{PAR2}", 1, "epub:a.xhtml"),
+        Chapter("Il fiume", f"{PAR2}\n\n{PAR1}", 2, "epub:b.xhtml"),
+        Chapter("Vuoto", "", 3, "epub:v.xhtml"),
+        Chapter("La fine", f"{PAR1}", 4, "epub:f.xhtml"),
+    ]
+    return prepara_libro(Book("Libro di prova", "Autrice", "it", capitoli=capitoli))
+
+
+@pytest.fixture
+def progetto(tmp_path):
+    p = Progetto.crea(tmp_path / "p", libro_preparato(), Configurazione("kokoro_if_sara"), ora=orologio())
+    yield p
+    p.chiudi()
+
+
+def orologio(inizio=1000.0):
+    stato = {"t": inizio}
+
+    def ora():
+        stato["t"] += 1.0
+        return stato["t"]
+
+    ora.stato = stato
+    return ora
+
+
+def scrivi(p, rel, contenuto=b"RIFF"):
+    f = p.percorso(rel)
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_bytes(contenuto)
+
+
+def fai_spezzone(p, ordine, indice, durata=1.5, impronta="aa", lavoro=0.8):
+    rel = percorso_spezzone(ordine, indice)
+    scrivi(p, rel)
+    p.segna_spezzone(ordine, indice, rel, durata, impronta, lavoro)
+
+
+def fai_tutto(p, ordine, impronta="aa"):
+    for s in p.spezzoni(ordine):
+        fai_spezzone(p, ordine, s.indice, impronta=impronta)
+
+
+# ---------- creazione ----------
+
+def test_crea_salva_libro_capitoli_e_spezzoni(progetto):
+    lib = progetto.libro()
+    assert (lib.titolo, lib.autore, lib.lingua, lib.motore) == ("Libro di prova", "Autrice", "it", "kokoro")
+    assert lib.configurazione == Configurazione("kokoro_if_sara")
+    stati = {c.ordine: (c.stato, c.motivo) for c in progetto.capitoli()}
+    assert stati[0][0] == "escluso" and "copertina" in stati[0][1]
+    assert stati[3] == ("escluso", "Capitolo senza testo")
+    assert [stati[i][0] for i in (1, 2, 4)] == ["da_fare"] * 3
+    s = progetto.spezzoni(1)
+    assert s[0].ruolo == "titolo" and s[0].indice == 0 and s[0].paragrafo == -1
+    assert [x.indice for x in s] == list(range(len(s))) and all(x.ruolo == "testo" for x in s[1:])
+    assert progetto.capitolo(1).spezzoni_totali == len(s)
+    assert progetto.capitolo(1).caratteri_totali == sum(len(x.testo) for x in s)
+    assert s[-1].pausa_dopo_s == 0.0 and s[0].pausa_dopo_s == 1.0
+
+
+def test_pause_calcolate_come_nel_motore(progetto):
+    s = progetto.spezzoni(1)
+    for x in s[1:-1]:
+        assert x.pausa_dopo_s == (0.70 if x.fine_paragrafo else 0.25)
+    assert progetto.spezzoni(4)[-1].pausa_dopo_s == 0.0
+
+
+def test_senza_titolo_parlato_non_si_inserisce_il_titolo(tmp_path):
+    p = Progetto.crea(tmp_path / "p", libro_preparato(), Configurazione("kokoro_if_sara", leggi_titolo=False))
+    with p:
+        assert all(x.ruolo == "testo" for x in p.spezzoni(1)) and p.spezzoni(1)[0].indice == 0
+
+
+def test_voce_sconosciuta_e_cartella_occupata(tmp_path):
+    with pytest.raises(ImpostazioneProgettoNonValida, match="Voce sconosciuta"):
+        Progetto.crea(tmp_path / "p", libro_preparato(), Configurazione("non_esiste"))
+    assert not (tmp_path / "p" / "stato.sqlite").exists()
+    Progetto.crea(tmp_path / "q", libro_preparato(), Configurazione("piper_paola")).chiudi()
+    with pytest.raises(ProgettoGiaEsistente):
+        Progetto.crea(tmp_path / "q", libro_preparato(), Configurazione("piper_paola"))
+
+
+def test_motore_deriva_dalla_voce(tmp_path):
+    with Progetto.crea(tmp_path / "p", libro_preparato(), Configurazione("piper_paola")) as p:
+        assert p.libro().motore == "piper"
+
+
+def test_riapri_ritrova_tutto(tmp_path):
+    p = Progetto.crea(tmp_path / "p", libro_preparato(), Configurazione("kokoro_if_sara", disattive_adattamento=("puntini",), thread=3))
+    fai_spezzone(p, 1, 0)
+    p.chiudi()
+    with Progetto.apri(tmp_path / "p") as q:
+        assert q.libro().configurazione == Configurazione("kokoro_if_sara", disattive_adattamento=("puntini",), thread=3)
+        assert q.capitolo(1).stato == "in_corso" and q.spezzoni(1)[0].file == percorso_spezzone(1, 0)
+
+
+def test_apri_errori_chiari(tmp_path):
+    with pytest.raises(ProgettoNonTrovato):
+        Progetto.apri(tmp_path / "nulla")
+    Progetto.crea(tmp_path / "p", libro_preparato(), Configurazione("kokoro_if_sara")).chiudi()
+    con = sqlite3.connect(tmp_path / "p" / "stato.sqlite")
+    con.execute(f"PRAGMA user_version = {VERSIONE_FORMATO + 1}")
+    con.close()
+    with pytest.raises(VersioneNonSupportata, match="più nuova"):
+        Progetto.apri(tmp_path / "p")
+    (tmp_path / "x").mkdir()
+    (tmp_path / "x" / "stato.sqlite").write_bytes(b"questo non e un database sqlite" * 20)
+    with pytest.raises(ProgettoCorrotto):
+        Progetto.apri(tmp_path / "x")
+
+
+# ---------- spezzoni e capitoli ----------
+
+def test_segna_spezzone_porta_il_capitolo_in_corso_e_si_riconosce(progetto):
+    fai_spezzone(progetto, 1, 0, impronta="abc")
+    assert progetto.capitolo(1).stato == "in_corso"
+    assert progetto.spezzone_valido(1, 0, "abc")
+    assert not progetto.spezzone_valido(1, 0, "diversa")          # impronta cambiata: non si riusa
+    assert not progetto.spezzone_valido(1, 1, "abc")              # non ancora fatto
+    progetto.percorso(percorso_spezzone(1, 0)).unlink()
+    assert not progetto.spezzone_valido(1, 0, "abc")              # file sparito: non si riusa
+
+
+def test_segna_spezzone_rifiuta_dati_sbagliati(progetto):
+    with pytest.raises(StatoNonValido, match="non esiste"):
+        progetto.segna_spezzone(1, 0, percorso_spezzone(1, 0), 1.0, "a", 0.5)   # il file non c'è
+    scrivi(progetto, percorso_spezzone(1, 0))
+    with pytest.raises(StatoNonValido):
+        progetto.segna_spezzone(1, 99, percorso_spezzone(1, 0), 1.0, "a", 0.5)  # indice inesistente
+    with pytest.raises(ImpostazioneProgettoNonValida):
+        progetto.segna_spezzone(1, 0, percorso_spezzone(1, 0), 0.0, "a", 0.5)
+    with pytest.raises(StatoNonValido, match="escluso"):
+        progetto.segna_spezzone(0, 0, percorso_spezzone(1, 0), 1.0, "a", 0.5)
+    with pytest.raises(CapitoloSconosciuto):
+        progetto.segna_spezzone(77, 0, percorso_spezzone(1, 0), 1.0, "a", 0.5)
+    assert progetto.capitolo(1).stato == "da_fare"                              # niente è cambiato
+
+
+@pytest.mark.parametrize("percorso", ["../fuori.wav", "/assoluto.wav", "C:/x/y.wav", "a/../../b.wav", "\\unc\\x", ""])
+def test_percorsi_fuori_dal_progetto_rifiutati(progetto, percorso):
+    with pytest.raises(ImpostazioneProgettoNonValida, match="relativo"):
+        progetto.segna_spezzone(1, 0, percorso, 1.0, "a", 0.5)
+    with pytest.raises(ImpostazioneProgettoNonValida, match="relativo"):
+        progetto.completa_capitolo(1, percorso, 1.0)
+
+
+def test_completa_capitolo_solo_con_tutti_gli_spezzoni(progetto):
+    fai_spezzone(progetto, 1, 0)
+    scrivi(progetto, percorso_capitolo(1))
+    with pytest.raises(StatoNonValido, match="mancano"):
+        progetto.completa_capitolo(1, percorso_capitolo(1), 10.0)
+    assert progetto.capitolo(1).stato == "in_corso"
+    fai_tutto(progetto, 1)
+    progetto.completa_capitolo(1, percorso_capitolo(1), 12.5)
+    c = progetto.capitolo(1)
+    assert (c.stato, c.file, c.durata_s) == ("completato", percorso_capitolo(1), 12.5)
+    assert c.lavoro_s == pytest.approx(0.8 * c.spezzoni_totali)
+    with pytest.raises(StatoNonValido, match="completato"):
+        progetto.completa_capitolo(1, percorso_capitolo(1), 12.5)
+    with pytest.raises(StatoNonValido, match="completato"):
+        fai_spezzone(progetto, 1, 0)
+
+
+def test_completa_capitolo_senza_file(progetto):
+    fai_tutto(progetto, 4)
+    with pytest.raises(StatoNonValido, match="non esiste"):
+        progetto.completa_capitolo(4, percorso_capitolo(4), 5.0)
+
+
+def test_errore_resta_con_gli_spezzoni_gia_fatti_e_si_ritenta(progetto):
+    fai_spezzone(progetto, 1, 0)
+    progetto.segna_errore(1, f"Lo spezzone 3 di 9 ({SEGRETO}) non è stato sintetizzato. " + "x" * 400)
+    c = progetto.capitolo(1)
+    assert c.stato == "errore" and len(c.errore) <= MAX_MESSAGGIO
+    assert progetto.spezzone_valido(1, 0, "aa")                      # il lavoro fatto non si perde
+    assert 1 in progetto.prossimi(5)                                   # un capitolo in errore si ritenta
+    fai_spezzone(progetto, 1, 1)                                       # registrare uno spezzone toglie l'errore
+    assert progetto.capitolo(1).stato == "in_corso" and progetto.capitolo(1).errore == ""
+    with pytest.raises(StatoNonValido):
+        progetto.segna_errore(0, "no")
+
+
+def test_invalida_spezzone_cancella_il_file(progetto):
+    fai_spezzone(progetto, 1, 0)
+    progetto.invalida_spezzone(1, 0)
+    s = progetto.spezzoni(1)[0]
+    assert s.file is None and s.impronta is None and not progetto.percorso(percorso_spezzone(1, 0)).exists()
+    with pytest.raises(StatoNonValido):
+        progetto.invalida_spezzone(1, 99)
+
+
+def test_azzera_capitolo_cancella_audio_e_riporta_a_da_fare(progetto):
+    fai_tutto(progetto, 1)
+    scrivi(progetto, percorso_capitolo(1))
+    progetto.completa_capitolo(1, percorso_capitolo(1), 9.0)
+    fai_spezzone(progetto, 2, 0)
+    progetto.azzera_capitolo(1)
+    c = progetto.capitolo(1)
+    assert (c.stato, c.file, c.durata_s, c.lavoro_s) == ("da_fare", None, None, None)
+    assert all(s.file is None for s in progetto.spezzoni(1))
+    assert not progetto.percorso(percorso_capitolo(1)).exists() and not progetto.percorso("spezzoni/cap_0001").exists()
+    assert progetto.capitolo(2).stato == "in_corso" and progetto.percorso(percorso_spezzone(2, 0)).exists()  # gli altri no
+    with pytest.raises(StatoNonValido, match="escluso"):
+        progetto.azzera_capitolo(0)
+
+
+def test_prossimi_salta_completati_ed_esclusi(progetto):
+    assert progetto.prossimi(2) == [1, 2] and progetto.prossimi(10) == [1, 2, 4] and progetto.prossimi(0) == []
+    fai_tutto(progetto, 1)
+    scrivi(progetto, percorso_capitolo(1))
+    progetto.completa_capitolo(1, percorso_capitolo(1), 9.0)
+    assert progetto.prossimi(2) == [2, 4]
+    fai_spezzone(progetto, 2, 0)                                   # in_corso conta come da convertire
+    assert progetto.prossimi(1) == [2]
+    with pytest.raises(ImpostazioneProgettoNonValida):
+        progetto.prossimi(-1)
+
+
+# ---------- coerenza all'apertura ----------
+
+def test_verifica_coerenza_rifa_cio_che_manca(progetto):
+    fai_tutto(progetto, 1)
+    scrivi(progetto, percorso_capitolo(1))
+    progetto.completa_capitolo(1, percorso_capitolo(1), 9.0)
+    fai_spezzone(progetto, 2, 0)
+    fai_spezzone(progetto, 2, 1)
+    assert progetto.verifica_coerenza() == []                       # tutto in ordine: non cambia niente
+    progetto.percorso(percorso_capitolo(1)).unlink()                # capitolo finito sparito
+    progetto.percorso(percorso_spezzone(2, 1)).unlink()             # uno spezzone sparito
+    assert progetto.verifica_coerenza() == [1, 2]
+    assert progetto.capitolo(1).stato == "in_corso" and progetto.capitolo(1).file is None  # gli spezzoni ci sono ancora
+    assert progetto.capitolo(2).stato == "in_corso"                 # lo spezzone 0 c'è
+    assert progetto.spezzone_valido(2, 0, "aa") and not progetto.spezzone_valido(2, 1, "aa")
+    progetto.percorso(percorso_spezzone(2, 0)).unlink()
+    assert progetto.verifica_coerenza() == [2] and progetto.capitolo(2).stato == "da_fare"
+
+
+# ---------- lavori ----------
+
+def test_un_solo_lavoro_attivo(progetto):
+    i = progetto.nuovo_lavoro([1, 2])
+    assert progetto.lavoro(i).capitoli == (1, 2) and progetto.lavoro(i).stato == "in_attesa"
+    assert progetto.lavoro_attivo().id == i
+    with pytest.raises(LavoroGiaAttivo):
+        progetto.nuovo_lavoro([4])
+    progetto.aggiorna_lavoro(i, "in_corso", pid=4242)
+    progetto.aggiorna_lavoro(i, "in_pausa")
+    progetto.aggiorna_lavoro(i, "in_corso")
+    assert progetto.lavoro(i).pid == 4242 and progetto.lavoro(i).battito is not None
+    progetto.aggiorna_lavoro(i, "completato")
+    assert progetto.lavoro_attivo() is None
+    with pytest.raises(StatoNonValido, match="non cambia più"):
+        progetto.aggiorna_lavoro(i, "in_corso")
+    j = progetto.nuovo_lavoro([4])                                   # finito il primo, se ne può fare un altro
+    assert j != i
+
+
+def test_lavoro_rifiuta_elenchi_e_stati_sbagliati(progetto):
+    for brutto in ([], [1, 1]):
+        with pytest.raises(ImpostazioneProgettoNonValida):
+            progetto.nuovo_lavoro(brutto)
+    with pytest.raises(StatoNonValido, match="escluso"):
+        progetto.nuovo_lavoro([1, 3])
+    with pytest.raises(CapitoloSconosciuto):
+        progetto.nuovo_lavoro([55])
+    assert progetto.lavoro_attivo() is None                          # nessun lavoro a metà
+    i = progetto.nuovo_lavoro([1])
+    with pytest.raises(ImpostazioneProgettoNonValida):
+        progetto.aggiorna_lavoro(i, "boh")
+    with pytest.raises(StatoNonValido):
+        progetto.lavoro(999)
+
+
+def test_lavoro_con_capitolo_completato_rifiutato(progetto):
+    fai_tutto(progetto, 1)
+    scrivi(progetto, percorso_capitolo(1))
+    progetto.completa_capitolo(1, percorso_capitolo(1), 9.0)
+    with pytest.raises(StatoNonValido, match="completato"):
+        progetto.nuovo_lavoro([1])
+
+
+def test_interrompi_orfani_solo_senza_battito_recente(tmp_path):
+    ora = orologio()
+    with Progetto.crea(tmp_path / "p", libro_preparato(), Configurazione("kokoro_if_sara"), ora=ora) as p:
+        i = p.nuovo_lavoro([1])
+        p.aggiorna_lavoro(i, "in_corso", pid=1)
+        ora.stato["t"] += 5
+        assert p.interrompi_orfani(30) == [] and p.lavoro(i).stato == "in_corso"   # battito recente
+        p.battito(i)
+        ora.stato["t"] += 100
+        assert p.interrompi_orfani(30) == [i]
+        assert p.lavoro(i).stato == "interrotto" and p.lavoro_attivo() is None
+        p.nuovo_lavoro([1])                                            # dopo un'interruzione si riparte
+        p.battito(i)                                                   # il battito di un lavoro finito non fa niente
+        assert p.lavoro(i).stato == "interrotto"
+
+
+def test_lavoro_in_attesa_senza_battito_si_misura_dalla_creazione(tmp_path):
+    ora = orologio()
+    with Progetto.crea(tmp_path / "p", libro_preparato(), Configurazione("kokoro_if_sara"), ora=ora) as p:
+        i = p.nuovo_lavoro([1])
+        ora.stato["t"] += 100
+        assert p.interrompi_orfani(30) == [i]
+
+
+# ---------- sicurezza dei dati ----------
+
+def test_due_connessioni_leggono_e_scrivono_insieme(tmp_path):
+    a = Progetto.crea(tmp_path / "p", libro_preparato(), Configurazione("kokoro_if_sara"))
+    b = Progetto.apri(tmp_path / "p")
+    try:
+        fai_spezzone(a, 1, 0)
+        assert b.capitolo(1).stato == "in_corso"                       # l'interfaccia vede subito ciò che scrive il processo
+        i = b.nuovo_lavoro([1])
+        with pytest.raises(LavoroGiaAttivo):
+            a.nuovo_lavoro([2])
+        a.aggiorna_lavoro(i, "annullato")
+        assert b.lavoro_attivo() is None
+    finally:
+        a.chiudi()
+        b.chiudi()
+
+
+def test_errori_senza_testo_del_libro(tmp_path):
+    capitoli = [Chapter("Uno", f"{SEGRETO} è una frase abbastanza lunga per un capitolo vero.", 1, "txt:1")]
+    p = Progetto.crea(tmp_path / "p", prepara_libro(Book("T", capitoli=capitoli)), Configurazione("kokoro_if_sara"))
+    with p:
+        fai_spezzone(p, 1, 0)
+        messaggi = []
+        for chiamata in (lambda: p.capitolo(99), lambda: p.segna_spezzone(1, 77, percorso_spezzone(1, 0), 1.0, "a", 0.5),
+                         lambda: p.completa_capitolo(1, percorso_capitolo(1), 1.0), lambda: p.azzera_capitolo(99),
+                         lambda: p.nuovo_lavoro([99]), lambda: p.segna_spezzone(1, 0, "../x", 1.0, "a", 0.5)):
+            with pytest.raises(Exception) as e:
+                chiamata()
+            messaggi.append(str(e.value))
+        assert messaggi and not any(SEGRETO in m for m in messaggi)
+
+
+def test_crea_fallita_non_lascia_un_progetto_a_meta(tmp_path, monkeypatch):
+    def rotto(self, c, configurazione, t):
+        raise RuntimeError("guasto")
+    monkeypatch.setattr(Progetto, "_inserisci_capitolo", rotto)
+    with pytest.raises(RuntimeError):
+        Progetto.crea(tmp_path / "p", libro_preparato(), Configurazione("kokoro_if_sara"))
+    assert not list((tmp_path / "p").glob("stato.sqlite*"))
+    monkeypatch.undo()
+    Progetto.crea(tmp_path / "p", libro_preparato(), Configurazione("kokoro_if_sara")).chiudi()  # e si può riprovare

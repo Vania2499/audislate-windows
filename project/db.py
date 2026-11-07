@@ -1,0 +1,523 @@
+"""Fase 4a: stato del libro in SQLite.
+
+Una cartella di progetto contiene `stato.sqlite`, `spezzoni/cap_NNNN/NNNNNN.wav` (audio di ogni spezzone, Fase 4b) e
+`capitoli/cap_NNNN.wav` (capitolo finito). Il testo degli spezzoni sta nel database: riprendere non dipende dal file
+sorgente né dalla versione di textprep. Il database è sul computer dell'utente; i messaggi di errore e i log non
+contengono mai testo del libro.
+
+Tabelle:
+- libro: una sola riga (titolo, autore, lingua, motore, voce, configurazione).
+- capitolo: stato da_fare | in_corso | completato | errore | escluso, contatori, file finito.
+- spezzone: l'elenco completo di ciò che il motore deve dire (titolo parlato compreso, indice 0) con la pausa dopo;
+  quando è sintetizzato: file, durata, impronta (SHA-256 di ciò che ha prodotto l'audio, calcolata dalla Fase 4b),
+  secondi di lavoro.
+- lavoro: una conversione richiesta (elenco di capitoli), con stato, pid e battito. Uno solo può essere attivo.
+
+Tutte le scritture sono transazioni brevi (BEGIN IMMEDIATE); il database è in modalità WAL, così l'interfaccia legge
+mentre il processo di elaborazione scrive.
+"""
+from __future__ import annotations
+
+import json
+import os
+import sqlite3
+import time
+from contextlib import contextmanager
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Callable, Iterator
+
+from engines.capitolo import PAUSA_PARAGRAFO_S, PAUSA_SPEZZONE_S, PAUSA_TITOLO_S
+from engines.errori import ImpostazioneNonValida
+from engines.modelli import trova_voce
+from textprep.modelli import PreparedBook
+
+from .errori import (CapitoloSconosciuto, ImpostazioneProgettoNonValida, LavoroGiaAttivo, ProgettoCorrotto,
+                     ProgettoGiaEsistente, ProgettoNonTrovato, StatoNonValido, VersioneNonSupportata)
+
+VERSIONE_FORMATO = 1
+FILE_STATO = "stato.sqlite"
+
+STATI_CAPITOLO = ("da_fare", "in_corso", "completato", "errore", "escluso")
+STATI_LAVORO = ("in_attesa", "in_corso", "in_pausa", "completato", "annullato", "errore", "interrotto")
+STATI_LAVORO_ATTIVI = ("in_attesa", "in_corso", "in_pausa")
+MAX_MESSAGGIO = 300  # caratteri: un messaggio d'errore più lungo si taglia
+
+
+def _elenco_sql(valori: tuple[str, ...]) -> str:
+    return ", ".join(f"'{v}'" for v in valori)
+
+
+_SCHEMA = f"""
+CREATE TABLE libro (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    titolo TEXT NOT NULL, autore TEXT NOT NULL, lingua TEXT NOT NULL,
+    motore TEXT NOT NULL, voce TEXT NOT NULL, configurazione TEXT NOT NULL,
+    creato_il REAL NOT NULL
+);
+CREATE TABLE capitolo (
+    ordine INTEGER PRIMARY KEY,
+    titolo TEXT NOT NULL,
+    stato TEXT NOT NULL CHECK (stato IN ({_elenco_sql(STATI_CAPITOLO)})),
+    motivo TEXT NOT NULL DEFAULT '',
+    spezzoni_totali INTEGER NOT NULL DEFAULT 0,
+    caratteri_totali INTEGER NOT NULL DEFAULT 0,
+    file TEXT,
+    durata_s REAL,
+    lavoro_s REAL,
+    errore TEXT NOT NULL DEFAULT '',
+    aggiornato_il REAL NOT NULL
+);
+CREATE TABLE spezzone (
+    capitolo INTEGER NOT NULL REFERENCES capitolo(ordine) ON DELETE CASCADE,
+    indice INTEGER NOT NULL,
+    ruolo TEXT NOT NULL CHECK (ruolo IN ('titolo', 'testo')),
+    testo TEXT NOT NULL,
+    paragrafo INTEGER NOT NULL,
+    fine_paragrafo INTEGER NOT NULL,
+    pausa_dopo_s REAL NOT NULL,
+    file TEXT,
+    durata_s REAL,
+    impronta TEXT,
+    lavoro_s REAL,
+    PRIMARY KEY (capitolo, indice)
+);
+CREATE TABLE lavoro (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    creato_il REAL NOT NULL,
+    stato TEXT NOT NULL CHECK (stato IN ({_elenco_sql(STATI_LAVORO)})),
+    capitoli TEXT NOT NULL,
+    pid INTEGER,
+    battito REAL,
+    errore TEXT NOT NULL DEFAULT ''
+);
+CREATE UNIQUE INDEX un_solo_lavoro_attivo ON lavoro((1)) WHERE stato IN ({_elenco_sql(STATI_LAVORO_ATTIVI)});
+"""
+
+_COLONNE_CAPITOLO = ("ordine, titolo, stato, motivo, spezzoni_totali, caratteri_totali, file, durata_s, lavoro_s, errore")
+_COLONNE_LAVORO = "id, stato, capitoli, pid, battito, errore"
+_AZZERA_SPEZZONE = "file = NULL, durata_s = NULL, impronta = NULL, lavoro_s = NULL"
+_AZZERA_CAPITOLO = "file = NULL, durata_s = NULL, lavoro_s = NULL"
+
+
+@dataclass(frozen=True)
+class Configurazione:
+    """Ciò che cambia l'audio e quindi deve restare uguale per riprendere (la voce decide anche il motore)."""
+    voce: str
+    leggi_titolo: bool = True
+    disattive_adattamento: tuple[str, ...] = ()
+    thread: int | None = None  # None = predefinito del motore
+    provider: str = "cpu"
+
+    def a_json(self) -> str:
+        return json.dumps({"voce": self.voce, "leggi_titolo": self.leggi_titolo,
+                           "disattive_adattamento": sorted(self.disattive_adattamento), "thread": self.thread,
+                           "provider": self.provider}, sort_keys=True)
+
+    @classmethod
+    def da_json(cls, testo: str) -> "Configurazione":
+        d = json.loads(testo)
+        return cls(d["voce"], d["leggi_titolo"], tuple(d["disattive_adattamento"]), d["thread"], d["provider"])
+
+
+@dataclass(frozen=True)
+class RigaLibro:
+    titolo: str
+    autore: str
+    lingua: str
+    motore: str
+    configurazione: Configurazione
+
+
+@dataclass(frozen=True)
+class RigaCapitolo:
+    ordine: int
+    titolo: str
+    stato: str
+    motivo: str
+    spezzoni_totali: int
+    caratteri_totali: int
+    file: str | None
+    durata_s: float | None
+    lavoro_s: float | None
+    errore: str
+
+
+@dataclass(frozen=True)
+class RigaSpezzone:
+    capitolo: int
+    indice: int
+    ruolo: str
+    testo: str
+    paragrafo: int
+    fine_paragrafo: bool
+    pausa_dopo_s: float
+    file: str | None
+    durata_s: float | None
+    impronta: str | None
+    lavoro_s: float | None
+
+
+@dataclass(frozen=True)
+class RigaLavoro:
+    id: int
+    stato: str
+    capitoli: tuple[int, ...]
+    pid: int | None
+    battito: float | None
+    errore: str
+
+
+def _riga_lavoro(r: tuple) -> RigaLavoro:
+    return RigaLavoro(r[0], r[1], tuple(json.loads(r[2])), r[3], r[4], r[5])
+
+
+def cartella_progetti() -> Path:
+    """%LOCALAPPDATA%\\Audislate\\progetti (nessun percorso personale nel codice)."""
+    base = os.environ.get("LOCALAPPDATA")
+    return (Path(base) if base else Path.home() / "AppData" / "Local") / "Audislate" / "progetti"
+
+
+def percorso_spezzone(capitolo: int, indice: int) -> str:
+    """Percorso relativo alla cartella del progetto."""
+    return f"spezzoni/cap_{capitolo:04d}/{indice:06d}.wav"
+
+
+def percorso_capitolo(capitolo: int) -> str:
+    return f"capitoli/cap_{capitolo:04d}.wav"
+
+
+def _relativo_sicuro(percorso: str) -> str:
+    """Solo percorsi relativi dentro la cartella del progetto: niente assoluti, niente «..»."""
+    p = Path(percorso)
+    if not percorso or p.is_absolute() or p.drive or ".." in p.parts or percorso.startswith(("/", "\\")):
+        raise ImpostazioneProgettoNonValida("Il percorso del file deve essere relativo alla cartella del progetto.")
+    return percorso.replace("\\", "/")
+
+
+def _taglia(messaggio: str) -> str:
+    messaggio = " ".join(messaggio.split())
+    return messaggio if len(messaggio) <= MAX_MESSAGGIO else messaggio[:MAX_MESSAGGIO - 1] + "…"
+
+
+def _connetti(percorso: Path) -> sqlite3.Connection:
+    con = sqlite3.connect(percorso, isolation_level=None, timeout=5.0)  # transazioni a mano (BEGIN IMMEDIATE)
+    con.execute("PRAGMA journal_mode = WAL")
+    con.execute("PRAGMA synchronous = NORMAL")
+    con.execute("PRAGMA foreign_keys = ON")
+    con.execute("PRAGMA busy_timeout = 5000")
+    return con
+
+
+class Progetto:
+    """Un libro in corso di conversione. Ogni processo apre il proprio oggetto (non si condivide fra thread)."""
+
+    def __init__(self, cartella: Path, con: sqlite3.Connection, ora: Callable[[], float]):
+        self.cartella = cartella
+        self._con = con
+        self._ora = ora
+
+    # ---------------------------------------------------------------- creare e aprire
+
+    @classmethod
+    def crea(cls, cartella: str | Path, libro: PreparedBook, configurazione: Configurazione, *,
+             ora: Callable[[], float] = time.time) -> "Progetto":
+        cartella = Path(cartella)
+        try:
+            modello, _ = trova_voce(configurazione.voce)
+        except ImpostazioneNonValida as e:
+            raise ImpostazioneProgettoNonValida(str(e)) from None
+        if (cartella / FILE_STATO).exists():
+            raise ProgettoGiaEsistente()
+        cartella.mkdir(parents=True, exist_ok=True)
+        (cartella / "spezzoni").mkdir(exist_ok=True)
+        (cartella / "capitoli").mkdir(exist_ok=True)
+        con = _connetti(cartella / FILE_STATO)
+        p = cls(cartella, con, ora)
+        try:
+            con.executescript(_SCHEMA)
+            con.execute(f"PRAGMA user_version = {VERSIONE_FORMATO}")
+            with p._scrittura():
+                t = ora()
+                con.execute("INSERT INTO libro VALUES (1, ?, ?, ?, ?, ?, ?, ?)",
+                            (libro.titolo, libro.autore, libro.lingua, modello.motore, configurazione.voce,
+                             configurazione.a_json(), t))
+                for c in libro.capitoli:
+                    p._inserisci_capitolo(c, configurazione, t)
+        except BaseException:
+            con.close()
+            for suffisso in ("", "-wal", "-shm"):
+                (cartella / (FILE_STATO + suffisso)).unlink(missing_ok=True)
+            raise
+        return p
+
+    def _inserisci_capitolo(self, c, configurazione: Configurazione, t: float) -> None:
+        elementi: list[tuple[str, str, int, bool]] = []  # (ruolo, testo, paragrafo, fine_paragrafo)
+        if c.letto and c.spezzoni:
+            if configurazione.leggi_titolo and c.titolo_parlato.strip():
+                elementi.append(("titolo", c.titolo_parlato, -1, False))
+            elementi += [("testo", s.testo, s.paragrafo, s.fine_paragrafo) for s in c.spezzoni]
+        if not elementi:
+            motivo = c.motivo_esclusione if not c.letto else "Capitolo senza testo"
+            self._con.execute("INSERT INTO capitolo (ordine, titolo, stato, motivo, aggiornato_il) "
+                              "VALUES (?, ?, 'escluso', ?, ?)", (c.ordine, c.titolo, _taglia(motivo), t))
+            return
+        self._con.execute(
+            "INSERT INTO capitolo (ordine, titolo, stato, spezzoni_totali, caratteri_totali, aggiornato_il) "
+            "VALUES (?, ?, 'da_fare', ?, ?, ?)", (c.ordine, c.titolo, len(elementi), sum(len(e[1]) for e in elementi), t))
+        ultimo = len(elementi) - 1
+        for indice, (ruolo, testo, paragrafo, fine) in enumerate(elementi):
+            if indice == ultimo:
+                pausa = 0.0
+            elif ruolo == "titolo":
+                pausa = PAUSA_TITOLO_S
+            else:
+                pausa = PAUSA_PARAGRAFO_S if fine else PAUSA_SPEZZONE_S
+            self._con.execute(
+                "INSERT INTO spezzone (capitolo, indice, ruolo, testo, paragrafo, fine_paragrafo, pausa_dopo_s) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?)", (c.ordine, indice, ruolo, testo, paragrafo, int(fine), pausa))
+
+    @classmethod
+    def apri(cls, cartella: str | Path, *, ora: Callable[[], float] = time.time) -> "Progetto":
+        cartella = Path(cartella)
+        if not (cartella / FILE_STATO).is_file():
+            raise ProgettoNonTrovato()
+        con = None
+        try:
+            con = _connetti(cartella / FILE_STATO)
+            versione = con.execute("PRAGMA user_version").fetchone()[0]
+            if versione > VERSIONE_FORMATO:
+                raise VersioneNonSupportata(versione, VERSIONE_FORMATO)
+            if versione != VERSIONE_FORMATO or con.execute("SELECT COUNT(*) FROM libro").fetchone()[0] != 1:
+                raise ProgettoCorrotto("formato non riconosciuto")
+        except sqlite3.DatabaseError as e:
+            if con is not None:
+                con.close()
+            raise ProgettoCorrotto(type(e).__name__) from None
+        except BaseException:
+            if con is not None:
+                con.close()
+            raise
+        return cls(cartella, con, ora)
+
+    def chiudi(self) -> None:
+        self._con.close()
+
+    def __enter__(self) -> "Progetto":
+        return self
+
+    def __exit__(self, *exc) -> None:
+        self.chiudi()
+
+    # ---------------------------------------------------------------- transazioni e percorsi
+
+    @contextmanager
+    def _scrittura(self) -> Iterator[sqlite3.Connection]:
+        self._con.execute("BEGIN IMMEDIATE")
+        try:
+            yield self._con
+        except BaseException:
+            self._con.execute("ROLLBACK")
+            raise
+        else:
+            self._con.execute("COMMIT")
+
+    def percorso(self, relativo: str) -> Path:
+        return self.cartella / _relativo_sicuro(relativo)
+
+    # ---------------------------------------------------------------- lettura
+
+    def libro(self) -> RigaLibro:
+        r = self._con.execute("SELECT titolo, autore, lingua, motore, configurazione FROM libro").fetchone()
+        return RigaLibro(r[0], r[1], r[2], r[3], Configurazione.da_json(r[4]))
+
+    def capitoli(self) -> list[RigaCapitolo]:
+        return [RigaCapitolo(*r) for r in self._con.execute(
+            f"SELECT {_COLONNE_CAPITOLO} FROM capitolo ORDER BY ordine")]
+
+    def capitolo(self, ordine: int) -> RigaCapitolo:
+        r = self._con.execute(f"SELECT {_COLONNE_CAPITOLO} FROM capitolo WHERE ordine = ?", (ordine,)).fetchone()
+        if r is None:
+            raise CapitoloSconosciuto(ordine)
+        return RigaCapitolo(*r)
+
+    def spezzoni(self, ordine: int) -> list[RigaSpezzone]:
+        self.capitolo(ordine)
+        return [RigaSpezzone(r[0], r[1], r[2], r[3], r[4], bool(r[5]), r[6], r[7], r[8], r[9], r[10])
+                for r in self._con.execute(
+                    "SELECT capitolo, indice, ruolo, testo, paragrafo, fine_paragrafo, pausa_dopo_s, file, durata_s, "
+                    "impronta, lavoro_s FROM spezzone WHERE capitolo = ? ORDER BY indice", (ordine,))]
+
+    def prossimi(self, n: int) -> list[int]:
+        """Ordini dei primi `n` capitoli ancora da convertire (da_fare, in_corso o in errore da ritentare), in ordine.
+        Completati ed esclusi non contano."""
+        if n < 0:
+            raise ImpostazioneProgettoNonValida("Il numero di capitoli non può essere negativo.")
+        return [r[0] for r in self._con.execute(
+            "SELECT ordine FROM capitolo WHERE stato IN ('da_fare', 'in_corso', 'errore') ORDER BY ordine LIMIT ?", (n,))]
+
+    def spezzone_valido(self, ordine: int, indice: int, impronta: str) -> bool:
+        """Lo spezzone è già sintetizzato con questa impronta e il suo file esiste: si può riusare."""
+        r = self._con.execute("SELECT file, impronta FROM spezzone WHERE capitolo = ? AND indice = ?",
+                              (ordine, indice)).fetchone()
+        return bool(r and r[0] and r[1] == impronta and self.percorso(r[0]).is_file())
+
+    # ---------------------------------------------------------------- scrittura sui capitoli
+
+    def segna_spezzone(self, ordine: int, indice: int, file: str, durata_s: float, impronta: str,
+                       lavoro_s: float) -> None:
+        """Registra uno spezzone sintetizzato (da chiamare dopo la rinomina atomica del file) e porta il capitolo
+        a in_corso."""
+        file = _relativo_sicuro(file)
+        if not self.percorso(file).is_file():
+            raise StatoNonValido(f"Il file dello spezzone {indice} del capitolo {ordine} non esiste.")
+        if durata_s <= 0 or lavoro_s < 0 or not impronta:
+            raise ImpostazioneProgettoNonValida("Durata, tempo di lavoro e impronta dello spezzone non sono validi.")
+        with self._scrittura() as con:
+            cap = self.capitolo(ordine)
+            if cap.stato not in ("da_fare", "in_corso", "errore"):
+                raise StatoNonValido(f"Il capitolo {ordine} è «{cap.stato}»: non si registrano spezzoni.")
+            cur = con.execute("UPDATE spezzone SET file = ?, durata_s = ?, impronta = ?, lavoro_s = ? "
+                              "WHERE capitolo = ? AND indice = ?", (file, durata_s, impronta, lavoro_s, ordine, indice))
+            if cur.rowcount != 1:
+                raise StatoNonValido(f"Lo spezzone {indice} del capitolo {ordine} non esiste.")
+            con.execute("UPDATE capitolo SET stato = 'in_corso', errore = '', aggiornato_il = ? WHERE ordine = ?",
+                        (self._ora(), ordine))
+
+    def invalida_spezzone(self, ordine: int, indice: int) -> None:
+        """Dimentica l'audio di uno spezzone (impronta diversa o file mancante). Cancella il file se c'è."""
+        with self._scrittura() as con:
+            r = con.execute("SELECT file FROM spezzone WHERE capitolo = ? AND indice = ?", (ordine, indice)).fetchone()
+            if r is None:
+                raise StatoNonValido(f"Lo spezzone {indice} del capitolo {ordine} non esiste.")
+            con.execute(f"UPDATE spezzone SET {_AZZERA_SPEZZONE} WHERE capitolo = ? AND indice = ?", (ordine, indice))
+        if r[0]:
+            self.percorso(r[0]).unlink(missing_ok=True)
+
+    def completa_capitolo(self, ordine: int, file: str, durata_s: float) -> None:
+        """Il WAV del capitolo è scritto (rinomina già fatta) e tutti gli spezzoni hanno il loro audio."""
+        file = _relativo_sicuro(file)
+        if not self.percorso(file).is_file():
+            raise StatoNonValido(f"Il file del capitolo {ordine} non esiste.")
+        with self._scrittura() as con:
+            cap = self.capitolo(ordine)
+            if cap.stato not in ("da_fare", "in_corso", "errore"):
+                raise StatoNonValido(f"Il capitolo {ordine} è «{cap.stato}»: non si può completare.")
+            mancanti, lavoro = con.execute("SELECT COUNT(*) - COUNT(file), COALESCE(SUM(lavoro_s), 0) FROM spezzone "
+                                           "WHERE capitolo = ?", (ordine,)).fetchone()
+            if mancanti:
+                raise StatoNonValido(f"Al capitolo {ordine} mancano {mancanti} spezzoni: non si può completare.")
+            con.execute("UPDATE capitolo SET stato = 'completato', file = ?, durata_s = ?, lavoro_s = ?, errore = '', "
+                        "aggiornato_il = ? WHERE ordine = ?", (file, durata_s, lavoro, self._ora(), ordine))
+
+    def segna_errore(self, ordine: int, messaggio: str) -> None:
+        """Il capitolo si è fermato per un errore: gli spezzoni già fatti restano, il messaggio è senza testo."""
+        with self._scrittura() as con:
+            cap = self.capitolo(ordine)
+            if cap.stato in ("completato", "escluso"):
+                raise StatoNonValido(f"Il capitolo {ordine} è «{cap.stato}»: non può andare in errore.")
+            con.execute("UPDATE capitolo SET stato = 'errore', errore = ?, aggiornato_il = ? WHERE ordine = ?",
+                        (_taglia(messaggio), self._ora(), ordine))
+
+    def azzera_capitolo(self, ordine: int) -> None:
+        """Annullamento di un capitolo: cancella gli spezzoni sintetizzati e il file finito e lo riporta a da_fare.
+        Un capitolo escluso non si azzera: StatoNonValido."""
+        with self._scrittura() as con:
+            cap = self.capitolo(ordine)
+            if cap.stato == "escluso":
+                raise StatoNonValido(f"Il capitolo {ordine} è escluso: non c'è niente da azzerare.")
+            file = [r[0] for r in con.execute(
+                "SELECT file FROM spezzone WHERE capitolo = ? AND file IS NOT NULL", (ordine,))]
+            if cap.file:
+                file.append(cap.file)
+            con.execute(f"UPDATE spezzone SET {_AZZERA_SPEZZONE} WHERE capitolo = ?", (ordine,))
+            con.execute(f"UPDATE capitolo SET stato = 'da_fare', {_AZZERA_CAPITOLO}, errore = '', aggiornato_il = ? "
+                        "WHERE ordine = ?", (self._ora(), ordine))
+        for f in file:
+            self.percorso(f).unlink(missing_ok=True)
+        try:
+            self.percorso(f"spezzoni/cap_{ordine:04d}").rmdir()
+        except OSError:
+            pass  # cartella non vuota o già assente: niente da fare
+
+    def verifica_coerenza(self) -> list[int]:
+        """Da chiamare all'apertura: un capitolo «completato» il cui file non c'è più torna a da_fare (si rifà); uno
+        spezzone il cui file non c'è più torna da sintetizzare. Restituisce gli ordini dei capitoli toccati."""
+        toccati: set[int] = set()
+        with self._scrittura() as con:
+            for ordine, file in con.execute("SELECT ordine, file FROM capitolo WHERE stato = 'completato'").fetchall():
+                if not file or not self.percorso(file).is_file():
+                    con.execute(f"UPDATE capitolo SET stato = 'da_fare', {_AZZERA_CAPITOLO}, aggiornato_il = ? "
+                                "WHERE ordine = ?", (self._ora(), ordine))
+                    toccati.add(ordine)
+            for ordine, indice, file in con.execute(
+                    "SELECT capitolo, indice, file FROM spezzone WHERE file IS NOT NULL").fetchall():
+                if not self.percorso(file).is_file():
+                    con.execute(f"UPDATE spezzone SET {_AZZERA_SPEZZONE} WHERE capitolo = ? AND indice = ?",
+                                (ordine, indice))
+                    toccati.add(ordine)
+            for ordine in toccati:
+                con.execute(
+                    "UPDATE capitolo SET stato = CASE WHEN EXISTS "
+                    "(SELECT 1 FROM spezzone WHERE capitolo = ? AND file IS NOT NULL) THEN 'in_corso' ELSE 'da_fare' END "
+                    "WHERE ordine = ? AND stato IN ('da_fare', 'in_corso')", (ordine, ordine))
+        return sorted(toccati)
+
+    # ---------------------------------------------------------------- lavori
+
+    def nuovo_lavoro(self, capitoli: list[int]) -> int:
+        """Registra una conversione richiesta. Solo una alla volta: se un'altra è attiva, LavoroGiaAttivo."""
+        if not capitoli or len(set(capitoli)) != len(capitoli):
+            raise ImpostazioneProgettoNonValida("L'elenco dei capitoli deve avere almeno un capitolo, senza ripetizioni.")
+        for ordine in capitoli:
+            cap = self.capitolo(ordine)
+            if cap.stato in ("completato", "escluso"):
+                raise StatoNonValido(f"Il capitolo {ordine} è «{cap.stato}»: non si converte.")
+        try:
+            with self._scrittura() as con:
+                cur = con.execute("INSERT INTO lavoro (creato_il, stato, capitoli) VALUES (?, 'in_attesa', ?)",
+                                  (self._ora(), json.dumps(list(capitoli))))
+                return cur.lastrowid
+        except sqlite3.IntegrityError:
+            raise LavoroGiaAttivo() from None
+
+    def lavoro(self, id_lavoro: int) -> RigaLavoro:
+        r = self._con.execute(f"SELECT {_COLONNE_LAVORO} FROM lavoro WHERE id = ?", (id_lavoro,)).fetchone()
+        if r is None:
+            raise StatoNonValido(f"La conversione {id_lavoro} non esiste.")
+        return _riga_lavoro(r)
+
+    def lavoro_attivo(self) -> RigaLavoro | None:
+        r = self._con.execute(f"SELECT {_COLONNE_LAVORO} FROM lavoro "
+                              f"WHERE stato IN ({_elenco_sql(STATI_LAVORO_ATTIVI)})").fetchone()
+        return _riga_lavoro(r) if r else None
+
+    def aggiorna_lavoro(self, id_lavoro: int, stato: str, *, pid: int | None = None, errore: str = "") -> None:
+        """Cambia lo stato di una conversione e fa il battito. Da uno stato finale non si torna indietro."""
+        if stato not in STATI_LAVORO:
+            raise ImpostazioneProgettoNonValida(f"Stato di conversione sconosciuto: «{stato}».")
+        with self._scrittura() as con:
+            attuale = self.lavoro(id_lavoro)
+            if attuale.stato not in STATI_LAVORO_ATTIVI:
+                raise StatoNonValido(f"La conversione {id_lavoro} è «{attuale.stato}»: non cambia più.")
+            con.execute("UPDATE lavoro SET stato = ?, pid = COALESCE(?, pid), battito = ?, errore = ? WHERE id = ?",
+                        (stato, pid, self._ora(), _taglia(errore), id_lavoro))
+
+    def battito(self, id_lavoro: int) -> None:
+        """Il processo dice di essere vivo."""
+        with self._scrittura() as con:
+            con.execute(f"UPDATE lavoro SET battito = ? WHERE id = ? AND stato IN ({_elenco_sql(STATI_LAVORO_ATTIVI)})",
+                        (self._ora(), id_lavoro))
+
+    def interrompi_orfani(self, scadenza_s: float) -> list[int]:
+        """Una conversione attiva senza battito da più di `scadenza_s` secondi (il processo è morto, l'app è stata
+        chiusa) passa a «interrotto»; i capitoli già fatti restano. Restituisce gli id interrotti."""
+        limite = self._ora() - scadenza_s
+        with self._scrittura() as con:
+            ids = [r[0] for r in con.execute(
+                f"SELECT id FROM lavoro WHERE stato IN ({_elenco_sql(STATI_LAVORO_ATTIVI)}) "
+                "AND COALESCE(battito, creato_il) < ?", (limite,))]
+            for i in ids:
+                con.execute("UPDATE lavoro SET stato = 'interrotto', errore = 'Il processo non rispondeva più' "
+                            "WHERE id = ?", (i,))
+        return ids
