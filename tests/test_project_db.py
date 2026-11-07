@@ -401,3 +401,37 @@ def test_spezzone_con_audio_vuoto_ha_durata_zero(progetto):
     scrivi(progetto, rel)
     progetto.segna_spezzone(1, 1, rel, 0.0, "firma", 0.01)           # sola punteggiatura: audio vuoto lecito
     assert progetto.spezzoni(1)[1].durata_s == 0.0 and progetto.spezzone_valido(1, 1, "firma")
+
+
+# ---------- passo 4c: avanzamento del lavoro ----------
+
+def test_aggiorna_avanzamento_e_battito(tmp_path):
+    ora = orologio()
+    with Progetto.crea(tmp_path / "p", libro_preparato(), Configurazione("kokoro_if_sara"), ora=ora) as p:
+        i = p.nuovo_lavoro([1, 2])
+        assert p.lavoro(i).capitolo_corrente is None and p.lavoro(i).alimentazione == ""
+        p.aggiorna_lavoro(i, "in_corso", pid=7)
+        b0 = p.lavoro(i).battito
+        p.aggiorna_avanzamento(i, capitolo_corrente=2, alimentazione="batteria")
+        r = p.lavoro(i)
+        assert (r.capitolo_corrente, r.alimentazione) == (2, "batteria") and r.battito > b0
+        p.aggiorna_avanzamento(i, alimentazione="rete")                      # il capitolo non cambia se non lo si dice
+        assert (p.lavoro(i).capitolo_corrente, p.lavoro(i).alimentazione) == (2, "rete")
+        p.aggiorna_lavoro(i, "completato")
+        p.aggiorna_avanzamento(i, 1, "batteria")                             # un lavoro finito non si tocca
+        assert (p.lavoro(i).capitolo_corrente, p.lavoro(i).alimentazione) == (2, "rete")
+
+
+def test_avanzamento_capitolo_conta_l_impronta_anche_dopo_la_liberazione(progetto):
+    assert progetto.avanzamento_capitolo(1) == (0, progetto.capitolo(1).spezzoni_totali)
+    fai_spezzone(progetto, 1, 0)
+    fai_spezzone(progetto, 1, 1)
+    assert progetto.avanzamento_capitolo(1)[0] == 2
+    fai_tutto(progetto, 1)
+    scrivi(progetto, percorso_capitolo(1))
+    progetto.completa_capitolo(1, percorso_capitolo(1), 9.0)
+    progetto.libera_spezzoni(1)
+    totale = progetto.capitolo(1).spezzoni_totali
+    assert progetto.avanzamento_capitolo(1) == (totale, totale)              # file liberati, ma il lavoro fatto si vede
+    with pytest.raises(CapitoloSconosciuto):
+        progetto.avanzamento_capitolo(99)

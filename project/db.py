@@ -89,13 +89,15 @@ CREATE TABLE lavoro (
     capitoli TEXT NOT NULL,
     pid INTEGER,
     battito REAL,
-    errore TEXT NOT NULL DEFAULT ''
+    errore TEXT NOT NULL DEFAULT '',
+    capitolo_corrente INTEGER,
+    alimentazione TEXT NOT NULL DEFAULT ''
 );
 CREATE UNIQUE INDEX un_solo_lavoro_attivo ON lavoro((1)) WHERE stato IN ({_elenco_sql(STATI_LAVORO_ATTIVI)});
 """
 
 _COLONNE_CAPITOLO = ("ordine, titolo, stato, motivo, spezzoni_totali, caratteri_totali, file, durata_s, lavoro_s, errore")
-_COLONNE_LAVORO = "id, stato, capitoli, pid, battito, errore"
+_COLONNE_LAVORO = "id, stato, capitoli, pid, battito, errore, capitolo_corrente, alimentazione"
 _AZZERA_SPEZZONE = "file = NULL, durata_s = NULL, impronta = NULL, lavoro_s = NULL"
 _AZZERA_CAPITOLO = "file = NULL, durata_s = NULL, lavoro_s = NULL"
 
@@ -166,10 +168,12 @@ class RigaLavoro:
     pid: int | None
     battito: float | None
     errore: str
+    capitolo_corrente: int | None = None
+    alimentazione: str = ""  # «rete», «batteria» o «sconosciuta» (project.energia)
 
 
 def _riga_lavoro(r: tuple) -> RigaLavoro:
-    return RigaLavoro(r[0], r[1], tuple(json.loads(r[2])), r[3], r[4], r[5])
+    return RigaLavoro(r[0], r[1], tuple(json.loads(r[2])), r[3], r[4], r[5], r[6], r[7])
 
 
 def cartella_progetti() -> Path:
@@ -519,6 +523,23 @@ class Progetto:
                 raise StatoNonValido(f"La conversione {id_lavoro} è «{attuale.stato}»: non cambia più.")
             con.execute("UPDATE lavoro SET stato = ?, pid = COALESCE(?, pid), battito = ?, errore = ? WHERE id = ?",
                         (stato, pid, self._ora(), _taglia(errore), id_lavoro))
+
+    def aggiorna_avanzamento(self, id_lavoro: int, capitolo_corrente: int | None = None,
+                             alimentazione: str | None = None) -> None:
+        """Il capitolo su cui lavora il processo e l'alimentazione del computer; fa anche il battito."""
+        with self._scrittura() as con:
+            con.execute("UPDATE lavoro SET capitolo_corrente = COALESCE(?, capitolo_corrente), "
+                        "alimentazione = COALESCE(?, alimentazione), battito = ? WHERE id = ? "
+                        f"AND stato IN ({_elenco_sql(STATI_LAVORO_ATTIVI)})",
+                        (capitolo_corrente, alimentazione, self._ora(), id_lavoro))
+
+    def avanzamento_capitolo(self, ordine: int) -> tuple[int, int]:
+        """(spezzoni fatti, spezzoni totali). Si conta l'impronta, non il file: resta anche dopo che i file di un
+        capitolo finito sono stati liberati."""
+        self.capitolo(ordine)
+        fatti, totale = self._con.execute("SELECT COUNT(impronta), COUNT(*) FROM spezzone WHERE capitolo = ?",
+                                          (ordine,)).fetchone()
+        return fatti, totale
 
     def battito(self, id_lavoro: int) -> None:
         """Il processo dice di essere vivo."""
