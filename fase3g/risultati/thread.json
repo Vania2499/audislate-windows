@@ -1,0 +1,247 @@
+{
+  "cpu_logiche": 8,
+  "capitolo_spezzoni": 8,
+  "capitolo_caratteri": 1564,
+  "prove": [
+    {
+      "motore": "Piper (Paola)",
+      "thread": 1,
+      "caricamento_s": 1.25,
+      "lavoro_s": [
+        9.44,
+        9.24,
+        9.52
+      ],
+      "durata_s": [
+        80.13,
+        80.33,
+        80.72
+      ],
+      "rtf": [
+        0.118,
+        0.115,
+        0.118
+      ],
+      "rtf_mediana": 0.118,
+      "batteria_prima": "2",
+      "batteria_dopo": "2",
+      "valida": true
+    },
+    {
+      "motore": "Piper (Paola)",
+      "thread": 2,
+      "caricamento_s": 1.11,
+      "lavoro_s": [
+        6.97,
+        6.9,
+        6.99
+      ],
+      "durata_s": [
+        80.13,
+        80.33,
+        80.72
+      ],
+      "rtf": [
+        0.087,
+        0.086,
+        0.087
+      ],
+      "rtf_mediana": 0.087,
+      "batteria_prima": "2",
+      "batteria_dopo": "2",
+      "valida": true
+    },
+    {
+      "motore": "Piper (Paola)",
+      "thread": 3,
+      "caricamento_s": 1.07,
+      "lavoro_s": [
+        6.4,
+        6.15,
+        6.3
+      ],
+      "durata_s": [
+        80.13,
+        80.33,
+        80.72
+      ],
+      "rtf": [
+        0.08,
+        0.077,
+        0.078
+      ],
+      "rtf_mediana": 0.078,
+      "batteria_prima": "2",
+      "batteria_dopo": "2",
+      "valida": true
+    },
+    {
+      "motore": "Piper (Paola)",
+      "thread": 4,
+      "caricamento_s": 1.14,
+      "lavoro_s": [
+        5.92,
+        5.91,
+        6.02
+      ],
+      "durata_s": [
+        80.13,
+        80.33,
+        80.72
+      ],
+      "rtf": [
+        0.074,
+        0.074,
+        0.075
+      ],
+      "rtf_mediana": 0.074,
+      "batteria_prima": "2",
+      "batteria_dopo": "2",
+      "valida": true
+    },
+    {
+      "motore": "Kokoro (Sara, Nicola)",
+      "thread": 1,
+      "caricamento_s": 2.06,
+      "lavoro_s": [
+        85.97,
+        85.39,
+        86.06
+      ],
+      "durata_s": [
+        93.91,
+        94.02,
+        94.02
+      ],
+      "rtf": [
+        0.915,
+        0.908,
+        0.915
+      ],
+      "rtf_mediana": 0.915,
+      "batteria_prima": "2",
+      "batteria_dopo": "2",
+      "valida": true
+    },
+    {
+      "motore": "Kokoro (Sara, Nicola)",
+      "thread": 2,
+      "caricamento_s": 2.09,
+      "lavoro_s": [
+        63.45,
+        63.75,
+        61.67
+      ],
+      "durata_s": [
+        93.91,
+        94.02,
+        94.02
+      ],
+      "rtf": [
+        0.676,
+        0.678,
+        0.656
+      ],
+      "rtf_mediana": 0.676,
+      "batteria_prima": "2",
+      "batteria_dopo": "2",
+      "valida": true
+    },
+    {
+      "motore": "Kokoro (Sara, Nicola)",
+      "thread": 3,
+      "caricamento_s": 2.01,
+      "lavoro_s": [
+        53.03,
+        54.19,
+        55.1
+      ],
+      "durata_s": [
+        93.91,
+        94.02,
+        94.02
+      ],
+      "rtf": [
+        0.565,
+        0.576,
+        0.586
+      ],
+      "rtf_mediana": 0.576,
+      "batteria_prima": "2",
+      "batteria_dopo": "2",
+      "valida": true
+    },
+    {
+      "motore": "Kokoro (Sara, Nicola)",
+      "thread": 4,
+      "caricamento_s": 2.28,
+      "lavoro_s": [
+        52.52,
+        52.91,
+        52.26
+      ],
+      "durata_s": [
+        93.91,
+        94.02,
+        94.02
+      ],
+      "rtf": [
+        0.559,
+        0.563,
+        0.556
+      ],
+      "rtf_mediana": 0.559,
+      "batteria_prima": "2",
+      "batteria_dopo": "2",
+      "valida": true
+    },
+    {
+      "motore": "Kokoro (Sara, Nicola)",
+      "thread": 6,
+      "caricamento_s": 2.15,
+      "lavoro_s": [
+        48.03,
+        48.01,
+        48.0
+      ],
+      "durata_s": [
+        93.91,
+        94.02,
+        94.02
+      ],
+      "rtf": [
+        0.511,
+        0.511,
+        0.511
+      ],
+      "rtf_mediana": 0.511,
+      "batteria_prima": "2",
+      "batteria_dopo": "2",
+      "valida": true
+    },
+    {
+      "motore": "Kokoro (Sara, Nicola)",
+      "thread": 8,
+      "caricamento_s": 2.07,
+      "lavoro_s": [
+        44.5,
+        45.32,
+        45.12
+      ],
+      "durata_s": [
+        93.91,
+        94.02,
+        94.02
+      ],
+      "rtf": [
+        0.474,
+        0.482,
+        0.48
+      ],
+      "rtf_mediana": 0.48,
+      "batteria_prima": "2",
+      "batteria_dopo": "2",
+      "valida": true
+    }
+  ]
+}

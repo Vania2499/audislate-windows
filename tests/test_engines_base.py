@@ -111,6 +111,17 @@ def test_thread_predefiniti_e_scelti(tmp_path):
     assert MotoreFinto(c, Impostazioni(thread=1)).thread == 1
 
 
+def test_thread_predefiniti_non_superano_le_cpu(tmp_path, monkeypatch):
+    c = crea_cartella_modello(tmp_path)
+    monkeypatch.setattr("engines.base.os.cpu_count", lambda: 2)
+    assert MotoreFinto(c).thread == 2                                   # predefinito 3, ma la macchina ha 2 CPU
+    assert MotoreFinto(c, Impostazioni(thread=6)).thread == 6           # scelta dell'utente: si rispetta
+    monkeypatch.setattr("engines.base.os.cpu_count", lambda: None)      # numero ignoto
+    assert MotoreFinto(c).thread == 1
+    monkeypatch.setattr("engines.base.os.cpu_count", lambda: 16)
+    assert MotoreFinto(c).thread == 3
+
+
 # ---------- voci e sintesi ----------
 
 def test_voci_del_modello(motore):

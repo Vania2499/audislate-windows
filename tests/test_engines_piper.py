@@ -1,6 +1,7 @@
 """Test del passo 3c: motore Piper (voce Paola float32). Le prove con il modello vero si saltano se manca.
 
 Piper non è ripetibile (audio diverso a ogni sintesi): qui si controllano durata e assenza di errori, mai l'audio."""
+import os
 import pytest
 
 from engines import (CaricamentoFallito, Impostazioni, ImpostazioneNonValida, ModelloMancante, PIPER_PAOLA, PiperEngine,
@@ -15,7 +16,7 @@ FRASE = "Era una sera d'autunno e la città dormiva già, ma lui non riusciva a 
 
 def test_parametri_di_fase_0():
     assert (NOISE_SCALE, NOISE_SCALE_W) == (0.5, 0.6)
-    assert PiperEngine.THREAD_PREDEFINITI == 2 and PiperEngine.MODELLO is PIPER_PAOLA
+    assert PiperEngine.THREAD_PREDEFINITI == 4 and PiperEngine.MODELLO is PIPER_PAOLA
     assert "int8" not in PIPER_PAOLA.cartella
 
 
@@ -47,7 +48,7 @@ def test_caricamento_fallito_diventa_errore_chiaro(tmp_path):
 def test_carica_e_chiude(cartella_piper):
     m = PiperEngine(cartella_piper)
     m.carica()
-    assert m.caricato and m.thread == 2
+    assert m.caricato and m.thread == min(4, os.cpu_count())
     m.chiudi()
     assert not m.caricato
     with pytest.raises(Exception, match="non è caricato"):

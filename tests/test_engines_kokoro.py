@@ -2,6 +2,7 @@
 
 Kokoro non è ripetibile chiamata per chiamata (lo stato interno avanza): si controllano durata e assenza di errori, non
 l'uguaglianza dell'audio."""
+import os
 import numpy as np
 import pytest
 
@@ -37,7 +38,7 @@ def test_modello_mancante(tmp_path):
 def test_carica_e_chiude(cartella_kokoro):
     m = KokoroEngine(cartella_kokoro)
     m.carica()
-    assert m.caricato and m.thread == 4
+    assert m.caricato and m.thread == min(4, os.cpu_count())
     m.chiudi()
     assert not m.caricato
     with pytest.raises(Exception, match="non è caricato"):

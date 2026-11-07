@@ -12,6 +12,7 @@ separato).
 """
 from __future__ import annotations
 
+import os
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from pathlib import Path
@@ -68,7 +69,7 @@ class Impostazioni:
 
 class TtsEngine(ABC):
     MODELLO: DefinizioneModello  # definito dalle sottoclassi
-    THREAD_PREDEFINITI: int = 2  # le sottoclassi mettono il valore misurato in Fase 0
+    THREAD_PREDEFINITI: int = 2  # le sottoclassi mettono il valore misurato (Fase 0 e 3g)
 
     def __init__(self, cartella_modello: str | Path, impostazioni: Impostazioni | None = None):
         self.cartella_modello = Path(cartella_modello)
@@ -99,7 +100,9 @@ class TtsEngine(ABC):
 
     @property
     def thread(self) -> int:
-        return self.impostazioni.thread or self.THREAD_PREDEFINITI
+        if self.impostazioni.thread:  # scelta dell'utente: si rispetta
+            return self.impostazioni.thread
+        return max(1, min(self.THREAD_PREDEFINITI, os.cpu_count() or 1))  # il predefinito non supera le CPU logiche
 
     @property
     def caricato(self) -> bool:

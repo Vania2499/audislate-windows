@@ -22,7 +22,9 @@ LENGTH_SCALE = 1.0
 
 class PiperEngine(TtsEngine):
     MODELLO = PIPER_PAOLA
-    THREAD_PREDEFINITI = 2  # Fase 0: con 4 thread Piper è più lento (RTF 0,80 contro 0,40 con 1-2, int8)
+    # Fase 3g (float32, RTF su un capitolo): 1 thread 0,118, 2 0,087, 3 0,078, 4 0,074. Con l'int8 di Fase 0 4 thread erano
+    # più lenti (0,80 contro 0,40), ma l'int8 non si usa.
+    THREAD_PREDEFINITI = 4
 
     def _carica(self) -> None:
         import sherpa_onnx as so
