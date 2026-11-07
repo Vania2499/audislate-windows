@@ -4,7 +4,7 @@ La stima si basa sulla velocità MISURATA su questo computer: i secondi di lavor
 ultimi 20 spezzoni sintetizzati (almeno 40 caratteri ciascuno, quelli corti hanno un costo fisso che falserebbe il
 conto). La mediana regge a uno spezzone anomalo (per esempio rallentato da una sospensione del computer) e la finestra
 scorre: se si stacca il caricabatterie e i tempi raddoppiano, la stima si adegua dopo circa 20 spezzoni. Con meno di 5
-spezzoni misurati la stima è «iniziale»: parte da valori misurati su un altro computer (vedi INIZIALE) e va dichiarata
+spezzoni misurati la stima è «iniziale»: parte da valori misurati sul computer di sviluppo (vedi INIZIALE) e va dichiarata
 «non ancora misurata su questo computer».
 
 Non include il caricamento del modello (circa 2 s) né l'assemblaggio del capitolo; non prevede una sospensione del
@@ -26,10 +26,13 @@ FINESTRA = 20  # spezzoni recenti da cui si misura la velocità
 MIN_CARATTERI = 40  # sotto questa lunghezza uno spezzone non entra nella misura
 MIN_CAMPIONI = 5  # spezzoni misurati per passare da «iniziale» a «misurata»
 
-# Stima iniziale, da misure di un altro computer (CPU Intel i7-1165G7, 4 thread, a corrente): secondi di lavoro per
-# carattere = RTF × secondi di audio per carattere. Piper float32: 0,074 × 0,05 (Fase 3g e 3c). Kokoro: 0,559 × 0,0525
-# (Fase 3g e 3d). I secondi di audio per carattere sono quelli osservati in Fase 3 (circa 0,05 e 0,052-0,053).
-INIZIALE = {PIPER: (0.0037, 0.05), KOKORO: (0.0293, 0.0525)}  # motore: (lavoro, audio) per carattere
+# Stima iniziale, ricalibrata nel passo 4e sul computer di sviluppo (CPU Intel i7-1165G7, 4 thread, a corrente): lavoro di
+# sintesi misurato su un libro vero (6 capitoli, 16.068 caratteri, processo di conversione completo): Piper 68,4 s e Kokoro
+# 578,0 s, cioè 0,0043 e 0,0360 s per carattere. Prima di questa prova le costanti venivano dalla Fase 3 (RTF 0,074 e 0,559
+# per 0,05 e 0,0525 s di audio per carattere, un solo capitolo): sottostimavano di circa il 17-19%. Valgono per UN solo
+# libro e UN solo computer: con un testo molto diverso o un'altra CPU possono sbagliare ancora. I secondi di audio per
+# carattere (solo parlato) sono quelli osservati in Fase 3 e NON sono stati ricalibrati né verificati nel 4e.
+INIZIALE = {PIPER: (0.0043, 0.05), KOKORO: (0.0360, 0.0525)}  # motore: (lavoro, audio) per carattere
 FATTORE_BATTERIA = 2.0  # a batteria i tempi raddoppiano (misurato in Fase 2g, circa)
 
 NESSUNA, INIZIALE_LIVELLO, MISURATA = "nessuna", "iniziale", "misurata"
