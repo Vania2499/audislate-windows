@@ -12,6 +12,9 @@ Tabelle:
   quando è sintetizzato: file, durata, impronta (SHA-256 di ciò che ha prodotto l'audio, calcolata dalla Fase 4b),
   secondi di lavoro.
 - lavoro: una conversione richiesta (elenco di capitoli), con stato, pid e battito. Uno solo può essere attivo.
+- compresso: il M4A o Opus di un capitolo completato (file in `audio/`, byte, durata, normalizzazione, impronta).
+- m4b: il M4B del libro, una sola riga, ammesso solo a libro completo. Un file compresso obsoleto si segnala
+  (verifica_compressi) e si rifà solo dopo conferma: il database non cancella né rifà niente in silenzio.
 
 Tutte le scritture sono transazioni brevi (BEGIN IMMEDIATE); il database è in modalità WAL, così l'interfaccia legge
 mentre il processo di elaborazione scrive.
@@ -41,6 +44,7 @@ VERSIONE_FORMATO = 1
 FILE_STATO = "stato.sqlite"
 
 STATI_CAPITOLO = ("da_fare", "in_corso", "completato", "errore", "escluso")
+FORMATI_COMPRESSI = ("m4a", "opus")  # i file compressi di un capitolo; il M4B del libro ha la sua tabella
 STATI_LAVORO = ("in_attesa", "in_corso", "in_pausa", "completato", "annullato", "errore", "interrotto")
 STATI_LAVORO_ATTIVI = ("in_attesa", "in_corso", "in_pausa")
 MAX_MESSAGGIO = 300  # caratteri: un messaggio d'errore più lungo si taglia
@@ -98,6 +102,31 @@ CREATE TABLE lavoro (
     alimentazione TEXT NOT NULL DEFAULT ''
 );
 CREATE UNIQUE INDEX un_solo_lavoro_attivo ON lavoro((1)) WHERE stato IN ({_elenco_sql(STATI_LAVORO_ATTIVI)});
+CREATE TABLE compresso (
+    capitolo INTEGER NOT NULL REFERENCES capitolo(ordine) ON DELETE CASCADE,
+    formato TEXT NOT NULL CHECK (formato IN ({_elenco_sql(FORMATI_COMPRESSI)})),
+    file TEXT NOT NULL,
+    bitrate_kbps INTEGER NOT NULL,
+    byte INTEGER NOT NULL,
+    durata_s REAL NOT NULL,
+    normalizzato INTEGER NOT NULL DEFAULT 0,
+    lufs_dopo REAL,
+    impronta TEXT NOT NULL,
+    creato_il REAL NOT NULL,
+    PRIMARY KEY (capitolo, formato)
+);
+CREATE TABLE m4b (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    file TEXT NOT NULL,
+    bitrate_kbps INTEGER NOT NULL,
+    byte INTEGER NOT NULL,
+    durata_s REAL NOT NULL,
+    capitoli INTEGER NOT NULL,
+    normalizzato INTEGER NOT NULL DEFAULT 0,
+    lufs_dopo REAL,
+    impronta TEXT NOT NULL,
+    creato_il REAL NOT NULL
+);
 """
 
 _COLONNE_CAPITOLO = ("ordine, titolo, stato, motivo, spezzoni_totali, caratteri_totali, file, durata_s, lavoro_s, errore")
@@ -147,6 +176,41 @@ class RigaCapitolo:
     durata_s: float | None
     lavoro_s: float | None
     errore: str
+
+
+@dataclass(frozen=True)
+class RigaCompresso:
+    """Il file M4A o Opus di un capitolo. L'impronta (calcolata da project.compressione) riassume WAV, opzioni, tag e
+    copertina: se cambia, il file è obsoleto."""
+    capitolo: int
+    formato: str
+    file: str
+    bitrate_kbps: int
+    byte: int
+    durata_s: float
+    normalizzato: bool
+    lufs_dopo: float | None
+    impronta: str
+
+
+@dataclass(frozen=True)
+class RigaM4b:
+    file: str
+    bitrate_kbps: int
+    byte: int
+    durata_s: float
+    capitoli: int
+    normalizzato: bool
+    lufs_dopo: float | None
+    impronta: str
+
+
+@dataclass(frozen=True)
+class Obsoleto:
+    """Un file compresso da rifare, con il motivo in italiano. `capitolo` è None per il M4B, `formato` è «m4b» per lui."""
+    capitolo: int | None
+    formato: str
+    motivo: str
 
 
 @dataclass(frozen=True)
@@ -508,6 +572,9 @@ class Progetto:
                 "SELECT file FROM spezzone WHERE capitolo = ? AND file IS NOT NULL", (ordine,))]
             if cap.file:
                 file.append(cap.file)
+            # i file compressi derivano dal WAV che si cancella: vanno con lui (il M4B no: lo segnala verifica_compressi)
+            file += [r[0] for r in con.execute("SELECT file FROM compresso WHERE capitolo = ?", (ordine,))]
+            con.execute("DELETE FROM compresso WHERE capitolo = ?", (ordine,))
             con.execute(f"UPDATE spezzone SET {_AZZERA_SPEZZONE} WHERE capitolo = ?", (ordine,))
             con.execute(f"UPDATE capitolo SET stato = 'da_fare', {_AZZERA_CAPITOLO}, errore = '', aggiornato_il = ? "
                         "WHERE ordine = ?", (self._ora(), ordine))
@@ -540,6 +607,114 @@ class Progetto:
                     "(SELECT 1 FROM spezzone WHERE capitolo = ? AND file IS NOT NULL) THEN 'in_corso' ELSE 'da_fare' END "
                     "WHERE ordine = ? AND stato IN ('da_fare', 'in_corso')", (ordine, ordine))
         return sorted(toccati)
+
+    # ---------------------------------------------------------------- file compressi (Fase 5f)
+
+    def segna_compresso(self, ordine: int, formato: str, file: str, *, bitrate_kbps: int, byte: int, durata_s: float,
+                        impronta: str, normalizzato: bool = False, lufs_dopo: float | None = None) -> None:
+        """Registra il M4A o Opus di un capitolo (già scritto, rinomina fatta). Solo per un capitolo completato; un
+        file registrato prima per lo stesso capitolo e formato si sostituisce."""
+        if formato not in FORMATI_COMPRESSI:
+            raise ImpostazioneProgettoNonValida(f"Formato non valido: {formato}.")
+        file = _relativo_sicuro(file)
+        if not self.percorso(file).is_file():
+            raise StatoNonValido(f"Il file compresso del capitolo {ordine} non esiste.")
+        with self._scrittura() as con:
+            cap = self.capitolo(ordine)
+            if cap.stato != "completato":
+                raise StatoNonValido(f"Il capitolo {ordine} è «{cap.stato}»: si comprime solo un capitolo completato.")
+            con.execute("INSERT OR REPLACE INTO compresso (capitolo, formato, file, bitrate_kbps, byte, durata_s, "
+                        "normalizzato, lufs_dopo, impronta, creato_il) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                        (ordine, formato, file, bitrate_kbps, byte, durata_s, int(normalizzato), lufs_dopo, impronta,
+                         self._ora()))
+
+    @staticmethod
+    def _riga_compresso(r: tuple) -> RigaCompresso:
+        return RigaCompresso(r[0], r[1], r[2], r[3], r[4], r[5], bool(r[6]), r[7], r[8])
+
+    _COLONNE_COMPRESSO = "capitolo, formato, file, bitrate_kbps, byte, durata_s, normalizzato, lufs_dopo, impronta"
+
+    def compresso(self, ordine: int, formato: str) -> RigaCompresso | None:
+        r = self._con.execute(f"SELECT {self._COLONNE_COMPRESSO} FROM compresso WHERE capitolo = ? AND formato = ?",
+                              (ordine, formato)).fetchone()
+        return self._riga_compresso(r) if r else None
+
+    def compressi(self, formato: str | None = None) -> list[RigaCompresso]:
+        if formato is None:
+            righe = self._con.execute(f"SELECT {self._COLONNE_COMPRESSO} FROM compresso ORDER BY capitolo, formato")
+        else:
+            righe = self._con.execute(f"SELECT {self._COLONNE_COMPRESSO} FROM compresso WHERE formato = ? "
+                                      "ORDER BY capitolo", (formato,))
+        return [self._riga_compresso(r) for r in righe.fetchall()]
+
+    def compresso_valido(self, ordine: int, formato: str, impronta: str) -> bool:
+        """Vero solo se c'è la riga, l'impronta è uguale e il file esiste ancora."""
+        riga = self.compresso(ordine, formato)
+        return bool(riga and riga.impronta == impronta and self.percorso(riga.file).is_file())
+
+    def elimina_compresso(self, ordine: int, formato: str) -> None:
+        """Toglie riga e file (per rifarlo, dopo la conferma dell'utente). Se non c'è, non fa niente."""
+        with self._scrittura() as con:
+            r = con.execute("SELECT file FROM compresso WHERE capitolo = ? AND formato = ?", (ordine, formato)).fetchone()
+            con.execute("DELETE FROM compresso WHERE capitolo = ? AND formato = ?", (ordine, formato))
+        if r:
+            self.percorso(r[0]).unlink(missing_ok=True)
+
+    def segna_m4b(self, file: str, *, bitrate_kbps: int, byte: int, durata_s: float, capitoli: int, impronta: str,
+                  normalizzato: bool = False, lufs_dopo: float | None = None) -> None:
+        """Registra il M4B del libro (già scritto). Solo se tutti i capitoli letti (non esclusi) sono completati e ce n'è
+        almeno uno; un M4B registrato prima si sostituisce."""
+        file = _relativo_sicuro(file)
+        if not self.percorso(file).is_file():
+            raise StatoNonValido("Il file M4B non esiste.")
+        with self._scrittura() as con:
+            letti, mancanti = con.execute("SELECT COUNT(*), COALESCE(SUM(stato != 'completato'), 0) FROM capitolo "
+                                          "WHERE stato != 'escluso'").fetchone()
+            if not letti:
+                raise StatoNonValido("Non ci sono capitoli letti: il M4B non si può creare.")
+            if mancanti:
+                raise StatoNonValido(f"Mancano {mancanti} capitoli da completare: il M4B si crea a libro finito.")
+            con.execute("INSERT OR REPLACE INTO m4b (id, file, bitrate_kbps, byte, durata_s, capitoli, normalizzato, "
+                        "lufs_dopo, impronta, creato_il) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                        (file, bitrate_kbps, byte, durata_s, capitoli, int(normalizzato), lufs_dopo, impronta,
+                         self._ora()))
+
+    _COLONNE_M4B = "file, bitrate_kbps, byte, durata_s, capitoli, normalizzato, lufs_dopo, impronta"
+
+    def m4b(self) -> RigaM4b | None:
+        r = self._con.execute(f"SELECT {self._COLONNE_M4B} FROM m4b").fetchone()
+        return RigaM4b(r[0], r[1], r[2], r[3], r[4], bool(r[5]), r[6], r[7]) if r else None
+
+    def m4b_valido(self, impronta: str) -> bool:
+        riga = self.m4b()
+        return bool(riga and riga.impronta == impronta and self.percorso(riga.file).is_file())
+
+    def elimina_m4b(self) -> None:
+        with self._scrittura() as con:
+            r = con.execute("SELECT file FROM m4b").fetchone()
+            con.execute("DELETE FROM m4b")
+        if r:
+            self.percorso(r[0]).unlink(missing_ok=True)
+
+    def verifica_compressi(self) -> list[Obsoleto]:
+        """Da chiamare all'apertura. SEGNALA, senza toccare niente, i file compressi da rifare: file sparito, capitolo
+        non più completato (il suo audio è stato azzerato o va rifatto). L'altro motivo di obsolescenza, l'impronta
+        diversa (WAV, opzioni, tag o copertina cambiati), lo vede project.compressione confrontando l'impronta attesa.
+        Il M4B è obsoleto anche se un capitolo letto non è più completato."""
+        obsoleti: list[Obsoleto] = []
+        stato = {o: s for o, s in self._con.execute("SELECT ordine, stato FROM capitolo")}
+        for r in self.compressi():
+            if not self.percorso(r.file).is_file():
+                obsoleti.append(Obsoleto(r.capitolo, r.formato, "Il file non c'è più."))
+            elif stato.get(r.capitolo) != "completato":
+                obsoleti.append(Obsoleto(r.capitolo, r.formato, "Il capitolo va rifatto: il suo audio non c'è più."))
+        m = self.m4b()
+        if m is not None:
+            if not self.percorso(m.file).is_file():
+                obsoleti.append(Obsoleto(None, "m4b", "Il file non c'è più."))
+            elif any(s not in ("completato", "escluso") for s in stato.values()):
+                obsoleti.append(Obsoleto(None, "m4b", "Un capitolo va rifatto: il libro non è più completo."))
+        return obsoleti
 
     # ---------------------------------------------------------------- lavori
 

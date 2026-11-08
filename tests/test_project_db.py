@@ -501,3 +501,163 @@ def test_creazione_fallita_non_lascia_la_copertina(tmp_path, monkeypatch):
     with pytest.raises(RuntimeError):
         Progetto.crea(tmp_path / "p", libro_preparato(), Configurazione("kokoro_if_sara"), copertina=_png_di_prova())
     assert not list((tmp_path / "p").glob("copertina*")) and not list((tmp_path / "p").glob("stato.sqlite*"))
+
+
+# ---------- file compressi (5f) ----------
+
+def completa(p, ordine):
+    fai_tutto(p, ordine)
+    rel = percorso_capitolo(ordine)
+    scrivi(p, rel)
+    p.completa_capitolo(ordine, rel, 10.0)
+
+
+def comprimi(p, ordine, formato="m4a", impronta="i1", **kw):
+    rel = f"audio/{ordine:02d}.{formato}"
+    scrivi(p, rel, b"AUDIO")
+    p.segna_compresso(ordine, formato, rel, bitrate_kbps=64, byte=5, durata_s=10.0, impronta=impronta, **kw)
+    return rel
+
+
+def completa_libro(p):
+    for o in (1, 2, 4):
+        completa(p, o)
+
+
+def crea_m4b(p, impronta="m1"):
+    scrivi(p, "audio/libro.m4b", b"M4B")
+    p.segna_m4b("audio/libro.m4b", bitrate_kbps=64, byte=3, durata_s=30.0, capitoli=3, impronta=impronta)
+
+
+def test_compresso_si_registra_e_si_rilegge(progetto):
+    completa(progetto, 1)
+    comprimi(progetto, 1, normalizzato=True, lufs_dopo=-18.0)
+    r = progetto.compresso(1, "m4a")
+    assert (r.file, r.bitrate_kbps, r.byte, r.durata_s, r.impronta) == ("audio/01.m4a", 64, 5, 10.0, "i1")
+    assert r.normalizzato is True and r.lufs_dopo == -18.0
+    assert progetto.compresso(1, "opus") is None
+    comprimi(progetto, 1, "opus")
+    assert [(x.capitolo, x.formato) for x in progetto.compressi()] == [(1, "m4a"), (1, "opus")]
+    assert [x.formato for x in progetto.compressi("opus")] == ["opus"]
+
+
+def test_compresso_solo_per_capitolo_completato(progetto):
+    scrivi(progetto, "audio/01.m4a")
+    for ordine in (1, 0):  # da_fare, escluso
+        with pytest.raises(StatoNonValido):
+            progetto.segna_compresso(ordine, "m4a", "audio/01.m4a", bitrate_kbps=64, byte=1, durata_s=1.0, impronta="x")
+    assert progetto.compressi() == []
+
+
+def test_compresso_rifiuta_formato_percorso_e_file_mancante(progetto):
+    completa(progetto, 1)
+    scrivi(progetto, "audio/01.mp3")
+    with pytest.raises(ImpostazioneProgettoNonValida):
+        progetto.segna_compresso(1, "mp3", "audio/01.mp3", bitrate_kbps=64, byte=1, durata_s=1.0, impronta="x")
+    for percorso in ("../fuori.m4a", "C:/fuori.m4a", "/fuori.m4a"):
+        with pytest.raises(ImpostazioneProgettoNonValida):
+            progetto.segna_compresso(1, "m4a", percorso, bitrate_kbps=64, byte=1, durata_s=1.0, impronta="x")
+    with pytest.raises(StatoNonValido):
+        progetto.segna_compresso(1, "m4a", "audio/non_esiste.m4a", bitrate_kbps=64, byte=1, durata_s=1.0, impronta="x")
+    assert progetto.compressi() == []
+
+
+def test_compresso_valido_controlla_impronta_e_file(progetto):
+    completa(progetto, 1)
+    rel = comprimi(progetto, 1)
+    assert progetto.compresso_valido(1, "m4a", "i1")
+    assert not progetto.compresso_valido(1, "m4a", "altra")
+    assert not progetto.compresso_valido(1, "opus", "i1")
+    progetto.percorso(rel).unlink()
+    assert not progetto.compresso_valido(1, "m4a", "i1")
+
+
+def test_compresso_registrato_di_nuovo_sostituisce(progetto):
+    completa(progetto, 1)
+    comprimi(progetto, 1, impronta="i1")
+    comprimi(progetto, 1, impronta="i2")
+    assert len(progetto.compressi()) == 1 and progetto.compresso(1, "m4a").impronta == "i2"
+
+
+def test_elimina_compresso_toglie_riga_e_file(progetto):
+    completa(progetto, 1)
+    rel = comprimi(progetto, 1)
+    progetto.elimina_compresso(1, "m4a")
+    assert progetto.compresso(1, "m4a") is None and not progetto.percorso(rel).exists()
+    progetto.elimina_compresso(1, "m4a")  # già assente: nessun errore
+
+
+def test_azzera_capitolo_cancella_i_suoi_compressi(progetto):
+    completa(progetto, 1)
+    completa(progetto, 2)
+    r1, r2 = comprimi(progetto, 1), comprimi(progetto, 2)
+    progetto.azzera_capitolo(1)
+    assert progetto.compresso(1, "m4a") is None and not progetto.percorso(r1).exists()
+    assert progetto.compresso(2, "m4a") is not None and progetto.percorso(r2).exists()
+
+
+def test_m4b_solo_a_libro_completo(progetto):
+    scrivi(progetto, "audio/libro.m4b")
+    completa(progetto, 1)
+    completa(progetto, 2)  # manca il 4
+    with pytest.raises(StatoNonValido) as e:
+        progetto.segna_m4b("audio/libro.m4b", bitrate_kbps=64, byte=1, durata_s=1.0, capitoli=2, impronta="x")
+    assert "1" in str(e.value) and progetto.m4b() is None
+    completa(progetto, 4)  # gli esclusi (0 e 3) non contano
+    crea_m4b(progetto)
+    r = progetto.m4b()
+    assert (r.file, r.capitoli, r.durata_s, r.impronta, r.normalizzato) == ("audio/libro.m4b", 3, 30.0, "m1", False)
+
+
+def test_m4b_senza_capitoli_letti_non_si_registra(tmp_path):
+    p = Progetto.crea(tmp_path / "v", prepara_libro(Book("Vuoto", "A", "it", capitoli=[Chapter("Copertina", "x", 0, "o", tipo="copertina")])),
+                      Configurazione("kokoro_if_sara"))
+    scrivi(p, "audio/libro.m4b")
+    with pytest.raises(StatoNonValido):
+        p.segna_m4b("audio/libro.m4b", bitrate_kbps=64, byte=1, durata_s=1.0, capitoli=0, impronta="x")
+    p.chiudi()
+
+
+def test_m4b_valido_ed_elimina(progetto):
+    completa_libro(progetto)
+    crea_m4b(progetto)
+    assert progetto.m4b_valido("m1") and not progetto.m4b_valido("altra")
+    progetto.elimina_m4b()
+    assert progetto.m4b() is None and not progetto.percorso("audio/libro.m4b").exists()
+    assert not progetto.m4b_valido("m1")
+
+
+def test_verifica_compressi_non_segnala_niente_se_tutto_va(progetto):
+    completa_libro(progetto)
+    comprimi(progetto, 1)
+    crea_m4b(progetto)
+    assert progetto.verifica_compressi() == []
+
+
+def test_verifica_compressi_segnala_file_spariti_senza_toccare(progetto):
+    completa_libro(progetto)
+    rel = comprimi(progetto, 1)
+    crea_m4b(progetto)
+    progetto.percorso(rel).unlink()
+    progetto.percorso("audio/libro.m4b").unlink()
+    assert [(o.capitolo, o.formato) for o in progetto.verifica_compressi()] == [(1, "m4a"), (None, "m4b")]
+    assert progetto.compresso(1, "m4a") is not None and progetto.m4b() is not None  # segnala, non cancella
+
+
+def test_verifica_compressi_capitolo_rifatto_rende_obsoleto_il_m4b(progetto):
+    completa_libro(progetto)
+    crea_m4b(progetto)
+    progetto.azzera_capitolo(2)
+    o = progetto.verifica_compressi()
+    assert [(x.capitolo, x.formato) for x in o] == [(None, "m4b")] and "rifatto" in o[0].motivo
+    assert progetto.percorso("audio/libro.m4b").exists()
+
+
+def test_verifica_compressi_capitolo_non_piu_completato(progetto):
+    completa_libro(progetto)
+    comprimi(progetto, 1)
+    progetto.percorso(percorso_capitolo(1)).unlink()
+    progetto.verifica_coerenza()  # il capitolo torna a da_fare
+    o = progetto.verifica_compressi()
+    assert [(x.capitolo, x.formato) for x in o] == [(1, "m4a")]
+
