@@ -26,6 +26,8 @@ from typing import Callable
 from .copertina import InfoCopertina, blocco_immagine_base64, valida_copertina
 from .errori import CodificaAnnullata, CodificaFallita, CopertinaNonValida, ImpostazioneAudioNonValida, WavNonValido
 from .ffmpeg import CREATE_NO_WINDOW, Ffmpeg, esegui
+from .normalizzazione import (MOTIVO_NON_MISURABILE, TOLLERANZA_PICCO_DB, EsitoNormalizzazione, Normalizzazione, catena_applica, controlla_volume,
+                              filtro_misura, interpreta_misura, misura_volume, modo_usato)
 from .tag import Tag, argomenti_m4a, campi, campi_vorbis, lingua_iso3, testo_ffmetadata
 
 SUFFISSO_TEMPORANEO = ".parziale"  # come project.sintesi
@@ -92,6 +94,7 @@ class RisultatoCodifica:
     byte: int
     secondi_lavoro: float
     con_copertina: bool = False
+    normalizzazione: EsitoNormalizzazione | None = None
 
 
 def leggi_wav(percorso: Path) -> InfoWav:
@@ -114,9 +117,11 @@ def leggi_wav(percorso: Path) -> InfoWav:
 
 
 def comando_codifica(ffmpeg: Ffmpeg, wav: Path, uscita: Path, formato: FormatoAudio, bitrate_kbps: int, *, tag: Tag | None = None,
-                     copertina: Path | None = None, metadati: Path | None = None) -> list[str]:
+                     copertina: Path | None = None, metadati: Path | None = None, filtro: str | None = None,
+                     frequenza_uscita: int | None = None, log: str = "error") -> list[str]:
     """Senza tag né copertina è il comando del 5b. M4A: tag come argomenti e copertina come secondo ingresso (`attached_pic`).
-    Opus: tag e copertina in un file di metadati (`metadati`), ingresso 1, da cui si prendono con `-map_metadata 1`."""
+    Opus: tag e copertina in un file di metadati (`metadati`), ingresso 1, da cui si prendono con `-map_metadata 1`.
+    Con `filtro` (normalizzazione) si aggiunge `-af filtro` e SEMPRE `-ar frequenza_uscita`: loudnorm scrive a 192 kHz altrimenti."""
     ingressi = ["-i", str(wav)]
     mappe = ["-map", "0:a:0"]
     tag_m4a: list[str] = []
@@ -129,7 +134,8 @@ def comando_codifica(ffmpeg: Ffmpeg, wav: Path, uscita: Path, formato: FormatoAu
     elif metadati is not None:
         ingressi += ["-f", "ffmetadata", "-i", str(metadati)]
         mappe += ["-map_metadata", "1"]
-    return [str(ffmpeg.ffmpeg), "-hide_banner", "-nostdin", "-loglevel", "error", "-nostats", "-y", *ingressi, *mappe,
+    audio_filtrato = ["-af", filtro, "-ar", str(frequenza_uscita)] if filtro else []
+    return [str(ffmpeg.ffmpeg), "-hide_banner", "-nostdin", "-loglevel", log, "-nostats", "-y", *ingressi, *mappe, *audio_filtrato,
             "-c:a", formato.codec, "-b:a", f"{bitrate_kbps}k", *formato.extra, *tag_m4a, "-f", formato.contenitore, str(uscita)]
 
 
@@ -233,11 +239,12 @@ def _controlla_tag_e_copertina(ffmpeg: Ffmpeg, file: Path, formato: FormatoAudio
 
 
 def comprimi_wav(ffmpeg: Ffmpeg, wav: str | Path, destinazione: str | Path, opzioni: Opzioni | None = None, *,
-                 tag: Tag | None = None, copertina: str | Path | None = None,
+                 tag: Tag | None = None, copertina: str | Path | None = None, normalizza: Normalizzazione | None = None,
                  annulla: Callable[[], bool] | None = None, timeout_s: float | None = None) -> RisultatoCodifica:
     """Comprime `wav` in `destinazione` (l'estensione giusta la mette il chiamante: `.m4a` o `.opus`). Con `tag` scrive i tag; con
     `copertina` (un JPEG, di solito quello ridotto da audio.copertina.normalizza_copertina) la incorpora. Dopo la codifica
-    rilegge tag e copertina: se non coincidono con quelli dati il file si scarta."""
+    rilegge tag e copertina: se non coincidono con quelli dati il file si scarta. Con `normalizza` il volume si porta al bersaglio
+    (due passate, audio.normalizzazione); audio non misurabile (muto, troppo breve) si codifica com'è e si dice nel risultato."""
     wav, destinazione = Path(wav), Path(destinazione)
     formato, bitrate = (opzioni or Opzioni()).risolvi()
     info = leggi_wav(wav)
@@ -273,12 +280,33 @@ def comprimi_wav(ffmpeg: Ffmpeg, wav: str | Path, destinazione: str | Path, opzi
         if usa_metadati:
             immagine = blocco_immagine_base64(dati_copertina, info_copertina) if dati_copertina is not None else None
             metadati.write_text(testo_ffmetadata(tag or Tag(titolo=""), immagine), encoding="utf-8", newline="\n")
+        filtro, misura, esito = None, None, None
+        frequenza_uscita = info.frequenza if formato.nome == "m4a" else 48000  # Opus lavora a 48 kHz
+        if normalizza is not None:
+            codice, uscita_misura = _lancia([str(ffmpeg.ffmpeg), "-hide_banner", "-nostdin", "-nostats", "-loglevel", "info", "-i", str(wav),
+                                             "-af", filtro_misura(normalizza), "-f", "null", "-"], limite, annulla)
+            if codice != 0:
+                raise CodificaFallita(classifica_errore(codice, uscita_misura))
+            misura = interpreta_misura(uscita_misura)
+            if misura is None:
+                esito = EsitoNormalizzazione(False, motivo=MOTIVO_NON_MISURABILE)
+            else:
+                filtro = catena_applica(normalizza, misura, frequenza_uscita)
         comando = comando_codifica(ffmpeg, wav, parziale, formato, bitrate, tag=tag, copertina=copertina,
-                                   metadati=metadati if usa_metadati else None)
+                                   metadati=metadati if usa_metadati else None, filtro=filtro,
+                                   frequenza_uscita=frequenza_uscita,
+                                   log="info" if filtro else "error")
         codice, errore = _lancia(comando, limite, annulla)
         if codice != 0:
             raise CodificaFallita(classifica_errore(codice, errore))
         durata = _controlla_risultato(ffmpeg, parziale, formato, info, max(limite, 30))
+        if filtro is not None:
+            try:
+                dopo, picco = controlla_volume(misura_volume(ffmpeg, parziale, max(limite, 30)), normalizza)
+            except ValueError as e:
+                raise CodificaFallita(str(e)) from None
+            esito = EsitoNormalizzazione(True, misura.input_i, dopo, modo_usato(errore), picco_dopo_dbtp=picco,
+                                         picco_oltre_il_limite=picco > normalizza.picco_dbtp + TOLLERANZA_PICCO_DB)
         if tag is not None or dati_copertina is not None:
             _controlla_tag_e_copertina(ffmpeg, parziale, formato, tag, dati_copertina, appoggio, max(limite, 30))
         byte = parziale.stat().st_size
@@ -289,4 +317,4 @@ def comprimi_wav(ffmpeg: Ffmpeg, wav: str | Path, destinazione: str | Path, opzi
         for avanzo in (parziale, metadati, appoggio):
             avanzo.unlink(missing_ok=True)
     return RisultatoCodifica(destinazione, formato.nome, bitrate, durata, info.durata_s, byte, time.perf_counter() - inizio,
-                             con_copertina=dati_copertina is not None)
+                             con_copertina=dati_copertina is not None, normalizzazione=esito)

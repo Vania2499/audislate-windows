@@ -25,6 +25,8 @@ from .codifica import SUFFISSO_TEMPORANEO, InfoWav, Opzioni, _estrai_copertina, 
 from .copertina import valida_copertina
 from .errori import CodificaFallita, CopertinaNonValida, ImpostazioneAudioNonValida, WavNonValido
 from .ffmpeg import Ffmpeg, esegui
+from .normalizzazione import (MOTIVO_NON_MISURABILE, TOLLERANZA_PICCO_DB, EsitoNormalizzazione, Normalizzazione, catena_applica, controlla_volume,
+                              filtro_misura, interpreta_misura, misura_volume, modo_usato)
 from .tag import GENERE, escape_ffmetadata, lingua_iso3, pulisci
 
 TOLLERANZA_DURATA_S = 0.1  # sul totale
@@ -62,6 +64,7 @@ class RisultatoM4b:
     secondi_lavoro: float
     bitrate_kbps: int
     con_copertina: bool
+    normalizzazione: EsitoNormalizzazione | None = None
 
 
 # ----------------------------------------------------------------------------------- calcoli (senza FFmpeg)
@@ -109,17 +112,21 @@ def scrivi_metadati_m4b(tag: TagLibro, punti: Sequence[PuntoCapitolo]) -> str:
 
 
 def comando_m4b(ffmpeg: Ffmpeg, lista: Path, metadati: Path, uscita: Path, bitrate_kbps: int, *, copertina: Path | None = None,
-                lingua: str = "", progresso: Path | None = None) -> list[str]:
+                lingua: str = "", progresso: Path | None = None, filtro: str | None = None, frequenza_uscita: int | None = None,
+                log: str = "error") -> list[str]:
     ingressi = ["-f", "concat", "-safe", "0", "-i", str(lista), "-f", "ffmetadata", "-i", str(metadati)]
     mappe = ["-map", "0:a:0"]
     if copertina is not None:
         ingressi += ["-i", str(copertina)]
         mappe += ["-map", "2:v:0", "-c:v", "copy", "-disposition:v", "attached_pic"]
     lingua3 = lingua_iso3(lingua)
-    comando = [str(ffmpeg.ffmpeg), "-hide_banner", "-nostdin", "-loglevel", "error", "-nostats"]
+    comando = [str(ffmpeg.ffmpeg), "-hide_banner", "-nostdin", "-loglevel", log, "-nostats"]
     if progresso is not None:
         comando += ["-progress", str(progresso), "-stats_period", "0.5"]
-    comando += ["-y", *ingressi, *mappe, "-map_metadata", "1", "-map_chapters", "1", "-c:a", "aac", "-b:a", f"{bitrate_kbps}k"]
+    comando += ["-y", *ingressi, *mappe, "-map_metadata", "1", "-map_chapters", "1"]
+    if filtro:  # normalizzazione: SEMPRE `-ar`, o loudnorm scrive a 192 kHz
+        comando += ["-af", filtro, "-ar", str(frequenza_uscita)]
+    comando += ["-c:a", "aac", "-b:a", f"{bitrate_kbps}k"]
     if lingua3:
         comando += ["-metadata:s:a:0", f"language={lingua3}"]
     return comando + ["-brand", "M4B ", "-movflags", "+faststart", "-f", "ipod", str(uscita)]
@@ -193,7 +200,8 @@ def _controlla_m4b(ffmpeg: Ffmpeg, file: Path, frequenza: int, durata_s: float, 
 
 # ----------------------------------------------------------------------------------- il M4B
 def crea_m4b(ffmpeg: Ffmpeg, capitoli: Sequence[CapitoloM4b], destinazione: str | Path, tag: TagLibro, copertina: str | Path | None = None,
-             bitrate_kbps: int | None = None, *, annulla: Callable[[], bool] | None = None,
+             bitrate_kbps: int | None = None, *, normalizza: Normalizzazione | None = None,
+             annulla: Callable[[], bool] | None = None,
              avanzamento: Callable[[float], None] | None = None, timeout_s: float | None = None) -> RisultatoM4b:
     destinazione = Path(destinazione)
     formato, bitrate = Opzioni("m4a", bitrate_kbps).risolvi()  # stessi limiti dell'AAC dei capitoli (32-192 kbps, predefinito 64)
@@ -227,22 +235,49 @@ def crea_m4b(ffmpeg: Ffmpeg, capitoli: Sequence[CapitoloM4b], destinazione: str 
     try:
         lista.write_text(elenco_concat([Path(c.wav) for c in capitoli]), encoding="utf-8", newline="\n")
         metadati.write_text(scrivi_metadati_m4b(tag, punti), encoding="utf-8", newline="\n")
-        comando = comando_m4b(ffmpeg, lista, metadati, parziale, bitrate, copertina=copertina, lingua=tag.lingua, progresso=progresso)
+        # con la normalizzazione la misura è il primo 60% del lavoro (corre a circa 60 volte il tempo reale, la codifica a circa 130)
+        scala = {"da": 0.0, "per": 1.0}
         ultimo = {"f": -1.0}
 
         def al_passo() -> None:
             if avanzamento is not None:
                 f = _frazione_fatta(progresso, durata_s)
-                if f is not None and f > ultimo["f"]:
-                    ultimo["f"] = f
-                    avanzamento(f)
+                if f is not None:
+                    f = scala["da"] + scala["per"] * f
+                    if f > ultimo["f"]:
+                        ultimo["f"] = f
+                        avanzamento(f)
 
+        filtro, misura, esito = None, None, None
+        if normalizza is not None:
+            scala.update(da=0.0, per=0.6)
+            codice, uscita_misura = _lancia([str(ffmpeg.ffmpeg), "-hide_banner", "-nostdin", "-nostats", "-loglevel", "info", "-progress",
+                                             str(progresso), "-stats_period", "0.5", "-f", "concat", "-safe", "0", "-i", str(lista), "-af",
+                                             filtro_misura(normalizza), "-f", "null", "-"], limite, annulla, al_passo)
+            if codice != 0:
+                raise CodificaFallita(classifica_errore(codice, uscita_misura))
+            misura = interpreta_misura(uscita_misura)
+            if misura is None:
+                esito = EsitoNormalizzazione(False, motivo=MOTIVO_NON_MISURABILE)
+            else:
+                filtro = catena_applica(normalizza, misura, frequenza)
+            scala.update(da=0.6 if filtro else 0.0, per=0.4 if filtro else 1.0)
+            progresso.unlink(missing_ok=True)
+        comando = comando_m4b(ffmpeg, lista, metadati, parziale, bitrate, copertina=copertina, lingua=tag.lingua, progresso=progresso,
+                              filtro=filtro, frequenza_uscita=frequenza, log="info" if filtro else "error")
         codice, errore = _lancia(comando, limite, annulla, al_passo)
         if codice != 0:
             raise CodificaFallita(classifica_errore(codice, errore))
         if avanzamento is not None:
             avanzamento(1.0)
         durata = _controlla_m4b(ffmpeg, parziale, frequenza, durata_s, punti, tag, dati_copertina, appoggio, max(limite, 60))
+        if filtro is not None:
+            try:
+                dopo, picco = controlla_volume(misura_volume(ffmpeg, parziale, max(limite, 60)), normalizza)
+            except ValueError as e:
+                raise CodificaFallita(str(e)) from None
+            esito = EsitoNormalizzazione(True, misura.input_i, dopo, modo_usato(errore), picco_dopo_dbtp=picco,
+                                         picco_oltre_il_limite=picco > normalizza.picco_dbtp + TOLLERANZA_PICCO_DB)
         byte = parziale.stat().st_size
         os.replace(parziale, destinazione)
     except OSError:
@@ -250,4 +285,5 @@ def crea_m4b(ffmpeg: Ffmpeg, capitoli: Sequence[CapitoloM4b], destinazione: str 
     finally:
         for avanzo in (parziale, lista, metadati, progresso, appoggio):
             avanzo.unlink(missing_ok=True)
-    return RisultatoM4b(destinazione, len(punti), durata, byte, time.perf_counter() - inizio, bitrate, dati_copertina is not None)
+    return RisultatoM4b(destinazione, len(punti), durata, byte, time.perf_counter() - inizio, bitrate, dati_copertina is not None,
+                        normalizzazione=esito)

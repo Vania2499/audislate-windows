@@ -3,13 +3,15 @@
 from .codifica import FORMATI, Opzioni, RisultatoCodifica, comprimi_wav
 from .copertina import InfoCopertina, normalizza_copertina, valida_copertina
 from .m4b import CapitoloM4b, RisultatoM4b, TagLibro, crea_m4b
+from .normalizzazione import EsitoNormalizzazione, Normalizzazione
 from .errori import (CodificaAnnullata, CodificaFallita, CopertinaNonValida, ErroreAudio, FfmpegMancante, FfmpegNonAdatto, FfmpegNonParte,
                      ImpostazioneAudioNonValida, WavNonValido)
 from .tag import Tag
 from .ffmpeg import (FFMPEG_9_0_2, DefinizioneStrumento, Ffmpeg, cartella_strumenti, scarica_ffmpeg, trova_ffmpeg,
                      verifica_ffmpeg)
 
-__all__ = ["CapitoloM4b", "RisultatoM4b", "TagLibro", "crea_m4b",
+__all__ = ["EsitoNormalizzazione", "Normalizzazione",
+           "CapitoloM4b", "RisultatoM4b", "TagLibro", "crea_m4b",
            "InfoCopertina", "normalizza_copertina", "valida_copertina", "CopertinaNonValida", "Tag",
            "FORMATI", "Opzioni", "RisultatoCodifica", "comprimi_wav", "CodificaAnnullata", "CodificaFallita", "ImpostazioneAudioNonValida",
            "WavNonValido", "ErroreAudio", "FfmpegMancante", "FfmpegNonAdatto", "FfmpegNonParte", "FFMPEG_9_0_2", "DefinizioneStrumento", "Ffmpeg",
