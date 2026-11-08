@@ -11,8 +11,10 @@ Tabelle:
 - spezzone: l'elenco completo di ciò che il motore deve dire (titolo parlato compreso, indice 0) con la pausa dopo;
   quando è sintetizzato: file, durata, impronta (SHA-256 di ciò che ha prodotto l'audio, calcolata dalla Fase 4b),
   secondi di lavoro.
+- libro porta anche `id_condivisione` (UUID stabile, per le esportazioni) e `origine` (creato | importato).
 - lavoro: una conversione richiesta (elenco di capitoli), con stato, pid e battito. Uno solo può essere attivo.
 - compresso: il M4A o Opus di un capitolo completato (file in `audio/`, byte, durata, normalizzazione, impronta).
+- audio_importato: i capitoli di un libro IMPORTATO (solo audio: file, durata, testo); un libro importato non ha capitoli né spezzoni.
 - m4b: il M4B del libro, una sola riga, ammesso solo a libro completo. Un file compresso obsoleto si segnala
   (verifica_compressi) e si rifà solo dopo conferma: il database non cancella né rifà niente in silenzio.
 
@@ -25,6 +27,7 @@ import json
 import os
 import sqlite3
 import time
+import uuid
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -40,10 +43,11 @@ from textprep.modelli import PreparedBook
 from .errori import (CapitoloSconosciuto, ImpostazioneProgettoNonValida, LavoroGiaAttivo, ProgettoCorrotto,
                      ProgettoGiaEsistente, ProgettoNonTrovato, StatoNonValido, VersioneNonSupportata)
 
-VERSIONE_FORMATO = 1
+VERSIONE_FORMATO = 2  # 2 (Fase 6): id di condivisione, origine del libro, audio importato; la migrazione da 1 è in _migra
 FILE_STATO = "stato.sqlite"
 
 STATI_CAPITOLO = ("da_fare", "in_corso", "completato", "errore", "escluso")
+ORIGINI_LIBRO = ("creato", "importato")  # creato = convertito da questa app; importato = solo audio, da uno zip o una cartella
 FORMATI_COMPRESSI = ("m4a", "opus")  # i file compressi di un capitolo; il M4B del libro ha la sua tabella
 STATI_LAVORO = ("in_attesa", "in_corso", "in_pausa", "completato", "annullato", "errore", "interrotto")
 STATI_LAVORO_ATTIVI = ("in_attesa", "in_corso", "in_pausa")
@@ -60,7 +64,9 @@ CREATE TABLE libro (
     titolo TEXT NOT NULL, autore TEXT NOT NULL, lingua TEXT NOT NULL,
     motore TEXT NOT NULL, voce TEXT NOT NULL, configurazione TEXT NOT NULL,
     creato_il REAL NOT NULL,
-    copertina TEXT
+    copertina TEXT,
+    id_condivisione TEXT NOT NULL,
+    origine TEXT NOT NULL DEFAULT 'creato' CHECK (origine IN ({_elenco_sql(ORIGINI_LIBRO)}))
 );
 CREATE TABLE capitolo (
     ordine INTEGER PRIMARY KEY,
@@ -102,7 +108,10 @@ CREATE TABLE lavoro (
     alimentazione TEXT NOT NULL DEFAULT ''
 );
 CREATE UNIQUE INDEX un_solo_lavoro_attivo ON lavoro((1)) WHERE stato IN ({_elenco_sql(STATI_LAVORO_ATTIVI)});
-CREATE TABLE compresso (
+"""
+
+_SCHEMA_AGGIUNTE = f"""
+CREATE TABLE IF NOT EXISTS compresso (
     capitolo INTEGER NOT NULL REFERENCES capitolo(ordine) ON DELETE CASCADE,
     formato TEXT NOT NULL CHECK (formato IN ({_elenco_sql(FORMATI_COMPRESSI)})),
     file TEXT NOT NULL,
@@ -115,7 +124,7 @@ CREATE TABLE compresso (
     creato_il REAL NOT NULL,
     PRIMARY KEY (capitolo, formato)
 );
-CREATE TABLE m4b (
+CREATE TABLE IF NOT EXISTS m4b (
     id INTEGER PRIMARY KEY CHECK (id = 1),
     file TEXT NOT NULL,
     bitrate_kbps INTEGER NOT NULL,
@@ -127,7 +136,41 @@ CREATE TABLE m4b (
     impronta TEXT NOT NULL,
     creato_il REAL NOT NULL
 );
+CREATE TABLE IF NOT EXISTS audio_importato (
+    ordine INTEGER PRIMARY KEY,
+    titolo TEXT NOT NULL,
+    file TEXT NOT NULL,
+    durata_ms INTEGER NOT NULL,
+    byte INTEGER NOT NULL,
+    caratteri INTEGER NOT NULL DEFAULT 0,
+    testo_file TEXT
+);
 """
+_SCHEMA += _SCHEMA_AGGIUNTE
+
+def _istruzioni(sql: str) -> list[str]:
+    """Le istruzioni di uno script, una per una (executescript chiude da sé la transazione: nella migrazione non va bene)."""
+    return [x.strip() for x in sql.split(";") if x.strip()]
+
+
+def _migra(con: sqlite3.Connection) -> None:
+    """Da formato 1 a 2, in una sola transazione: o tutto o niente. La versione si rilegge DENTRO il blocco, perché un altro
+    processo (la conversione) può aprire lo stesso progetto nello stesso momento e migrarlo per primo."""
+    con.execute("BEGIN IMMEDIATE")
+    try:
+        if con.execute("PRAGMA user_version").fetchone()[0] == 1:
+            con.execute("ALTER TABLE libro ADD COLUMN id_condivisione TEXT")
+            con.execute(f"ALTER TABLE libro ADD COLUMN origine TEXT NOT NULL DEFAULT 'creato' "
+                        f"CHECK (origine IN ({_elenco_sql(ORIGINI_LIBRO)}))")
+            con.execute("UPDATE libro SET id_condivisione = ? WHERE id_condivisione IS NULL", (str(uuid.uuid4()),))
+            for istruzione in _istruzioni(_SCHEMA_AGGIUNTE):  # i progetti nati prima della 5f non hanno compresso e m4b
+                con.execute(istruzione)
+            con.execute("PRAGMA user_version = 2")
+        con.execute("COMMIT")
+    except BaseException:
+        con.execute("ROLLBACK")
+        raise
+
 
 _COLONNE_CAPITOLO = ("ordine, titolo, stato, motivo, spezzoni_totali, caratteri_totali, file, durata_s, lavoro_s, errore")
 _COLONNE_LAVORO = "id, stato, capitoli, pid, battito, errore, capitolo_corrente, alimentazione"
@@ -162,6 +205,8 @@ class RigaLibro:
     lingua: str
     motore: str
     configurazione: Configurazione
+    id_condivisione: str = ""  # lo stesso in ogni esportazione del libro (metadata.json «id»)
+    origine: str = "creato"
 
 
 @dataclass(frozen=True)
@@ -327,10 +372,10 @@ class Progetto:
                     p.avvisi.append("Non riesco a salvare la copertina. Il libro si converte senza copertina.")
             with p._scrittura():
                 t = ora()
-                con.execute("INSERT INTO libro (id, titolo, autore, lingua, motore, voce, configurazione, creato_il, copertina) "
-                            "VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?)",
+                con.execute("INSERT INTO libro (id, titolo, autore, lingua, motore, voce, configurazione, creato_il, copertina, id_condivisione) "
+                            "VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                             (libro.titolo, libro.autore, libro.lingua, modello.motore, configurazione.voce,
-                             configurazione.a_json(), t, file_copertina))
+                             configurazione.a_json(), t, file_copertina, str(uuid.uuid4())))
                 for c in libro.capitoli:
                     p._inserisci_capitolo(c, configurazione, t)
         except BaseException:
@@ -379,6 +424,9 @@ class Progetto:
             versione = con.execute("PRAGMA user_version").fetchone()[0]
             if versione > VERSIONE_FORMATO:
                 raise VersioneNonSupportata(versione, VERSIONE_FORMATO)
+            if versione == 1:
+                _migra(con)
+                versione = con.execute("PRAGMA user_version").fetchone()[0]
             if versione != VERSIONE_FORMATO or con.execute("SELECT COUNT(*) FROM libro").fetchone()[0] != 1:
                 raise ProgettoCorrotto("formato non riconosciuto")
         except sqlite3.DatabaseError as e:
@@ -419,8 +467,8 @@ class Progetto:
     # ---------------------------------------------------------------- lettura
 
     def libro(self) -> RigaLibro:
-        r = self._con.execute("SELECT titolo, autore, lingua, motore, configurazione FROM libro").fetchone()
-        return RigaLibro(r[0], r[1], r[2], r[3], Configurazione.da_json(r[4]))
+        r = self._con.execute("SELECT titolo, autore, lingua, motore, configurazione, id_condivisione, origine FROM libro").fetchone()
+        return RigaLibro(r[0], r[1], r[2], r[3], Configurazione.da_json(r[4]), r[5], r[6])
 
     def copertina(self) -> Path | None:
         """Il file della copertina originale salvata alla creazione, o None se non c'è (o è sparito)."""

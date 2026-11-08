@@ -661,3 +661,137 @@ def test_verifica_compressi_capitolo_non_piu_completato(progetto):
     o = progetto.verifica_compressi()
     assert [(x.capitolo, x.formato) for x in o] == [(1, "m4a")]
 
+
+
+# ---------- formato 2 (Fase 6a): id di condivisione, origine, audio importato, migrazione da 1 ----------
+
+import threading
+import uuid as _uuid
+
+import project.db as _db
+
+
+def porta_a_formato_1(cartella, senza_tabelle_5f=False):
+    """Trasforma un progetto appena creato nel database che faceva il formato 1: libro senza le due colonne nuove, niente
+    audio_importato (e, per i progetti nati prima della 5f, nemmeno compresso e m4b). Solo per le prove."""
+    con = sqlite3.connect(cartella / "stato.sqlite", isolation_level=None)
+    con.executescript("""
+        CREATE TABLE libro_v1 (id INTEGER PRIMARY KEY CHECK (id = 1), titolo TEXT NOT NULL, autore TEXT NOT NULL,
+            lingua TEXT NOT NULL, motore TEXT NOT NULL, voce TEXT NOT NULL, configurazione TEXT NOT NULL,
+            creato_il REAL NOT NULL, copertina TEXT);
+        INSERT INTO libro_v1 SELECT id, titolo, autore, lingua, motore, voce, configurazione, creato_il, copertina FROM libro;
+        DROP TABLE libro;
+        ALTER TABLE libro_v1 RENAME TO libro;
+        DROP TABLE audio_importato;""")
+    if senza_tabelle_5f:
+        con.executescript("DROP TABLE compresso; DROP TABLE m4b;")
+    con.execute("PRAGMA user_version = 1")
+    con.close()
+
+
+def tabelle(cartella):
+    con = sqlite3.connect(cartella / "stato.sqlite")
+    try:
+        return {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+    finally:
+        con.close()
+
+
+def versione(cartella):
+    con = sqlite3.connect(cartella / "stato.sqlite")
+    try:
+        return con.execute("PRAGMA user_version").fetchone()[0]
+    finally:
+        con.close()
+
+
+def test_progetto_nuovo_e_formato_2_con_id_e_origine(tmp_path):
+    assert VERSIONE_FORMATO == 2
+    p = Progetto.crea(tmp_path / "a", libro_preparato(), Configurazione("kokoro_if_sara"))
+    q = Progetto.crea(tmp_path / "b", libro_preparato(), Configurazione("kokoro_if_sara"))
+    la, lb = p.libro(), q.libro()
+    assert str(_uuid.UUID(la.id_condivisione)) == la.id_condivisione and la.origine == "creato"
+    assert la.id_condivisione != lb.id_condivisione  # ogni libro ha il suo
+    p.chiudi(); q.chiudi()
+    with Progetto.apri(tmp_path / "a") as r:
+        assert r.libro().id_condivisione == la.id_condivisione  # stabile alla riapertura
+    assert "audio_importato" in tabelle(tmp_path / "a") and versione(tmp_path / "a") == 2
+
+
+def test_origine_ammette_solo_creato_e_importato(progetto):
+    with pytest.raises(sqlite3.IntegrityError):
+        progetto._con.execute("UPDATE libro SET origine = 'altro'")
+    progetto._con.execute("UPDATE libro SET origine = 'importato'")
+    assert progetto.libro().origine == "importato"
+
+
+@pytest.mark.parametrize("senza_5f", [False, True], ids=["formato1_con_5f", "formato1_prima_della_5f"])
+def test_migrazione_da_1_conserva_tutto_e_non_si_ripete(tmp_path, senza_5f):
+    cartella = tmp_path / "p"
+    p = Progetto.crea(cartella, libro_preparato(), Configurazione("kokoro_if_sara"), ora=orologio())
+    fai_tutto(p, 1)
+    scrivi(p, percorso_capitolo(1))
+    p.completa_capitolo(1, percorso_capitolo(1), 10.0)
+    prima = (p.libro().titolo, p.libro().autore, p.libro().lingua, p.libro().configurazione,
+             p.capitoli(), [p.spezzoni(o.ordine) for o in p.capitoli()])
+    p.chiudi()
+    porta_a_formato_1(cartella, senza_5f)
+    assert versione(cartella) == 1 and "audio_importato" not in tabelle(cartella)
+
+    with Progetto.apri(cartella) as q:
+        dopo = q.libro()
+        assert versione(cartella) == 2
+        assert (dopo.titolo, dopo.autore, dopo.lingua, dopo.configurazione, q.capitoli(),
+                [q.spezzoni(o.ordine) for o in q.capitoli()]) == prima  # niente perso, niente cambiato
+        assert str(_uuid.UUID(dopo.id_condivisione)) == dopo.id_condivisione and dopo.origine == "creato"
+        assert {"compresso", "m4b", "audio_importato"} <= tabelle(cartella)
+        scrivi(q, "audio/02_x.m4a", b"AUDIO")  # le tabelle della 5f funzionano anche per i progetti più vecchi
+        q.segna_compresso(1, "m4a", "audio/02_x.m4a", bitrate_kbps=64, byte=5, durata_s=10.0, impronta="i")
+        assert q.compresso(1, "m4a").impronta == "i"
+    with Progetto.apri(cartella) as r:  # la seconda apertura non migra di nuovo: stesso id
+        assert r.libro().id_condivisione == dopo.id_condivisione
+
+
+def test_migrazione_fallita_a_meta_non_cambia_niente(tmp_path, monkeypatch):
+    cartella = tmp_path / "p"
+    Progetto.crea(cartella, libro_preparato(), Configurazione("kokoro_if_sara")).chiudi()
+    porta_a_formato_1(cartella)
+
+    def guasto():
+        raise RuntimeError("guasto di prova")
+
+    monkeypatch.setattr(_db.uuid, "uuid4", guasto)  # le colonne sono già aggiunte quando si arriva qui
+    with pytest.raises(RuntimeError):
+        Progetto.apri(cartella)
+    assert versione(cartella) == 1 and "audio_importato" not in tabelle(cartella)  # tutto annullato
+    con = sqlite3.connect(cartella / "stato.sqlite")
+    assert [r[1] for r in con.execute("PRAGMA table_info(libro)")] == [
+        "id", "titolo", "autore", "lingua", "motore", "voce", "configurazione", "creato_il", "copertina"]
+    con.close()
+    monkeypatch.undo()
+    with Progetto.apri(cartella) as p:  # e un nuovo tentativo riesce
+        assert p.libro().id_condivisione and versione(cartella) == 2
+
+
+def test_migrazione_con_due_aperture_insieme(tmp_path):
+    cartella = tmp_path / "p"
+    Progetto.crea(cartella, libro_preparato(), Configurazione("kokoro_if_sara")).chiudi()
+    porta_a_formato_1(cartella)
+    barriera = threading.Barrier(2)
+    esiti = []
+
+    def apri():
+        try:
+            barriera.wait(timeout=10)
+            with Progetto.apri(cartella) as p:
+                esiti.append(("ok", p.libro().id_condivisione))
+        except BaseException as e:  # noqa: BLE001
+            esiti.append(("errore", type(e).__name__))
+
+    fili = [threading.Thread(target=apri) for _ in range(2)]
+    for f in fili:
+        f.start()
+    for f in fili:
+        f.join(30)
+    assert [e[0] for e in esiti] == ["ok", "ok"], esiti
+    assert esiti[0][1] == esiti[1][1] and versione(cartella) == 2  # una sola migrazione, un solo id
