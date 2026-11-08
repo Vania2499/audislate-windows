@@ -447,3 +447,57 @@ def test_interrompi_lavori_attivi_tocca_solo_quelli_attivi(progetto):
     j = progetto.nuovo_lavoro([1])
     progetto.aggiorna_lavoro(j, "completato")
     assert progetto.interrompi_lavori_attivi("x") == [] and progetto.lavoro(j).stato == "completato"
+
+
+# ---------- passo 5c: copertina del libro ----------
+
+def _png_di_prova():
+    from test_audio_copertina import png
+    return png(40, 30)
+
+
+def _jpeg_di_prova():
+    from test_audio_copertina import jpeg_finto
+    return jpeg_finto(640, 480)
+
+
+def test_copertina_si_salva_com_e_e_si_ritrova(tmp_path):
+    dati = _png_di_prova()
+    with Progetto.crea(tmp_path / "p", libro_preparato(), Configurazione("kokoro_if_sara"), copertina=dati) as p:
+        assert p.avvisi == [] and p.copertina() == tmp_path / "p" / "copertina_originale.png"
+        assert p.copertina().read_bytes() == dati
+    with Progetto.apri(tmp_path / "p") as q:
+        assert q.copertina().read_bytes() == dati and q.avvisi == []              # gli avvisi nascono alla creazione, non si salvano
+    with Progetto.crea(tmp_path / "j", libro_preparato(), Configurazione("kokoro_if_sara"), copertina=_jpeg_di_prova()) as j:
+        assert j.copertina().name == "copertina_originale.jpg"
+
+
+def test_senza_copertina(tmp_path):
+    with Progetto.crea(tmp_path / "p", libro_preparato(), Configurazione("kokoro_if_sara")) as p:
+        assert p.copertina() is None and p.avvisi == []
+        assert not list((tmp_path / "p").glob("copertina*"))
+
+
+@pytest.mark.parametrize("dati", [b"GIF89a" + b"\x00" * 50, b"", b"testo qualunque" * 20, None])
+def test_copertina_non_valida_non_blocca_il_libro(tmp_path, dati):
+    with Progetto.crea(tmp_path / "p", libro_preparato(), Configurazione("kokoro_if_sara"), copertina=dati) as p:
+        assert p.copertina() is None and len(p.capitoli()) == 5                  # il libro c'è lo stesso
+        assert (len(p.avvisi) == 1) == (dati is not None)
+        if p.avvisi:
+            assert "senza copertina" in p.avvisi[0] and "testo qualunque" not in p.avvisi[0]
+        assert not list((tmp_path / "p").glob("copertina*"))
+
+
+def test_copertina_sparita_dal_disco(tmp_path):
+    with Progetto.crea(tmp_path / "p", libro_preparato(), Configurazione("kokoro_if_sara"), copertina=_png_di_prova()) as p:
+        p.copertina().unlink()
+        assert p.copertina() is None
+
+
+def test_creazione_fallita_non_lascia_la_copertina(tmp_path, monkeypatch):
+    def rotto(self, c, configurazione, t):
+        raise RuntimeError("guasto")
+    monkeypatch.setattr(Progetto, "_inserisci_capitolo", rotto)
+    with pytest.raises(RuntimeError):
+        Progetto.crea(tmp_path / "p", libro_preparato(), Configurazione("kokoro_if_sara"), copertina=_png_di_prova())
+    assert not list((tmp_path / "p").glob("copertina*")) and not list((tmp_path / "p").glob("stato.sqlite*"))

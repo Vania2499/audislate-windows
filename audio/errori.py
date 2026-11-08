@@ -44,3 +44,9 @@ class CodificaFallita(ErroreAudio):
 class CodificaAnnullata(ErroreAudio):
     def __init__(self):
         super().__init__("Compressione annullata: nessun file è stato creato.")
+
+
+class CopertinaNonValida(ErroreAudio):
+    def __init__(self, motivo: str):
+        self.motivo = motivo
+        super().__init__(f"La copertina non si può usare: {motivo}.")

@@ -23,14 +23,18 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
-from .errori import CodificaAnnullata, CodificaFallita, ImpostazioneAudioNonValida, WavNonValido
+from .copertina import InfoCopertina, blocco_immagine_base64, valida_copertina
+from .errori import CodificaAnnullata, CodificaFallita, CopertinaNonValida, ImpostazioneAudioNonValida, WavNonValido
 from .ffmpeg import CREATE_NO_WINDOW, Ffmpeg, esegui
+from .tag import Tag, argomenti_m4a, campi, campi_vorbis, lingua_iso3, testo_ffmetadata
 
 SUFFISSO_TEMPORANEO = ".parziale"  # come project.sintesi
 TOLLERANZA_DURATA_S = 0.05  # differenza ammessa tra la durata del WAV e quella del file compresso
 MARGINE_SPAZIO = 1.2
 PASSO_CONTROLLO_S = 0.1
 MAX_STDERR = 20_000  # byte dell'errore di FFmpeg che si leggono (servono solo a classificarlo)
+# Leggendo un file Opus, FFmpeg traduce due nomi standard dei commenti Vorbis nei suoi (nel file restano TRACKNUMBER e ALBUMARTIST):
+_NOME_LETTO_DA_FFMPEG = {"tracknumber": "track", "albumartist": "album_artist"}
 
 
 @dataclass(frozen=True)
@@ -87,6 +91,7 @@ class RisultatoCodifica:
     durata_wav_s: float
     byte: int
     secondi_lavoro: float
+    con_copertina: bool = False
 
 
 def leggi_wav(percorso: Path) -> InfoWav:
@@ -108,10 +113,24 @@ def leggi_wav(percorso: Path) -> InfoWav:
     return InfoWav(frequenza, frame)
 
 
-def comando_codifica(ffmpeg: Ffmpeg, wav: Path, uscita: Path, formato: FormatoAudio, bitrate_kbps: int) -> list[str]:
-    return [str(ffmpeg.ffmpeg), "-hide_banner", "-nostdin", "-loglevel", "error", "-nostats", "-y", "-i", str(wav),
-            "-map", "0:a:0", "-c:a", formato.codec, "-b:a", f"{bitrate_kbps}k", *formato.extra, "-f", formato.contenitore,
-            str(uscita)]
+def comando_codifica(ffmpeg: Ffmpeg, wav: Path, uscita: Path, formato: FormatoAudio, bitrate_kbps: int, *, tag: Tag | None = None,
+                     copertina: Path | None = None, metadati: Path | None = None) -> list[str]:
+    """Senza tag né copertina è il comando del 5b. M4A: tag come argomenti e copertina come secondo ingresso (`attached_pic`).
+    Opus: tag e copertina in un file di metadati (`metadati`), ingresso 1, da cui si prendono con `-map_metadata 1`."""
+    ingressi = ["-i", str(wav)]
+    mappe = ["-map", "0:a:0"]
+    tag_m4a: list[str] = []
+    if formato.nome == "m4a":
+        if copertina is not None:
+            ingressi += ["-i", str(copertina)]
+            mappe += ["-map", "1:v:0", "-c:v", "copy", "-disposition:v", "attached_pic"]
+        if tag is not None:
+            tag_m4a = argomenti_m4a(tag)
+    elif metadati is not None:
+        ingressi += ["-f", "ffmetadata", "-i", str(metadati)]
+        mappe += ["-map_metadata", "1"]
+    return [str(ffmpeg.ffmpeg), "-hide_banner", "-nostdin", "-loglevel", "error", "-nostats", "-y", *ingressi, *mappe,
+            "-c:a", formato.codec, "-b:a", f"{bitrate_kbps}k", *formato.extra, *tag_m4a, "-f", formato.contenitore, str(uscita)]
 
 
 def classifica_errore(codice: int, stderr: str) -> str:
@@ -171,12 +190,64 @@ def _controlla_risultato(ffmpeg: Ffmpeg, file: Path, formato: FormatoAudio, wav:
     return durata
 
 
+def _estrai_copertina(ffmpeg: Ffmpeg, file: Path, uscita: Path, timeout_s: float) -> bytes | None:
+    """La copertina com'è nel file (copia senza ricodifica), o None se non c'è."""
+    uscita.unlink(missing_ok=True)
+    codice, _, _ = esegui([str(ffmpeg.ffmpeg), "-hide_banner", "-nostdin", "-loglevel", "error", "-y", "-i", str(file), "-map", "0:v:0",
+                           "-c", "copy", "-frames:v", "1", "-f", "mjpeg", str(uscita)], timeout_s)
+    return uscita.read_bytes() if codice == 0 and uscita.is_file() else None
+
+
+def _controlla_tag_e_copertina(ffmpeg: Ffmpeg, file: Path, formato: FormatoAudio, tag: Tag | None, copertina: bytes | None,
+                               appoggio: Path, timeout_s: float) -> None:
+    """Rilegge il file prodotto: ogni tag dato deve esserci uguale, e la copertina deve essere identica a quella data."""
+    codice, uscita, _ = esegui([str(ffmpeg.ffprobe), "-v", "error", "-show_format", "-show_streams", "-of", "json", str(file)], timeout_s)
+    try:
+        dati = json.loads(uscita)
+        flussi = dati["streams"]
+    except (ValueError, KeyError, TypeError):
+        raise CodificaFallita("non riesco a rileggere i tag del file prodotto") from None
+    if codice != 0:
+        raise CodificaFallita("non riesco a rileggere i tag del file prodotto")
+    audio = next((f for f in flussi if f.get("codec_type") == "audio"), {})
+    trovati = {k.lower(): v for k, v in {**dati.get("format", {}).get("tags", {}), **audio.get("tags", {})}.items()}
+    if tag is not None:
+        if formato.nome == "m4a":
+            attesi = dict(campi(tag))
+            lingua = lingua_iso3(tag.lingua)
+            if lingua:
+                attesi["language"] = lingua
+        else:
+            attesi = {_NOME_LETTO_DA_FFMPEG.get(k.lower(), k.lower()): v for k, v in campi_vorbis(tag).items()}
+        if any(trovati.get(k) != v for k, v in attesi.items()):
+            raise CodificaFallita("i tag nel file prodotto non coincidono con quelli dati")
+    if copertina is not None:
+        if not any(f.get("codec_type") == "video" and f.get("disposition", {}).get("attached_pic") == 1 for f in flussi):
+            raise CodificaFallita("la copertina non è nel file prodotto")
+        if _estrai_copertina(ffmpeg, file, appoggio, timeout_s) != copertina:
+            raise CodificaFallita("la copertina nel file prodotto non coincide con quella data")
+
+
 def comprimi_wav(ffmpeg: Ffmpeg, wav: str | Path, destinazione: str | Path, opzioni: Opzioni | None = None, *,
+                 tag: Tag | None = None, copertina: str | Path | None = None,
                  annulla: Callable[[], bool] | None = None, timeout_s: float | None = None) -> RisultatoCodifica:
-    """Comprime `wav` in `destinazione` (l'estensione giusta la mette il chiamante: `.m4a` o `.opus`)."""
+    """Comprime `wav` in `destinazione` (l'estensione giusta la mette il chiamante: `.m4a` o `.opus`). Con `tag` scrive i tag; con
+    `copertina` (un JPEG, di solito quello ridotto da audio.copertina.normalizza_copertina) la incorpora. Dopo la codifica
+    rilegge tag e copertina: se non coincidono con quelli dati il file si scarta."""
     wav, destinazione = Path(wav), Path(destinazione)
     formato, bitrate = (opzioni or Opzioni()).risolvi()
     info = leggi_wav(wav)
+    dati_copertina: bytes | None = None
+    info_copertina: InfoCopertina | None = None
+    if copertina is not None:
+        copertina = Path(copertina)
+        try:
+            dati_copertina = copertina.read_bytes()
+        except OSError:
+            raise CopertinaNonValida("il file della copertina non si legge") from None
+        info_copertina = valida_copertina(dati_copertina)
+        if info_copertina.tipo != "jpeg":
+            raise CopertinaNonValida("da incorporare serve un JPEG: usa normalizza_copertina")
     if wav.resolve() == destinazione.resolve():
         raise ImpostazioneAudioNonValida("La destinazione non può essere il file di partenza.")
     try:
@@ -189,17 +260,29 @@ def comprimi_wav(ffmpeg: Ffmpeg, wav: str | Path, destinazione: str | Path, opzi
         raise CodificaFallita(f"spazio su disco insufficiente: servono circa {servono // 1_048_576 + 1} MB")
     parziale = destinazione.with_name(destinazione.name + SUFFISSO_TEMPORANEO)
     parziale.unlink(missing_ok=True)  # avanzo di un'interruzione brutale
+    metadati = destinazione.with_name(destinazione.name + ".meta" + SUFFISSO_TEMPORANEO)
+    appoggio = destinazione.with_name(destinazione.name + ".cop" + SUFFISSO_TEMPORANEO)
     limite = timeout_s if timeout_s is not None else 30 + info.durata_s / 5
     inizio = time.perf_counter()
     try:
-        codice, errore = _lancia(comando_codifica(ffmpeg, wav, parziale, formato, bitrate), limite, annulla)
+        usa_metadati = formato.nome == "opus" and (tag is not None or dati_copertina is not None)
+        if usa_metadati:
+            immagine = blocco_immagine_base64(dati_copertina, info_copertina) if dati_copertina is not None else None
+            metadati.write_text(testo_ffmetadata(tag or Tag(titolo=""), immagine), encoding="utf-8", newline="\n")
+        comando = comando_codifica(ffmpeg, wav, parziale, formato, bitrate, tag=tag, copertina=copertina,
+                                   metadati=metadati if usa_metadati else None)
+        codice, errore = _lancia(comando, limite, annulla)
         if codice != 0:
             raise CodificaFallita(classifica_errore(codice, errore))
         durata = _controlla_risultato(ffmpeg, parziale, formato, info, max(limite, 30))
+        if tag is not None or dati_copertina is not None:
+            _controlla_tag_e_copertina(ffmpeg, parziale, formato, tag, dati_copertina, appoggio, max(limite, 30))
         byte = parziale.stat().st_size
         os.replace(parziale, destinazione)
     except OSError:
         raise CodificaFallita("non riesco a salvare il file compresso") from None
     finally:
-        parziale.unlink(missing_ok=True)
-    return RisultatoCodifica(destinazione, formato.nome, bitrate, durata, info.durata_s, byte, time.perf_counter() - inizio)
+        for avanzo in (parziale, metadati, appoggio):
+            avanzo.unlink(missing_ok=True)
+    return RisultatoCodifica(destinazione, formato.nome, bitrate, durata, info.durata_s, byte, time.perf_counter() - inizio,
+                             con_copertina=dati_copertina is not None)

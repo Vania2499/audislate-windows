@@ -27,6 +27,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Iterator
 
+from audio.copertina import valida_copertina
+from audio.errori import CopertinaNonValida
 from engines.capitolo import PAUSA_PARAGRAFO_S, PAUSA_SPEZZONE_S, PAUSA_TITOLO_S
 from engines.errori import ImpostazioneNonValida
 from engines.modelli import trova_voce
@@ -53,7 +55,8 @@ CREATE TABLE libro (
     id INTEGER PRIMARY KEY CHECK (id = 1),
     titolo TEXT NOT NULL, autore TEXT NOT NULL, lingua TEXT NOT NULL,
     motore TEXT NOT NULL, voce TEXT NOT NULL, configurazione TEXT NOT NULL,
-    creato_il REAL NOT NULL
+    creato_il REAL NOT NULL,
+    copertina TEXT
 );
 CREATE TABLE capitolo (
     ordine INTEGER PRIMARY KEY,
@@ -221,12 +224,15 @@ class Progetto:
         self.cartella = cartella
         self._con = con
         self._ora = ora
+        self.avvisi: list[str] = []  # messaggi per l'utente nati alla creazione (non si salvano), per esempio copertina scartata
 
     # ---------------------------------------------------------------- creare e aprire
 
     @classmethod
     def crea(cls, cartella: str | Path, libro: PreparedBook, configurazione: Configurazione, *,
-             ora: Callable[[], float] = time.time) -> "Progetto":
+             copertina: bytes | None = None, ora: Callable[[], float] = time.time) -> "Progetto":
+        """Crea il progetto. `copertina` (i byte di un JPEG o PNG, di solito quella dell'EPUB) si controlla senza decodificarla e si
+        salva com'è in `copertina_originale.jpg|png`; una copertina non valida NON blocca il libro: si ignora e si dice in `avvisi`."""
         cartella = Path(cartella)
         try:
             modello, _ = trova_voce(configurazione.voce)
@@ -239,20 +245,36 @@ class Progetto:
         (cartella / "capitoli").mkdir(exist_ok=True)
         con = _connetti(cartella / FILE_STATO)
         p = cls(cartella, con, ora)
+        file_copertina: str | None = None
         try:
             con.executescript(_SCHEMA)
             con.execute(f"PRAGMA user_version = {VERSIONE_FORMATO}")
+            if copertina is not None:
+                try:
+                    file_copertina = "copertina_originale" + valida_copertina(copertina).estensione
+                    temporaneo = cartella / (file_copertina + ".parziale")
+                    temporaneo.write_bytes(copertina)
+                    os.replace(temporaneo, cartella / file_copertina)
+                except CopertinaNonValida as e:
+                    file_copertina = None
+                    p.avvisi.append(f"{e} Il libro si converte senza copertina.")
+                except OSError:
+                    file_copertina = None
+                    p.avvisi.append("Non riesco a salvare la copertina. Il libro si converte senza copertina.")
             with p._scrittura():
                 t = ora()
-                con.execute("INSERT INTO libro VALUES (1, ?, ?, ?, ?, ?, ?, ?)",
+                con.execute("INSERT INTO libro (id, titolo, autore, lingua, motore, voce, configurazione, creato_il, copertina) "
+                            "VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?)",
                             (libro.titolo, libro.autore, libro.lingua, modello.motore, configurazione.voce,
-                             configurazione.a_json(), t))
+                             configurazione.a_json(), t, file_copertina))
                 for c in libro.capitoli:
                     p._inserisci_capitolo(c, configurazione, t)
         except BaseException:
             con.close()
             for suffisso in ("", "-wal", "-shm"):
                 (cartella / (FILE_STATO + suffisso)).unlink(missing_ok=True)
+            for avanzo in cartella.glob("copertina_originale.*"):
+                avanzo.unlink(missing_ok=True)
             raise
         return p
 
@@ -335,6 +357,14 @@ class Progetto:
     def libro(self) -> RigaLibro:
         r = self._con.execute("SELECT titolo, autore, lingua, motore, configurazione FROM libro").fetchone()
         return RigaLibro(r[0], r[1], r[2], r[3], Configurazione.da_json(r[4]))
+
+    def copertina(self) -> Path | None:
+        """Il file della copertina originale salvata alla creazione, o None se non c'è (o è sparito)."""
+        r = self._con.execute("SELECT copertina FROM libro").fetchone()
+        if not r or not r[0]:
+            return None
+        f = self.percorso(r[0])
+        return f if f.is_file() else None
 
     def capitoli(self) -> list[RigaCapitolo]:
         return [RigaCapitolo(*r) for r in self._con.execute(
