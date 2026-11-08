@@ -16,8 +16,10 @@ letto davvero, con i numeri in lettere. `characterCount` conta unità UTF-16 com
 ricalcola così. La scrittura è atomica (`.parziale` e poi rinomina), annullabile, e un file già presente non si tocca se
 qualcosa va storto. Nessun messaggio contiene testo del libro né percorsi.
 
-Limiti: i libri importati (origine «importato») non si esportano ancora (Fase 6c); Opus e M4B non sono provati sull'app Android
-(il M4A è il formato sicuro); zip oltre 4 GB non provati; la copertina è quella ridotta a 800 px se c'è, altrimenti l'originale.
+Libri importati (origine «importato», Fase 6c-3): si esportano com'erano, con l'estensione originale di ogni file e il testo dove
+c'è (`audio/NN.txt`); il parametro `formato` non conta. Senza testo: nessun `.txt` e `textFile` vuoto (l'Android lo accetta).
+
+Limiti: Opus e M4B non sono provati sull'app Android (il M4A è il formato sicuro); zip oltre 4 GB non provati; la copertina è quella ridotta a 800 px se c'è, altrimenti l'originale.
 """
 from __future__ import annotations
 
@@ -61,12 +63,11 @@ class EsitoEsportazione:
 @dataclass(frozen=True)
 class _Voce:
     posizione: int  # da 1, tra i capitoli esportati
-    capitolo: RigaCapitolo
-    compresso: RigaCompresso
+    file: str  # percorso relativo del file audio nel progetto
     titolo: str
     nome_audio: str
-    nome_testo: str
-    testo: str
+    nome_testo: str | None  # None: il capitolo non ha testo (libro importato senza .txt): nessun file e textFile vuoto
+    testo: str | None
     caratteri: int  # unità UTF-16, come Kotlin
     durata_ms: int
 
@@ -89,11 +90,38 @@ def leggi_testo_capitolo(progetto: Progetto, ordine: int) -> str:
     return "\n\n".join(" ".join(parti) for _, parti in sorted(paragrafi.items()))
 
 
-def _voci(progetto: Progetto, formato: str, solo_pronti: bool) -> tuple[list[_Voce], list[int]]:
+def _voci_importate(progetto: Progetto, avvisi: list[str]) -> list[_Voce]:
+    """Un libro importato si esporta com'è: i file audio con la loro estensione (nessuna ricompressione) e, dove c'è, il testo."""
+    righe = progetto.audio_importati()
+    if not righe:
+        raise EsportazioneNonValida("Non ci sono capitoli: non c'è niente da esportare.")
+    sparito = [Obsoleto(r.ordine, Path(r.file).suffix.lstrip("."), "Il file non c'è più.")
+               for r in righe if not progetto.percorso(r.file).is_file()]
+    if sparito:
+        raise CompressioneObsoleta(sparito)
+    voci = []
+    senza_testo = 0
+    for posizione, r in enumerate(righe, start=1):
+        titolo = pulisci(r.titolo, MAX_TITOLO) or f"Capitolo {posizione}"
+        base = f"{posizione:02d}_{nome_sicuro(titolo)}"
+        testo = None
+        if r.testo_file:
+            try:
+                testo = progetto.percorso(r.testo_file).read_text(encoding="utf-8")
+            except (OSError, UnicodeDecodeError):
+                senza_testo += 1
+        voci.append(_Voce(posizione, r.file, titolo, base + Path(r.file).suffix, base + ".txt" if testo is not None else None,
+                          testo, _unita_utf16(testo) if testo is not None else r.caratteri, r.durata_ms))
+    if senza_testo:
+        avvisi.append(f"{senza_testo} testi non si sono potuti leggere: escono senza testo.")
+    return voci
+
+
+def _voci(progetto: Progetto, formato: str, solo_pronti: bool, avvisi: list[str]) -> tuple[list[_Voce], list[int]]:
+    if progetto.libro().origine != "creato":
+        return _voci_importate(progetto, avvisi), []  # il formato scelto non conta: non si ricomprime
     if formato not in ESTENSIONI:
         raise ImpostazioneProgettoNonValida(f"Formato non valido: {formato}. Scegli tra {', '.join(ESTENSIONI)}.")
-    if progetto.libro().origine != "creato":
-        raise EsportazioneNonValida("L'esportazione dei libri importati non è ancora disponibile.")
     letti = [c for c in progetto.capitoli() if c.stato != "escluso"]
     if not letti:
         raise EsportazioneNonValida("Non ci sono capitoli letti: non c'è niente da esportare.")
@@ -117,7 +145,7 @@ def _voci(progetto: Progetto, formato: str, solo_pronti: bool) -> tuple[list[_Vo
         titolo = pulisci(c.titolo, MAX_TITOLO) or f"Capitolo {posizione}"
         base = f"{posizione:02d}_{nome_sicuro(titolo)}"
         testo = leggi_testo_capitolo(progetto, c.ordine)
-        voci.append(_Voce(posizione, c, r, titolo, base + ESTENSIONI[formato], base + ".txt", testo, _unita_utf16(testo),
+        voci.append(_Voce(posizione, r.file, titolo, base + ESTENSIONI[formato], base + ".txt", testo, _unita_utf16(testo),
                           round(r.durata_s * 1000)))
     return voci, mancanti
 
@@ -167,7 +195,7 @@ def _metadata_json(progetto: Progetto, voci: list[_Voce]) -> str:
         "author": pulisci(libro.autore, MAX_TITOLO),
         "language": libro.lingua or "it",
         "totalDurationMs": sum(v.durata_ms for v in voci),
-        "chapters": [{"chapterIndex": v.posizione - 1, "title": v.titolo, "audioFile": v.nome_audio, "textFile": v.nome_testo,
+        "chapters": [{"chapterIndex": v.posizione - 1, "title": v.titolo, "audioFile": v.nome_audio, "textFile": v.nome_testo or "",
                       "durationMs": v.durata_ms, "characterCount": v.caratteri} for v in voci],
     }, ensure_ascii=False, indent=2)
 
@@ -194,9 +222,9 @@ def _controlla_spazio(destinazione: Path, necessari: int) -> None:
 
 
 def _prepara(progetto: Progetto, formato: str, solo_pronti: bool, ora: Callable[[], float]):
-    voci, saltati = _voci(progetto, formato, solo_pronti)
     avvisi: list[str] = []
-    if formato == "opus":
+    voci, saltati = _voci(progetto, formato, solo_pronti, avvisi)
+    if formato == "opus" and progetto.libro().origine == "creato":
         avvisi.append(AVVISO_OPUS)
     if saltati:
         avvisi.append(f"{len(saltati)} capitoli non sono pronti e non sono stati esportati.")
@@ -206,7 +234,8 @@ def _prepara(progetto: Progetto, formato: str, solo_pronti: bool, ora: Callable[
 
 
 def _byte(progetto: Progetto, voci: list[_Voce], copertina, testi) -> int:
-    return (sum(progetto.percorso(v.compresso.file).stat().st_size + len(v.testo.encode("utf-8")) for v in voci)
+    return (sum(progetto.percorso(v.file).stat().st_size + (len(v.testo.encode("utf-8")) if v.testo is not None else 0)
+                for v in voci)
             + sum(len(t.encode("utf-8")) for _, t in testi) + (copertina[1].stat().st_size if copertina else 0))
 
 
@@ -233,8 +262,9 @@ def esporta_zip(progetto: Progetto, destinazione: str | Path, *, formato: str = 
                 z.write(copertina[1], copertina[0], compresslevel=6)
             for i, v in enumerate(voci):
                 _controlla_annullo(annulla)
-                z.write(progetto.percorso(v.compresso.file), v.nome_audio, compresslevel=1)  # già compresso: poco da guadagnare
-                z.writestr(v.nome_testo, v.testo.encode("utf-8"), compresslevel=6)
+                z.write(progetto.percorso(v.file), v.nome_audio, compresslevel=1)  # già compresso: poco da guadagnare
+                if v.testo is not None:
+                    z.writestr(v.nome_testo, v.testo.encode("utf-8"), compresslevel=6)
                 if avanzamento:
                     avanzamento(i + 1, len(voci))
         os.replace(parziale, destinazione)
@@ -267,8 +297,9 @@ def esporta_cartella(progetto: Progetto, destinazione: str | Path, *, formato: s
             shutil.copyfile(copertina[1], temporanea / copertina[0])
         for i, v in enumerate(voci):
             _controlla_annullo(annulla)
-            shutil.copyfile(progetto.percorso(v.compresso.file), temporanea / v.nome_audio)
-            (temporanea / v.nome_testo).write_text(v.testo, encoding="utf-8", newline="")
+            shutil.copyfile(progetto.percorso(v.file), temporanea / v.nome_audio)
+            if v.testo is not None:
+                (temporanea / v.nome_testo).write_text(v.testo, encoding="utf-8", newline="")
             if avanzamento:
                 avanzamento(i + 1, len(voci))
         os.replace(temporanea, destinazione)

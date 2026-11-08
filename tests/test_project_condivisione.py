@@ -300,10 +300,12 @@ def test_formato_non_valido(progetto, tmp_path):
     assert not (tmp_path / "out.zip").exists()
 
 
-def test_libro_importato_non_si_esporta_ancora(progetto, tmp_path):
+def test_libro_importato_senza_capitoli_audio_non_si_esporta(progetto, tmp_path):
+    # i test del giro completo importa -> riesporta stanno in test_project_riesportazione.py
     progetto._con.execute("UPDATE libro SET origine = 'importato'")
-    with pytest.raises(EsportazioneNonValida, match="importati"):
+    with pytest.raises(EsportazioneNonValida, match="niente da esportare"):
         esporta_zip(progetto, tmp_path / "out.zip")
+    assert not (tmp_path / "out.zip").exists()
 
 
 # ---------- scrittura sicura ----------

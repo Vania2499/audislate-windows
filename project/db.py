@@ -242,6 +242,18 @@ class RigaCompresso:
 
 
 @dataclass(frozen=True)
+class RigaAudioImportato:
+    """Un capitolo di un libro importato («solo audio»): file in audio/NN.ext, testo opzionale in audio/NN.txt."""
+    ordine: int
+    titolo: str
+    file: str
+    durata_ms: int
+    byte: int
+    caratteri: int
+    testo_file: str | None
+
+
+@dataclass(frozen=True)
 class RigaM4b:
     file: str
     bitrate_kbps: int
@@ -545,6 +557,11 @@ class Progetto:
             return None
         f = self.percorso(r[0])
         return f if f.is_file() else None
+
+    def audio_importati(self) -> list[RigaAudioImportato]:
+        """I capitoli di un libro importato, in ordine (vuoto per un libro creato qui)."""
+        return [RigaAudioImportato(*r) for r in self._con.execute(
+            "SELECT ordine, titolo, file, durata_ms, byte, caratteri, testo_file FROM audio_importato ORDER BY ordine")]
 
     def capitoli(self) -> list[RigaCapitolo]:
         return [RigaCapitolo(*r) for r in self._con.execute(
