@@ -30,4 +30,16 @@ QPushButton#nav {{ background: transparent; border: none; border-radius: {RAGGIO
 QPushButton#nav:hover {{ background: {SUPERFICIE_ALTA}; }}
 QPushButton#nav:checked {{ background: {PILLOLA}; color: {VIOLA_CHIARO}; }}
 QPushButton#nav:focus {{ border: 2px solid {VIOLA_ACCENTO}; }}
+QPushButton#principale {{ background: {VIOLA}; border: none; border-radius: {RAGGIO}px; padding: 9px 18px; font-weight: 600; }}
+QPushButton#principale:hover {{ background: {VIOLA_ACCENTO}; }}
+QPushButton#principale:disabled {{ background: {PILLOLA}; color: {TESTO_SPENTO}; }}
+QPushButton#principale:focus {{ border: 2px solid {VIOLA_CHIARO}; }}
+QLabel#striscia {{ background: {SUPERFICIE_ALTA}; border-radius: {RAGGIO}px; padding: 10px 14px; color: {VIOLA_CHIARO}; }}
+QListWidget#griglia {{ background: transparent; border: none; outline: none; }}
+QListWidget#griglia::item {{ border-radius: {RAGGIO}px; padding: 6px; color: {TESTO}; }}
+QListWidget#griglia::item:hover {{ background: {SUPERFICIE_ALTA}; }}
+QListWidget#griglia::item:selected {{ background: {PILLOLA}; border: 1px solid {VERDE}; }}
+QMenu {{ background: {SUPERFICIE}; border: 1px solid {BORDO}; padding: 4px; }}
+QMenu::item {{ padding: 8px 18px; border-radius: 8px; }}
+QMenu::item:selected {{ background: {PILLOLA}; }}
 """

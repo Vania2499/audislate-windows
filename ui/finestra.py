@@ -1,13 +1,14 @@
-"""Finestra principale: navigazione laterale (Libreria, Converti, Impostazioni) e pagine. In 7a le pagine sono vuote."""
+"""Finestra principale: navigazione laterale (Libreria, Converti, Impostazioni) e pagine. La Libreria è la pagina vera (7b); le altre sono ancora vuote."""
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QButtonGroup, QFrame, QHBoxLayout, QLabel, QMainWindow, QPushButton, QStackedWidget, QVBoxLayout,
                                QWidget)
 
 from . import testi
 from .icona import icona_app
+from .libreria import PaginaLibreria
 
 PAGINE = (
-    (testi.NAV_LIBRERIA, testi.TITOLO_LIBRERIA, testi.VUOTO_LIBRERIA),
+    (testi.NAV_LIBRERIA, testi.TITOLO_LIBRERIA, None),
     (testi.NAV_CONVERTI, testi.TITOLO_CONVERTI, testi.VUOTO_CONVERTI),
     (testi.NAV_IMPOSTAZIONI, testi.TITOLO_IMPOSTAZIONI, testi.VUOTO_IMPOSTAZIONI),
 )
@@ -64,7 +65,7 @@ class FinestraPrincipale(QMainWindow):
             self.gruppo.addButton(b, i)
             colonna.addWidget(b)
             self.bottoni.append(b)
-            self.pagine.addWidget(_pagina(titolo, vuoto))
+            self.pagine.addWidget(PaginaLibreria() if vuoto is None else _pagina(titolo, vuoto))
         colonna.addStretch(1)
         self.gruppo.idClicked.connect(self.vai_a)
 
