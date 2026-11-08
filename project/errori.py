@@ -89,6 +89,10 @@ class EsportazioneIncompleta(ErroreProgetto):
                          "esportare, oppure esporta solo quelli pronti.")
 
 
+class ImportazioneNonValida(ErroreProgetto):
+    """La sorgente da importare non è valida o non è sicura (messaggi senza testo del libro né percorsi)."""
+
+
 class EsportazioneAnnullata(ErroreProgetto):
     def __init__(self):
         super().__init__("Esportazione annullata: nessun file è stato creato.")
