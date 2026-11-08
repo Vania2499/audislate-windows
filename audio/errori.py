@@ -22,3 +22,25 @@ class FfmpegNonAdatto(ErroreAudio):
 class FfmpegNonParte(ErroreAudio):
     def __init__(self, motivo: str):
         super().__init__(f"FFmpeg non si avvia o non risponde ({motivo}).")
+
+
+class ImpostazioneAudioNonValida(ErroreAudio):
+    pass
+
+
+class WavNonValido(ErroreAudio):
+    def __init__(self, motivo: str):
+        super().__init__(f"Il file audio del capitolo non è valido: {motivo}.")
+
+
+class CodificaFallita(ErroreAudio):
+    """La compressione non è riuscita. Il motivo è sempre scritto da noi: l'errore grezzo di FFmpeg contiene percorsi e titoli."""
+
+    def __init__(self, motivo: str):
+        self.motivo = motivo
+        super().__init__(f"Compressione non riuscita: {motivo}.")
+
+
+class CodificaAnnullata(ErroreAudio):
+    def __init__(self):
+        super().__init__("Compressione annullata: nessun file è stato creato.")
