@@ -1,0 +1,78 @@
+"""Finestra principale: navigazione laterale (Libreria, Converti, Impostazioni) e pagine. In 7a le pagine sono vuote."""
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import (QButtonGroup, QFrame, QHBoxLayout, QLabel, QMainWindow, QPushButton, QStackedWidget, QVBoxLayout,
+                               QWidget)
+
+from . import testi
+from .icona import icona_app
+
+PAGINE = (
+    (testi.NAV_LIBRERIA, testi.TITOLO_LIBRERIA, testi.VUOTO_LIBRERIA),
+    (testi.NAV_CONVERTI, testi.TITOLO_CONVERTI, testi.VUOTO_CONVERTI),
+    (testi.NAV_IMPOSTAZIONI, testi.TITOLO_IMPOSTAZIONI, testi.VUOTO_IMPOSTAZIONI),
+)
+
+
+def _pagina(titolo: str, vuoto: str) -> QWidget:
+    w = QWidget()
+    w.setObjectName("pagina")
+    v = QVBoxLayout(w)
+    v.setContentsMargins(32, 28, 32, 28)
+    t = QLabel(titolo)
+    t.setObjectName("titolo")
+    e = QLabel(vuoto)
+    e.setObjectName("vuoto")
+    e.setAlignment(Qt.AlignCenter)
+    v.addWidget(t)
+    v.addWidget(e, 1)
+    return w
+
+
+class FinestraPrincipale(QMainWindow):
+    def __init__(self) -> None:
+        super().__init__()
+        self.setWindowTitle(testi.APP_NOME)
+        self.setWindowIcon(icona_app())
+        self.resize(1100, 720)
+        self.setMinimumSize(760, 520)
+
+        centro = QWidget()
+        riga = QHBoxLayout(centro)
+        riga.setContentsMargins(0, 0, 0, 0)
+        riga.setSpacing(0)
+
+        barra = QFrame()
+        barra.setObjectName("barra")
+        barra.setFixedWidth(210)
+        colonna = QVBoxLayout(barra)
+        colonna.setContentsMargins(12, 16, 12, 16)
+        colonna.setSpacing(6)
+        marchio = QLabel(testi.APP_NOME)
+        marchio.setObjectName("marchio")
+        colonna.addWidget(marchio)
+        colonna.addSpacing(12)
+
+        self.pagine = QStackedWidget()
+        self.gruppo = QButtonGroup(self)
+        self.gruppo.setExclusive(True)
+        self.bottoni: list[QPushButton] = []
+        for i, (nav, titolo, vuoto) in enumerate(PAGINE):
+            b = QPushButton(nav)
+            b.setObjectName("nav")
+            b.setCheckable(True)
+            b.setCursor(Qt.PointingHandCursor)
+            self.gruppo.addButton(b, i)
+            colonna.addWidget(b)
+            self.bottoni.append(b)
+            self.pagine.addWidget(_pagina(titolo, vuoto))
+        colonna.addStretch(1)
+        self.gruppo.idClicked.connect(self.vai_a)
+
+        riga.addWidget(barra)
+        riga.addWidget(self.pagine, 1)
+        self.setCentralWidget(centro)
+        self.vai_a(0)
+
+    def vai_a(self, indice: int) -> None:
+        self.pagine.setCurrentIndex(indice)
+        self.bottoni[indice].setChecked(True)
