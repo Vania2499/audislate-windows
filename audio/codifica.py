@@ -147,8 +147,10 @@ def classifica_errore(codice: int, stderr: str) -> str:
     return f"FFmpeg ha dato errore (codice {codice})"
 
 
-def _lancia(comando: list[str], timeout_s: float, annulla: Callable[[], bool] | None) -> tuple[int, str]:
-    """Esegue il comando fermandosi se arriva l'annullamento o scade il tempo. Restituisce (codice, errore di FFmpeg)."""
+def _lancia(comando: list[str], timeout_s: float, annulla: Callable[[], bool] | None,
+            al_passo: Callable[[], None] | None = None) -> tuple[int, str]:
+    """Esegue il comando fermandosi se arriva l'annullamento o scade il tempo; `al_passo` si chiama a ogni controllo (avanzamento).
+    Restituisce (codice, errore di FFmpeg)."""
     with tempfile.TemporaryFile() as err:
         processo = subprocess.Popen(comando, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=err,
                                     creationflags=CREATE_NO_WINDOW if sys.platform == "win32" else 0)
@@ -159,6 +161,8 @@ def _lancia(comando: list[str], timeout_s: float, annulla: Callable[[], bool] | 
                     raise CodificaAnnullata()
                 if time.monotonic() - inizio > timeout_s:
                     raise CodificaFallita("FFmpeg è troppo lento")
+                if al_passo is not None:
+                    al_passo()
                 time.sleep(PASSO_CONTROLLO_S)
         finally:
             if processo.poll() is None:

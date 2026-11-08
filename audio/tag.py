@@ -74,6 +74,9 @@ def _escape(testo: str) -> str:
     return "".join("\\" + c if c in "=;#\\\n" else c for c in testo)
 
 
+escape_ffmetadata = _escape  # nome pubblico, per chi scrive altri file di metadati (M4B)
+
+
 def campi_vorbis(tag: Tag) -> dict[str, str]:
     """Gli stessi tag con i nomi standard dei commenti Vorbis/Opus."""
     c = campi(tag)
