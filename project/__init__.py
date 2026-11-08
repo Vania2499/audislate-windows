@@ -3,7 +3,9 @@ from .db import (Configurazione, Progetto, RigaCapitolo, RigaLavoro, RigaLibro, 
                  percorso_capitolo, percorso_spezzone)
 from .stima import PianoConversione, Stima, calcola_stima, formatta_durata, formatta_stima, piano_prossimi
 from .controllore import Conversione, lavoratore_vivo, prepara_ripresa
-from .errori import (CapitoloSconosciuto, ErroreProgetto, ImpostazioneProgettoNonValida, LavoroGiaAttivo,
+from .compressione import (EsitoCapitolo, EsitoM4b, OpzioniCompressione, OpzioniM4b, RiepilogoLibro, comprimi_capitolo,
+                           comprimi_libro, crea_m4b_libro, da_rifare, prepara_copertina)
+from .errori import (CapitoloSconosciuto, CompressioneObsoleta, LibroIncompleto, ErroreProgetto, ImpostazioneProgettoNonValida, LavoroGiaAttivo,
                      NienteDaConvertire, ProgettoCorrotto, ProgettoGiaEsistente, ProgettoNonTrovato, StatoNonValido, VersioneNonSupportata)
 
 __all__ = [
@@ -11,5 +13,7 @@ __all__ = [
     "percorso_capitolo", "percorso_spezzone", "CapitoloSconosciuto", "ErroreProgetto", "ImpostazioneProgettoNonValida",
     "LavoroGiaAttivo", "ProgettoCorrotto", "ProgettoGiaEsistente", "ProgettoNonTrovato", "StatoNonValido",
     "VersioneNonSupportata", "Conversione", "lavoratore_vivo", "prepara_ripresa", "NienteDaConvertire", "PianoConversione",
+    "EsitoCapitolo", "EsitoM4b", "OpzioniCompressione", "OpzioniM4b", "RiepilogoLibro", "comprimi_capitolo", "comprimi_libro",
+    "crea_m4b_libro", "da_rifare", "prepara_copertina", "CompressioneObsoleta", "LibroIncompleto",
     "Stima", "calcola_stima", "formatta_durata", "formatta_stima", "piano_prossimi",
 ]

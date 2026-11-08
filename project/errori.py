@@ -48,3 +48,27 @@ class LavoroGiaAttivo(ErroreProgetto):
 class NienteDaConvertire(ErroreProgetto):
     def __init__(self):
         super().__init__("Non ci sono capitoli da convertire: sono già tutti fatti o esclusi.")
+
+
+class CompressioneObsoleta(ErroreProgetto):
+    """Un file compresso già fatto non corrisponde più a audio, opzioni, tag o copertina (o non c'è più). Non si rifà da
+    solo: il chiamante lo segnala all'utente e, se conferma, richiama con `rifai`. `obsoleti` è una lista di
+    project.db.Obsoleto (capitolo, formato, motivo)."""
+
+    def __init__(self, obsoleti: list):
+        self.obsoleti = list(obsoleti)
+        n = len(self.obsoleti)
+        super().__init__("C'è 1 file compresso da rifare: conferma per rifarlo." if n == 1
+                         else f"Ci sono {n} file compressi da rifare: conferma per rifarli.")
+
+
+class LibroIncompleto(ErroreProgetto):
+    """Il M4B si crea solo a libro finito: tutti i capitoli letti devono essere completati."""
+
+    def __init__(self, mancanti: list[int], letti: int):
+        self.mancanti = list(mancanti)
+        if not letti:
+            super().__init__("Non ci sono capitoli letti: il M4B non si può creare.")
+        else:
+            ordini = ", ".join(str(o) for o in self.mancanti[:10]) + ("…" if len(self.mancanti) > 10 else "")
+            super().__init__(f"Mancano {len(self.mancanti)} capitoli da completare ({ordini}): il M4B si crea a libro finito.")
