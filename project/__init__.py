@@ -5,7 +5,9 @@ from .stima import PianoConversione, Stima, calcola_stima, formatta_durata, form
 from .controllore import Conversione, lavoratore_vivo, prepara_ripresa
 from .compressione import (EsitoCapitolo, EsitoM4b, OpzioniCompressione, OpzioniM4b, RiepilogoLibro, comprimi_capitolo,
                            comprimi_libro, crea_m4b_libro, da_rifare, prepara_copertina)
-from .errori import (CapitoloSconosciuto, CompressioneObsoleta, LibroIncompleto, ErroreProgetto, ImpostazioneProgettoNonValida, LavoroGiaAttivo,
+from .condivisione import EsitoEsportazione, esporta_cartella, esporta_m4b, esporta_zip, nome_zip, leggi_testo_capitolo
+from .errori import (CapitoloSconosciuto, CompressioneObsoleta, EsportazioneAnnullata, EsportazioneIncompleta, EsportazioneNonValida,
+                     LibroIncompleto, ErroreProgetto, ImpostazioneProgettoNonValida, LavoroGiaAttivo,
                      NienteDaConvertire, ProgettoCorrotto, ProgettoGiaEsistente, ProgettoNonTrovato, StatoNonValido, VersioneNonSupportata)
 
 __all__ = [
@@ -15,5 +17,7 @@ __all__ = [
     "VersioneNonSupportata", "Conversione", "lavoratore_vivo", "prepara_ripresa", "NienteDaConvertire", "PianoConversione",
     "EsitoCapitolo", "EsitoM4b", "OpzioniCompressione", "OpzioniM4b", "RiepilogoLibro", "comprimi_capitolo", "comprimi_libro",
     "crea_m4b_libro", "da_rifare", "prepara_copertina", "CompressioneObsoleta", "LibroIncompleto",
+    "EsitoEsportazione", "esporta_cartella", "esporta_m4b", "esporta_zip", "nome_zip", "leggi_testo_capitolo", "EsportazioneAnnullata",
+    "EsportazioneIncompleta", "EsportazioneNonValida",
     "Stima", "calcola_stima", "formatta_durata", "formatta_stima", "piano_prossimi",
 ]

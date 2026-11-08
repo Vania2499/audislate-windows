@@ -72,3 +72,23 @@ class LibroIncompleto(ErroreProgetto):
         else:
             ordini = ", ".join(str(o) for o in self.mancanti[:10]) + ("…" if len(self.mancanti) > 10 else "")
             super().__init__(f"Mancano {len(self.mancanti)} capitoli da completare ({ordini}): il M4B si crea a libro finito.")
+
+
+class EsportazioneNonValida(ErroreProgetto):
+    """L'esportazione non si può fare (nessun capitolo, destinazione occupata o non scrivibile, spazio insufficiente...)."""
+
+
+class EsportazioneIncompleta(ErroreProgetto):
+    """Mancano capitoli da esportare: non si salta niente in silenzio."""
+
+    def __init__(self, mancanti: list[int], totale: int):
+        self.mancanti = list(mancanti)
+        self.totale = totale
+        ordini = ", ".join(str(o) for o in self.mancanti[:10]) + ("…" if len(self.mancanti) > 10 else "")
+        super().__init__(f"Mancano {len(self.mancanti)} capitoli su {totale} ({ordini}): convertili e comprimili prima di "
+                         "esportare, oppure esporta solo quelli pronti.")
+
+
+class EsportazioneAnnullata(ErroreProgetto):
+    def __init__(self):
+        super().__init__("Esportazione annullata: nessun file è stato creato.")

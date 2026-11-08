@@ -91,10 +91,10 @@ class EsitoM4b:
 
 # ---------------------------------------------------------------- nomi e impronte
 
-def nome_sicuro(titolo: str, massimo: int = MAX_TITOLO_FILE) -> str:
-    """Come l'app Android: fuori da [a-zA-Z0-9_-] diventa «_», al massimo `massimo` caratteri, vuoto = «capitolo»."""
+def nome_sicuro(titolo: str, massimo: int = MAX_TITOLO_FILE, vuoto: str = "capitolo") -> str:
+    """Come l'app Android: fuori da [a-zA-Z0-9_-] diventa «_», al massimo `massimo` caratteri, vuoto = `vuoto`."""
     nome = re.sub(r"[^a-zA-Z0-9_-]", "_", titolo)[:massimo]
-    return nome if nome.strip() else "capitolo"
+    return nome if nome.strip() else vuoto
 
 
 def nome_file_capitolo(ordine: int, titolo: str, estensione: str) -> str:
