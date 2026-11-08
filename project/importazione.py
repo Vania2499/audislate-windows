@@ -31,12 +31,13 @@ import stat
 import zipfile
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import BinaryIO, Sequence
+from typing import BinaryIO, Callable, Sequence
 
 from audio.copertina import valida_copertina
 from audio.errori import CopertinaNonValida
+from audio.ffmpeg import Ffmpeg, esegui
 
-from .errori import ImportazioneNonValida
+from .errori import ImportazioneAnnullata, ImportazioneNonValida
 
 ESTENSIONI_AUDIO = (".mp3", ".wav", ".m4a", ".aac", ".ogg")
 ESTENSIONI_RIFIUTATE = (".opus", ".m4b")
@@ -408,3 +409,41 @@ def leggi_sorgente(percorso: str | Path | Sequence[str | Path]) -> LibroDaImport
     except BaseException:
         sorgente.chiudi()
         raise
+
+
+def copia_audio(sorgente: Sorgente, nome: str, destinazione: Path, attesi: int, residuo: int,
+                annulla: Callable[[], bool] | None = None) -> int:
+    """Copia un file della sorgente in `destinazione` (via .parziale + os.replace) contando i byte DAVVERO letti.
+    Più dei dichiarati o del residuo totale, o meno dei dichiarati = errore. Restituisce i byte copiati."""
+    parziale = destinazione.with_name(destinazione.name + ".parziale")
+    totale, limite = 0, min(attesi, residuo)
+    try:
+        with sorgente.apri(nome) as src, open(parziale, "wb") as dst:
+            while blocco := src.read(1024 * 1024):
+                if annulla and annulla():
+                    raise ImportazioneAnnullata()
+                totale += len(blocco)
+                if totale > limite:
+                    raise ImportazioneNonValida("Un file audio è più grande di quanto dichiarato o del consentito.")
+                dst.write(blocco)
+        if totale != attesi:
+            raise ImportazioneNonValida("Un file audio è più corto di quanto dichiarato.")
+        os.replace(parziale, destinazione)
+    except (OSError, zipfile.BadZipFile, RuntimeError, EOFError):
+        raise ImportazioneNonValida("Non riesco a copiare un file audio.") from None
+    finally:
+        parziale.unlink(missing_ok=True)
+    return totale
+
+
+def durata_ms_file(ffmpeg: Ffmpeg, file: Path, timeout_s: float = 60.0) -> int:
+    """Durata letta da FFprobe; file illeggibile o di durata nulla = errore."""
+    codice, uscita, _ = esegui([str(ffmpeg.ffprobe), "-v", "error", "-select_streams", "a:0",
+                                "-show_entries", "format=duration", "-of", "json", str(file)], timeout_s)
+    try:
+        ms = round(float(json.loads(uscita)["format"]["duration"]) * 1000)
+    except (ValueError, KeyError, TypeError):
+        ms = 0
+    if codice != 0 or ms <= 0:
+        raise ImportazioneNonValida("Un file audio non è leggibile o è vuoto.")
+    return ms

@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import sqlite3
 import time
 import uuid
@@ -35,11 +36,13 @@ from typing import Callable, Iterator
 
 from audio.copertina import valida_copertina
 from audio.errori import CopertinaNonValida
+from audio.ffmpeg import Ffmpeg
 from engines.capitolo import PAUSA_PARAGRAFO_S, PAUSA_SPEZZONE_S, PAUSA_TITOLO_S
 from engines.errori import ImpostazioneNonValida
 from engines.modelli import trova_voce
 from textprep.modelli import PreparedBook
 
+from .importazione import MAX_BYTE_TOTALI, LibroDaImportare, copia_audio, durata_ms_file
 from .errori import (CapitoloSconosciuto, ImpostazioneProgettoNonValida, LavoroGiaAttivo, ProgettoCorrotto,
                      ProgettoGiaEsistente, ProgettoNonTrovato, StatoNonValido, VersioneNonSupportata)
 
@@ -386,6 +389,71 @@ class Progetto:
                 avanzo.unlink(missing_ok=True)
             raise
         return p
+
+    @classmethod
+    def crea_importato(cls, cartella: str | Path, libro: LibroDaImportare, ffmpeg: Ffmpeg, *,
+                       ora: Callable[[], float] = time.time, annulla: Callable[[], bool] | None = None) -> "Progetto":
+        """Libro «solo audio»: copia i file in audio/, legge le durate, salva tutto in una transazione.
+        Se qualcosa fallisce o si annulla, non resta nulla di ciò che questa chiamata ha creato."""
+        cartella = Path(cartella)
+        if (cartella / FILE_STATO).exists():
+            raise ProgettoGiaEsistente()
+        creata = not cartella.exists()
+        cartella.mkdir(parents=True, exist_ok=True)
+        (cartella / "audio").mkdir(exist_ok=True)
+        scritti: list[Path] = []
+        con = None
+        try:
+            righe, residuo = [], MAX_BYTE_TOTALI
+            for ordine, c in enumerate(libro.capitoli, 1):
+                rel = f"audio/{ordine:02d}{c.estensione}"
+                scritti.append(cartella / rel)
+                byte = copia_audio(libro.sorgente, c.file_audio, cartella / rel, c.byte, residuo, annulla)
+                residuo -= byte
+                sondata = durata_ms_file(ffmpeg, cartella / rel)  # controlla sempre che il file sia audio
+                durata = c.durata_ms if c.durata_ms and c.durata_ms > 0 else sondata
+                testo_file = None
+                if c.testo is not None:
+                    testo_file = f"audio/{ordine:02d}.txt"
+                    scritti.append(cartella / testo_file)
+                    (cartella / testo_file).write_text(c.testo, encoding="utf-8", newline="")
+                righe.append((ordine, c.titolo, rel, durata, byte, c.caratteri, testo_file))
+            file_copertina = None
+            if libro.copertina is not None:  # già validata in 6c-1
+                try:
+                    file_copertina = "copertina_originale" + valida_copertina(libro.copertina).estensione
+                    scritti.append(cartella / file_copertina)
+                    (cartella / file_copertina).write_bytes(libro.copertina)
+                except (CopertinaNonValida, OSError):
+                    file_copertina = None
+            con = _connetti(cartella / FILE_STATO)
+            p = cls(cartella, con, ora)
+            p.avvisi = list(libro.avvisi)
+            con.executescript(_SCHEMA)
+            con.execute(f"PRAGMA user_version = {VERSIONE_FORMATO}")
+            with p._scrittura():
+                con.execute("INSERT INTO libro (id, titolo, autore, lingua, motore, voce, configurazione, creato_il, "
+                            "copertina, id_condivisione, origine) VALUES (1, ?, ?, ?, 'importato', '', ?, ?, ?, ?, 'importato')",
+                            (libro.titolo, libro.autore, libro.lingua, Configurazione(voce="").a_json(), ora(),
+                             file_copertina, libro.id_condivisione or str(uuid.uuid4())))
+                con.executemany("INSERT INTO audio_importato (ordine, titolo, file, durata_ms, byte, caratteri, testo_file) "
+                                "VALUES (?, ?, ?, ?, ?, ?, ?)", righe)
+            return p
+        except BaseException:
+            if con is not None:
+                con.close()
+            if creata:
+                shutil.rmtree(cartella, ignore_errors=True)
+            else:
+                for suffisso in ("", "-wal", "-shm"):
+                    (cartella / (FILE_STATO + suffisso)).unlink(missing_ok=True)
+                for f in scritti:
+                    f.unlink(missing_ok=True)
+                try:
+                    (cartella / "audio").rmdir()
+                except OSError:
+                    pass
+            raise
 
     def _inserisci_capitolo(self, c, configurazione: Configurazione, t: float) -> None:
         elementi: list[tuple[str, str, int, bool]] = []  # (ruolo, testo, paragrafo, fine_paragrafo)
@@ -768,6 +836,8 @@ class Progetto:
 
     def nuovo_lavoro(self, capitoli: list[int]) -> int:
         """Registra una conversione richiesta. Solo una alla volta: se un'altra è attiva, LavoroGiaAttivo."""
+        if self.libro().origine == "importato":
+            raise StatoNonValido("Un libro importato ha solo audio: non si può convertire.")
         if not capitoli or len(set(capitoli)) != len(capitoli):
             raise ImpostazioneProgettoNonValida("L'elenco dei capitoli deve avere almeno un capitolo, senza ripetizioni.")
         for ordine in capitoli:

@@ -96,3 +96,8 @@ class ImportazioneNonValida(ErroreProgetto):
 class EsportazioneAnnullata(ErroreProgetto):
     def __init__(self):
         super().__init__("Esportazione annullata: nessun file è stato creato.")
+
+
+class ImportazioneAnnullata(ErroreProgetto):
+    def __init__(self):
+        super().__init__("Importazione annullata: nessun libro è stato creato.")
