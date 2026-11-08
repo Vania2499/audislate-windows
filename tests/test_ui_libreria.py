@@ -129,4 +129,4 @@ def test_errore_di_esplora_si_mostra(app, tmp_path):
 
 def test_finestra_ha_la_libreria_vera(app):
     f = FinestraPrincipale()
-    assert isinstance(f.pagine.widget(0), PaginaLibreria)
+    assert isinstance(f.pagine.widget(0).libreria, PaginaLibreria)

@@ -5,6 +5,7 @@ from PySide6.QtWidgets import (QButtonGroup, QFrame, QHBoxLayout, QLabel, QMainW
 
 from . import testi
 from .icona import icona_app
+from .dettaglio import PaginaDettaglio
 from .libreria import PaginaLibreria
 
 PAGINE = (
@@ -27,6 +28,27 @@ def _pagina(titolo: str, vuoto: str) -> QWidget:
     v.addWidget(t)
     v.addWidget(e, 1)
     return w
+
+
+class SezioneLibreria(QStackedWidget):
+    """Elenco dei libri e, dopo il doppio clic, il Dettaglio del libro."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.libreria = PaginaLibreria()
+        self.dettaglio = PaginaDettaglio()
+        self.addWidget(self.libreria)
+        self.addWidget(self.dettaglio)
+        self.libreria.libro_aperto.connect(self.apri_libro)
+        self.dettaglio.indietro.connect(self.chiudi_libro)
+
+    def apri_libro(self, cartella: str) -> None:
+        self.dettaglio.carica(cartella)
+        self.setCurrentWidget(self.dettaglio)
+
+    def chiudi_libro(self) -> None:
+        self.libreria.aggiorna()
+        self.setCurrentWidget(self.libreria)
 
 
 class FinestraPrincipale(QMainWindow):
@@ -65,7 +87,7 @@ class FinestraPrincipale(QMainWindow):
             self.gruppo.addButton(b, i)
             colonna.addWidget(b)
             self.bottoni.append(b)
-            self.pagine.addWidget(PaginaLibreria() if vuoto is None else _pagina(titolo, vuoto))
+            self.pagine.addWidget(SezioneLibreria() if vuoto is None else _pagina(titolo, vuoto))
         colonna.addStretch(1)
         self.gruppo.idClicked.connect(self.vai_a)
 

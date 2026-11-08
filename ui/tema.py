@@ -39,6 +39,14 @@ QListWidget#griglia {{ background: transparent; border: none; outline: none; }}
 QListWidget#griglia::item {{ border-radius: {RAGGIO}px; padding: 6px; color: {TESTO}; }}
 QListWidget#griglia::item:hover {{ background: {SUPERFICIE_ALTA}; }}
 QListWidget#griglia::item:selected {{ background: {PILLOLA}; border: 1px solid {VERDE}; }}
+QPushButton#testo {{ background: transparent; border: none; border-radius: {RAGGIO}px; padding: 8px 12px;
+    color: {VIOLA_CHIARO}; font-weight: 600; }}
+QPushButton#testo:hover {{ background: {SUPERFICIE_ALTA}; }}
+QPushButton#testo:focus {{ border: 2px solid {VIOLA_ACCENTO}; }}
+QLabel#sottotitolo {{ color: {TESTO_SECONDARIO}; }}
+QListWidget#capitoli {{ background: {SUPERFICIE}; border: 1px solid {BORDO}; border-radius: {RAGGIO}px; outline: none; padding: 4px; }}
+QListWidget#capitoli::item {{ padding: 8px; border-radius: 8px; }}
+QListWidget#capitoli::item:hover {{ background: {SUPERFICIE_ALTA}; }}
 QMenu {{ background: {SUPERFICIE}; border: 1px solid {BORDO}; padding: 4px; }}
 QMenu::item {{ padding: 8px 18px; border-radius: 8px; }}
 QMenu::item:selected {{ background: {PILLOLA}; }}

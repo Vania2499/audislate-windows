@@ -32,6 +32,31 @@ LIBRERIA_ESITO_AVVISO = "{titolo}: {avviso}"
 LIBRERIA_ESITO_ANNULLATO = "Importazione annullata."
 LIBRERIA_ERRORE_IMPORTAZIONE = "L'importazione non è riuscita."
 
+# Dettaglio libro (7c)
+DETTAGLIO_INDIETRO = "← Libreria"
+DETTAGLIO_RIEPILOGO = "{capitoli} · {completati} completati"
+DETTAGLIO_SELEZIONA_TUTTI = "Seleziona tutti"
+DETTAGLIO_NESSUNO = "Nessuno"
+DETTAGLIO_SOLO_DA_FARE = "Solo da fare"
+DETTAGLIO_ILLEGGIBILE = "Questo libro non si può leggere."
+DETTAGLIO_SOLO_AUDIO_NOTA = "Libro importato: solo ascolto, non si converte."
+STATI_CAPITOLO = {
+    "da_fare": "Da fare",
+    "in_corso": "In corso",
+    "completato": "Completato",
+    "errore": "Errore",
+    "escluso": "Escluso",
+}
+
+
+def durata_testo(secondi: float | None) -> str:
+    if secondi is None:
+        return ""
+    s = int(round(secondi))
+    h, resto = divmod(s, 3600)
+    m, s = divmod(resto, 60)
+    return f"{h}:{m:02d}:{s:02d}" if h else f"{m}:{s:02d}"
+
 
 def capitoli_testo(n: int) -> str:
     return "1 capitolo" if n == 1 else f"{n} capitoli"

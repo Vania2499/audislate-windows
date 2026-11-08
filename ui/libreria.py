@@ -79,6 +79,8 @@ class _LavoratoreImporto(QObject):
 
 
 class PaginaLibreria(QWidget):
+    libro_aperto = Signal(str)  # cartella del progetto
+
     def __init__(self, radice: str | Path | None = None, *, importa=importa_percorsi, esplora=mostra_in_esplora) -> None:
         super().__init__()
         self.setObjectName("pagina")
@@ -117,6 +119,7 @@ class PaginaLibreria(QWidget):
         self.griglia.setSpacing(6)
         self.griglia.setContextMenuPolicy(Qt.CustomContextMenu)
         self.griglia.customContextMenuRequested.connect(self._menu)
+        self.griglia.itemDoubleClicked.connect(lambda voce: self.libro_aperto.emit(voce.data(RUOLO_CARTELLA)))
         self.vuota = QLabel(testi.LIBRERIA_VUOTA)
         self.vuota.setObjectName("vuoto")
         self.vuota.setAlignment(Qt.AlignCenter)
