@@ -9,6 +9,7 @@ I messaggi sono in italiano e non contengono testo del libro né percorsi (delle
 from __future__ import annotations
 
 import os
+import shutil
 import sqlite3
 import subprocess
 import time
@@ -18,10 +19,13 @@ from pathlib import Path
 from typing import Callable, Sequence
 
 from audio.ffmpeg import Ffmpeg, trova_ffmpeg
+from extractor import FORMATI, RIFIUTATI, ExtractionError, extract
+from textprep import prepara_libro
 
 from .compressione import nome_sicuro
-from .db import FILE_STATO, Progetto, cartella_progetti
+from .db import FILE_STATO, Configurazione, Progetto, cartella_progetti
 from .errori import ErroreProgetto, ImportazioneAnnullata
+from .impostazioni import leggi as leggi_impostazioni
 from .importazione import leggi_sorgente
 
 MAX_TITOLO_CARTELLA = 40
@@ -132,6 +136,75 @@ def importa_percorsi(percorsi: Sequence[str | Path], *, radice: str | Path | Non
             if libro is not None:
                 libro.chiudi()
     return EsitoImportazione(importati, falliti)
+
+
+def _e_testo(percorso: str | Path) -> bool:
+    p = Path(percorso)
+    return p.is_file() and p.suffix.lower() in (*FORMATI, *RIFIUTATI)
+
+
+def crea_libri_da_testo(percorsi: Sequence[str | Path], *, radice: str | Path | None = None,
+                        configurazione: Configurazione | None = None, annulla: Callable[[], bool] | None = None,
+                        ora: Callable[[], float] = time.time) -> EsitoImportazione:
+    """Crea un progetto per ogni libro di testo (EPUB, DOCX, PDF, MD, TXT): estrazione, preparazione, `Progetto.crea`.
+    La voce è quella delle Impostazioni, se `configurazione` manca. Un libro che fallisce non ferma gli altri.
+    I messaggi sono in italiano e non contengono testo del libro (delle sorgenti si dà solo il nome)."""
+    if not percorsi:
+        raise ErroreProgetto("Non c'è niente da importare.")
+    radice = Path(radice) if radice is not None else cartella_progetti()
+    configurazione = configurazione or leggi_impostazioni().impostazioni.configurazione_nuovo_libro()
+    importati: list[LibroImportato] = []
+    falliti: list[ImportazioneFallita] = []
+    for x in percorsi:
+        sorgente = Path(x)
+        if annulla is not None and annulla():
+            return EsitoImportazione(importati, falliti, annullato=True)
+        cartella = None
+        try:
+            libro = extract(sorgente)
+            preparato = prepara_libro(libro)
+            if not any(c.letto for c in preparato.capitoli):
+                raise ErroreProgetto("Nel libro non c'è testo da leggere.")
+            radice.mkdir(parents=True, exist_ok=True)
+            cartella = _cartella_nuova(radice, libro.titolo)
+            progetto = Progetto.crea(cartella, preparato, configurazione, copertina=libro.copertina, ora=ora)
+            try:
+                importati.append(LibroImportato(cartella, libro.titolo, len(preparato.capitoli),
+                                                list(preparato.avvisi) + list(progetto.avvisi)))
+            finally:
+                progetto.chiudi()
+        except (ExtractionError, ErroreProgetto) as e:
+            falliti.append(ImportazioneFallita(sorgente.name, str(e)))
+            _pulisci_nuova(cartella)
+        except OSError:
+            falliti.append(ImportazioneFallita(sorgente.name, "Non riesco a leggere o a scrivere i file (disco pieno o file non accessibile)."))
+            _pulisci_nuova(cartella)
+        except Exception as e:  # nessun testo del libro: solo il tipo
+            falliti.append(ImportazioneFallita(sorgente.name, f"Il libro non si può leggere ({type(e).__name__})."))
+            _pulisci_nuova(cartella)
+    return EsitoImportazione(importati, falliti)
+
+
+def _pulisci_nuova(cartella: Path | None) -> None:
+    """Toglie la cartella appena inventata se il progetto non è nato (il nome è nuovo: non c'è altro dentro)."""
+    if cartella is not None and cartella.is_dir() and not (cartella / FILE_STATO).exists():
+        shutil.rmtree(cartella, ignore_errors=True)
+
+
+def importa_libri(percorsi: Sequence[str | Path], *, radice: str | Path | None = None,
+                  configurazione: Configurazione | None = None, ffmpeg: Ffmpeg | None = None,
+                  annulla: Callable[[], bool] | None = None, ora: Callable[[], float] = time.time) -> EsitoImportazione:
+    """Punto d'ingresso della Libreria: i file di testo diventano libri da convertire, il resto (zip, cartelle, audio)
+    libri «solo audio». Gli esiti si sommano."""
+    testo = [p for p in percorsi if _e_testo(p)]
+    resto = [p for p in percorsi if not _e_testo(p)]
+    if not testo:
+        return importa_percorsi(percorsi, radice=radice, ffmpeg=ffmpeg, annulla=annulla, ora=ora)
+    da_testo = crea_libri_da_testo(testo, radice=radice, configurazione=configurazione, annulla=annulla, ora=ora)
+    if not resto or da_testo.annullato:
+        return da_testo
+    audio = importa_percorsi(resto, radice=radice, ffmpeg=ffmpeg, annulla=annulla, ora=ora)
+    return EsitoImportazione(da_testo.importati + audio.importati, da_testo.falliti + audio.falliti, audio.annullato)
 
 
 def _lancia(comando: list[str]) -> None:
