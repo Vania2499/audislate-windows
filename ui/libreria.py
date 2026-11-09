@@ -15,6 +15,7 @@ from project.azioni import EsitoImportazione, e_testo, elimina_libro, importa_pe
 from project.errori import ErroreProgetto
 
 from . import testi, tema
+from .icona import icona_pulsante
 
 COPERTINA = QSize(132, 198)
 RUOLO_CARTELLA = Qt.UserRole
@@ -234,7 +235,7 @@ class PaginaLibreria(QWidget):
         menu = QMenu(self)
         azione = menu.addAction(testi.LIBRERIA_MOSTRA)
         azione.triggered.connect(lambda: self.mostra_in_esplora(voce))
-        elimina = menu.addAction(testi.LIBRERIA_ELIMINA)
+        elimina = menu.addAction(icona_pulsante("cestino"), testi.LIBRERIA_ELIMINA)
         elimina.triggered.connect(lambda: self.elimina_libro_voce(voce))
         menu.exec(self.griglia.viewport().mapToGlobal(pos))
 

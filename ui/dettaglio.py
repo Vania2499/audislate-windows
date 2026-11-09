@@ -18,7 +18,8 @@ from project.azioni import esporta_libro_azione, mostra_in_esplora
 from project.condivisione import nome_zip
 from project.errori import ErroreProgetto
 
-from . import testi
+from . import tema, testi
+from .icona import icona_pulsante
 
 COPERTINA = QSize(110, 165)
 RUOLO_ORDINE = Qt.UserRole
@@ -191,6 +192,7 @@ class PaginaDettaglio(QWidget):
         piede = QHBoxLayout()
         self.esporta = QPushButton(testi.DETTAGLIO_ESPORTA)
         self.esporta.setObjectName("secondario")
+        self.esporta.setIcon(icona_pulsante("esporta", tema.VIOLA_CHIARO))
         self.mostra = QPushButton(testi.DETTAGLIO_MOSTRA)
         self.mostra.setObjectName("secondario")
         self.mostra.hide()
@@ -201,6 +203,7 @@ class PaginaDettaglio(QWidget):
         piede.addStretch(1)
         self.converti = QPushButton(testi.DETTAGLIO_RIPRENDI)
         self.converti.setObjectName("principale")
+        self.converti.setIcon(icona_pulsante("riprendi"))
         self.converti.setCursor(Qt.PointingHandCursor)
         piede.addWidget(self.converti)
         v.addLayout(piede)

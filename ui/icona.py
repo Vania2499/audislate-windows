@@ -1,6 +1,6 @@
 """Icona dell'app, disegnata nel codice (nota musicale bianca su quadrato viola): nessun file binario."""
 from PySide6.QtCore import QPointF, QRectF, Qt
-from PySide6.QtGui import QBrush, QColor, QIcon, QPainter, QPixmap
+from PySide6.QtGui import QBrush, QColor, QIcon, QPainter, QPen, QPixmap
 
 from . import tema
 
@@ -53,6 +53,52 @@ def icona_nav(nome: str) -> QIcon:
     for lato in (20, 40):
         i.addPixmap(_disegna_nav(nome, lato, tema.TESTO_SECONDARIO), QIcon.Normal, QIcon.Off)
         i.addPixmap(_disegna_nav(nome, lato, tema.VIOLA_CHIARO), QIcon.Normal, QIcon.On)
+    return i
+
+
+def _disegna_pulsante(nome: str, lato: int, colore: str) -> QPixmap:
+    p = QPixmap(lato, lato)
+    p.fill(Qt.transparent)
+    g = QPainter(p)
+    g.setRenderHint(QPainter.Antialiasing)
+    u = lato / 24
+    c = QColor(colore)
+    g.setPen(QPen(c, 2 * u, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+    g.setBrush(Qt.NoBrush)
+    if nome == "indietro":  # freccia a sinistra
+        g.drawLine(QPointF(19 * u, 12 * u), QPointF(5 * u, 12 * u))
+        g.drawPolyline([QPointF(11 * u, 6 * u), QPointF(5 * u, 12 * u), QPointF(11 * u, 18 * u)])
+    elif nome == "esporta":  # freccia verso l'alto sopra un vassoio
+        g.drawLine(QPointF(12 * u, 15 * u), QPointF(12 * u, 4 * u))
+        g.drawPolyline([QPointF(7 * u, 9 * u), QPointF(12 * u, 4 * u), QPointF(17 * u, 9 * u)])
+        g.drawPolyline([QPointF(5 * u, 14 * u), QPointF(5 * u, 20 * u), QPointF(19 * u, 20 * u), QPointF(19 * u, 14 * u)])
+    elif nome == "cestino":
+        g.drawLine(QPointF(4 * u, 7 * u), QPointF(20 * u, 7 * u))
+        g.drawPolyline([QPointF(9 * u, 7 * u), QPointF(9 * u, 4 * u), QPointF(15 * u, 4 * u), QPointF(15 * u, 7 * u)])
+        g.drawPolyline([QPointF(6 * u, 7 * u), QPointF(7 * u, 20 * u), QPointF(17 * u, 20 * u), QPointF(18 * u, 7 * u)])
+    else:  # riprendi (triangolo) e pausa (due barre), pieni
+        g.setPen(Qt.NoPen)
+        g.setBrush(QBrush(c))
+        if nome == "riprendi":
+            g.drawPolygon([QPointF(7 * u, 4.5 * u), QPointF(19 * u, 12 * u), QPointF(7 * u, 19.5 * u)])
+        else:
+            g.drawRoundedRect(QRectF(6 * u, 5 * u, 4 * u, 14 * u), u, u)
+            g.drawRoundedRect(QRectF(14 * u, 5 * u, 4 * u, 14 * u), u, u)
+    g.end()
+    return p
+
+
+ICONE_PULSANTE = ("indietro", "esporta", "cestino", "riprendi", "pausa")
+
+
+def icona_pulsante(nome: str, colore: str = tema.TESTO) -> QIcon:
+    """Icona di un pulsante, nel colore del suo testo; da disattivata TESTO_SPENTO."""
+    if nome not in ICONE_PULSANTE:
+        raise ValueError(f"Icona sconosciuta: {nome}")
+    i = QIcon()
+    for lato in (18, 36):
+        i.addPixmap(_disegna_pulsante(nome, lato, colore), QIcon.Normal, QIcon.Off)
+        i.addPixmap(_disegna_pulsante(nome, lato, tema.TESTO_SPENTO), QIcon.Disabled, QIcon.Off)
     return i
 
 

@@ -16,7 +16,8 @@ from project.errori import ErroreProgetto, LavoroGiaAttivo
 from project.impostazioni import leggi as leggi_impostazioni
 from project.procedura import Procedura
 
-from . import testi
+from . import tema, testi
+from .icona import icona_pulsante
 from .converti import PaginaConverti
 
 RUOLO_ORDINE = Qt.UserRole
@@ -130,6 +131,7 @@ class ProceduraGuidata(QWidget):
         nav = QHBoxLayout()
         self.indietro = QPushButton(testi.PASSO_INDIETRO)
         self.indietro.setObjectName("secondario")
+        self.indietro.setIcon(icona_pulsante("indietro", tema.VIOLA_CHIARO))
         self.avanti = QPushButton(testi.PASSO_AVANTI)
         self.avanti.setObjectName("principale")
         for b in (self.indietro, self.avanti):

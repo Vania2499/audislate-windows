@@ -15,6 +15,7 @@ from project.controllore import Conversione, lavoratore_vivo
 from project.errori import ErroreProgetto, LavoroGiaAttivo
 
 from . import testi
+from .icona import icona_pulsante
 from .conversione import Avanzamento, leggi_avanzamento
 
 INTERVALLO_MS = 1000
@@ -92,6 +93,7 @@ class PaginaConverti(QWidget):
         riga = QHBoxLayout()
         self.pausa = QPushButton(testi.CONVERTI_PAUSA)
         self.pausa.setObjectName("principale")
+        self.pausa.setIcon(icona_pulsante("pausa"))
         self.annulla = QPushButton(testi.CONVERTI_ANNULLA)
         self.annulla.setObjectName("secondario")
         for b in (self.pausa, self.annulla):
@@ -250,7 +252,9 @@ class PaginaConverti(QWidget):
         self.dettaglio.setText(testi.CONVERTI_CAPITOLI_FATTI.format(fatti=a.capitoli_fatti, tot=a.capitoli_totali))
         self.restante.setText(testi.CONVERTI_RESTANTE.format(tempo=a.tempo_restante) if a.tempo_restante else "")
         self.restante.setVisible(bool(a.tempo_restante))
-        self.pausa.setText(testi.CONVERTI_RIPRENDI if a.stato == "in_pausa" else testi.CONVERTI_PAUSA)
+        in_pausa = a.stato == "in_pausa"
+        self.pausa.setText(testi.CONVERTI_RIPRENDI if in_pausa else testi.CONVERTI_PAUSA)
+        self.pausa.setIcon(icona_pulsante("riprendi" if in_pausa else "pausa"))
         self.pausa.setEnabled(self.conversione is not None)
         self.annulla.setEnabled(self.conversione is not None)
 
