@@ -1,4 +1,4 @@
-"""Finestra principale: navigazione laterale (Libreria, Converti, Impostazioni) e pagine. La Libreria è la pagina vera (7b); le altre sono ancora vuote."""
+"""Finestra principale: navigazione laterale (Libreria, Converti, Impostazioni) e pagine."""
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (QButtonGroup, QFrame, QHBoxLayout, QLabel, QMainWindow, QPushButton, QStackedWidget, QVBoxLayout,
                                QWidget)
@@ -7,28 +7,14 @@ from . import testi
 from .icona import icona_app
 from .converti import PaginaConverti
 from .dettaglio import PaginaDettaglio
+from .impostazioni import PaginaImpostazioni
 from .libreria import PaginaLibreria
 
 PAGINE = (
     (testi.NAV_LIBRERIA, testi.TITOLO_LIBRERIA, None),
     (testi.NAV_CONVERTI, testi.TITOLO_CONVERTI, None),
-    (testi.NAV_IMPOSTAZIONI, testi.TITOLO_IMPOSTAZIONI, testi.VUOTO_IMPOSTAZIONI),
+    (testi.NAV_IMPOSTAZIONI, testi.TITOLO_IMPOSTAZIONI, None),
 )
-
-
-def _pagina(titolo: str, vuoto: str) -> QWidget:
-    w = QWidget()
-    w.setObjectName("pagina")
-    v = QVBoxLayout(w)
-    v.setContentsMargins(32, 28, 32, 28)
-    t = QLabel(titolo)
-    t.setObjectName("titolo")
-    e = QLabel(vuoto)
-    e.setObjectName("vuoto")
-    e.setAlignment(Qt.AlignCenter)
-    v.addWidget(t)
-    v.addWidget(e, 1)
-    return w
 
 
 class SezioneLibreria(QStackedWidget):
@@ -98,7 +84,8 @@ class FinestraPrincipale(QMainWindow):
                 self.converti = PaginaConverti()
                 self.pagine.addWidget(self.converti)
             else:
-                self.pagine.addWidget(_pagina(titolo, vuoto))
+                self.impostazioni = PaginaImpostazioni()
+                self.pagine.addWidget(self.impostazioni)
         colonna.addStretch(1)
         self.gruppo.idClicked.connect(self.vai_a)
         self.libreria.converti_richiesto.connect(self._converti)

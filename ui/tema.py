@@ -47,6 +47,17 @@ QLabel#sottotitolo {{ color: {TESTO_SECONDARIO}; }}
 QListWidget#capitoli {{ background: {SUPERFICIE}; border: 1px solid {BORDO}; border-radius: {RAGGIO}px; outline: none; padding: 4px; }}
 QListWidget#capitoli::item {{ padding: 8px; border-radius: 8px; }}
 QListWidget#capitoli::item:hover {{ background: {SUPERFICIE_ALTA}; }}
+QLabel#sezione {{ font-size: 16px; font-weight: 700; color: {VIOLA_CHIARO}; padding-top: 14px; }}
+QFrame#riquadro {{ background: {SUPERFICIE}; border: 1px solid {BORDO}; border-radius: {RAGGIO}px; }}
+QFrame#riquadro QLabel {{ background: transparent; }}
+QComboBox {{ background: {SUPERFICIE}; border: 1px solid {BORDO}; border-radius: 8px; padding: 8px 12px; }}
+QComboBox:focus {{ border: 2px solid {VIOLA_ACCENTO}; }}
+QComboBox QAbstractItemView {{ background: {SUPERFICIE}; selection-background-color: {PILLOLA}; }}
+QCheckBox {{ spacing: 8px; padding: 6px 0; }}
+QCheckBox:focus {{ color: {VIOLA_CHIARO}; }}
+QProgressBar {{ background: {SUPERFICIE_ALTA}; border: none; border-radius: 4px; max-height: 8px; }}
+QProgressBar::chunk {{ background: {VIOLA_ACCENTO}; border-radius: 4px; }}
+QScrollArea {{ background: transparent; }}
 QMenu {{ background: {SUPERFICIE}; border: 1px solid {BORDO}; padding: 4px; }}
 QMenu::item {{ padding: 8px 18px; border-radius: 8px; }}
 QMenu::item:selected {{ background: {PILLOLA}; }}

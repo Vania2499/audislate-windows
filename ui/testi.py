@@ -14,7 +14,37 @@ TITOLO_CONVERTI = "Converti"
 TITOLO_IMPOSTAZIONI = "Impostazioni"
 
 # Testi provvisori delle schermate vuote (7a)
-VUOTO_IMPOSTAZIONI = "Qui sceglierai motore, voce, formato e cartelle."
+
+# Impostazioni (7e)
+IMPOSTAZIONI_VOCE = "Voce"
+IMPOSTAZIONI_VOCE_NOTA = "Vale per i libri nuovi. Un libro già creato tiene la sua voce."
+IMPOSTAZIONI_VOCE_ETICHETTA = "{nome} · {motore}"
+IMPOSTAZIONI_MODELLI = "Modelli"
+IMPOSTAZIONI_MODELLO_PRESENTE = "Presente"
+IMPOSTAZIONI_MODELLO_MANCA = "Da scaricare · {dimensione}"
+IMPOSTAZIONI_SCARICA = "Scarica"
+IMPOSTAZIONI_ANNULLA = "Annulla"
+IMPOSTAZIONI_FASI = {"scarico": "Scarico…", "verifica": "Verifica…", "estrazione": "Estrazione…"}
+IMPOSTAZIONI_SCARICO_ANNULLATO = "Scarico annullato. Puoi riprenderlo."
+IMPOSTAZIONI_SCARICO_ERRORE = "Lo scarico non è riuscito."
+IMPOSTAZIONI_AUDIO = "Audio"
+IMPOSTAZIONI_FORMATI = {"m4a": "M4A (AAC, compatibile con l'app Android)", "opus": "Opus (file più piccoli)"}
+IMPOSTAZIONI_NORMALIZZA = "Uniforma il volume"
+IMPOSTAZIONI_CARTELLE = "Cartelle"
+IMPOSTAZIONI_CARTELLA_PROGETTI = "Progetti"
+IMPOSTAZIONI_CARTELLA_MODELLI = "Modelli"
+IMPOSTAZIONI_CARTELLA_PREDEFINITA = "(predefinita)"
+IMPOSTAZIONI_CAMBIA = "Cambia…"
+IMPOSTAZIONI_RIPRISTINA = "Predefinita"
+IMPOSTAZIONI_MOSTRA = "Mostra"
+IMPOSTAZIONI_SCEGLI_CARTELLA = "Scegli la cartella"
+IMPOSTAZIONI_CARTELLE_NOTA = "Le cartelle nuove valgono dal prossimo avvio."
+IMPOSTAZIONI_ERRORE_SALVATAGGIO = "Non riesco a salvare le impostazioni."
+
+
+def dimensione_testo(byte: int) -> str:
+    return f"{byte / 1_048_576:.0f} MB"
+
 
 # Converti (7d)
 CONVERTI_NIENTE = "Nessuna conversione in corso. Scegli i capitoli da un libro."
