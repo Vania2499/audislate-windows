@@ -191,3 +191,97 @@ def test_la_finestra_ha_la_pagina_impostazioni(app, tmp_path, monkeypatch):
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
     f = FinestraPrincipale()
     assert isinstance(f.impostazioni, PaginaImpostazioni) and f.pagine.widget(2) is f.impostazioni
+
+
+# ---------------------------------------------------------------- 7g-2: riga «Strumenti» (FFmpeg)
+
+def _ffmpeg_mancante(*a, **kw):
+    from audio.errori import FfmpegMancante
+    raise FfmpegMancante()
+
+
+def test_ffmpeg_presente_nasconde_il_pulsante(app, banco):
+    p = pagina(banco, trova_ffmpeg=lambda: object())
+    r = p.riga_ffmpeg
+    assert r.stato.text() == testi.IMPOSTAZIONI_MODELLO_PRESENTE and r.pulsante.isHidden()
+
+
+def test_ffmpeg_mancante_mostra_il_pulsante_con_la_dimensione(app, banco):
+    p = pagina(banco, trova_ffmpeg=_ffmpeg_mancante)
+    r = p.riga_ffmpeg
+    assert "Da scaricare" in r.stato.text() and "MB" in r.stato.text() and not r.pulsante.isHidden()
+    assert r.pulsante.text() == testi.IMPOSTAZIONI_SCARICA
+
+
+def test_scarico_ffmpeg_riuscito(app, banco):
+    stato = {"scaricato": False}
+
+    def trova():
+        if not stato["scaricato"]:
+            _ffmpeg_mancante()
+
+    def scarica(**kw):
+        stato["scaricato"] = True
+
+    p = pagina(banco, trova_ffmpeg=trova, scarica_ffmpeg=scarica)
+    p.riga_ffmpeg.pulsante.click()
+    aspetta(app, lambda: not p.scarico_in_corso())
+    r = p.riga_ffmpeg
+    assert r.stato.text() == testi.IMPOSTAZIONI_MODELLO_PRESENTE and r.pulsante.isHidden() and p.messaggio.isHidden()
+
+
+def test_scarico_ffmpeg_annullato_e_blocca_i_modelli(app, banco):
+    from engines.errori import ScaricoAnnullato
+    dentro = threading.Event()
+
+    def scarica(*, avanzamento, annulla, **kw):
+        dentro.set()
+        while not annulla():
+            time.sleep(0.01)
+        raise ScaricoAnnullato()
+
+    p = pagina(banco, trova_ffmpeg=_ffmpeg_mancante, scarica_ffmpeg=scarica)
+    r = p.riga_ffmpeg
+    r.pulsante.click()
+    aspetta(app, dentro.is_set)
+    assert r.pulsante.text() == testi.IMPOSTAZIONI_ANNULLA and not p.righe["finto"].pulsante.isEnabled()
+    r.pulsante.click()
+    aspetta(app, lambda: not p.scarico_in_corso())
+    assert p.messaggio.text() == testi.IMPOSTAZIONI_SCARICO_ANNULLATO
+    assert "Da scaricare" in r.stato.text() and p.righe["finto"].pulsante.isEnabled()
+
+
+def test_scarico_modello_blocca_ffmpeg(app, banco, server):
+    dentro, rilascia = threading.Event(), threading.Event()
+    from engines.scarico import scarica_modello
+
+    def lenta(definizione, radice, **kw):
+        base = kw["avanzamento"]
+
+        def passo(a):
+            base(a)
+            dentro.set()
+            rilascia.wait(10)
+
+        return scarica_modello(definizione, radice, **{**kw, "avanzamento": passo})
+
+    p = pagina(banco, server, scarica=lenta, trova_ffmpeg=_ffmpeg_mancante)
+    p.righe["finto"].pulsante.click()
+    aspetta(app, dentro.is_set)
+    assert not p.riga_ffmpeg.pulsante.isEnabled()
+    rilascia.set()
+    aspetta(app, lambda: not p.scarico_in_corso())
+    assert p.riga_ffmpeg.pulsante.isEnabled()
+
+
+def test_scarico_ffmpeg_fallito_in_italiano_senza_percorsi(app, banco):
+    from audio.errori import FfmpegNonAdatto
+
+    def scarica(**kw):
+        raise FfmpegNonAdatto("mancano i codificatori aac")
+
+    p = pagina(banco, trova_ffmpeg=_ffmpeg_mancante, scarica_ffmpeg=scarica)
+    p.riga_ffmpeg.pulsante.click()
+    aspetta(app, lambda: not p.scarico_in_corso())
+    assert p.messaggio.text() == "Questo FFmpeg non va bene: mancano i codificatori aac."
+    assert p.riga_ffmpeg.pulsante.isEnabled()

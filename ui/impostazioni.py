@@ -4,12 +4,15 @@ from __future__ import annotations
 
 import threading
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Callable
 
 from PySide6.QtCore import QObject, Qt, QThread, Signal
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QFrame, QHBoxLayout, QLabel, QProgressBar, QPushButton,
                                QScrollArea, QVBoxLayout, QWidget)
 
+from audio.errori import ErroreAudio
+from audio.ffmpeg import FFMPEG_9_0_2, scarica_ffmpeg, trova_ffmpeg
 from engines import CATALOGO
 from engines.errori import ErroreMotore, ScaricoAnnullato
 from engines.scarico import cartella_dati, modello_presente, scarica_modello
@@ -27,9 +30,9 @@ class _LavoratoreScarico(QObject):
     annullato = Signal()
     fallito = Signal(str)
 
-    def __init__(self, funzione, definizione, radice: Path, url: str | None) -> None:
+    def __init__(self, lavoro: Callable) -> None:
         super().__init__()
-        self._funzione, self._definizione, self._radice, self._url = funzione, definizione, radice, url
+        self._lavoro = lavoro  # lavoro(avanzamento, annulla)
         self._stop = threading.Event()
 
     def ferma(self) -> None:
@@ -37,12 +40,11 @@ class _LavoratoreScarico(QObject):
 
     def esegui(self) -> None:
         try:
-            self._funzione(self._definizione, self._radice, url=self._url,
-                           avanzamento=lambda a: self.avanzato.emit(a.fase, a.fatti, a.totale), annulla=self._stop.is_set)
+            self._lavoro(lambda a: self.avanzato.emit(a.fase, a.fatti, a.totale), self._stop.is_set)
             self.finito.emit()
         except ScaricoAnnullato:
             self.annullato.emit()
-        except ErroreMotore as e:  # messaggi in italiano, senza testo del libro
+        except (ErroreMotore, ErroreAudio) as e:  # messaggi in italiano, senza testo del libro
             self.fallito.emit(str(e))
         except Exception as e:
             self.fallito.emit(f"{testi.IMPOSTAZIONI_SCARICO_ERRORE} ({type(e).__name__})")
@@ -81,11 +83,13 @@ class PaginaImpostazioni(QWidget):
     cambiate = Signal(object)  # Impostazioni salvate
 
     def __init__(self, percorso: str | Path | None = None, *, catalogo=CATALOGO, scarica: Callable = scarica_modello,
-                 esplora: Callable = mostra_in_esplora, url_scarico: Callable[[object], str | None] | None = None) -> None:
+                 esplora: Callable = mostra_in_esplora, scarica_ffmpeg: Callable = scarica_ffmpeg,
+                 trova_ffmpeg: Callable = trova_ffmpeg, url_scarico: Callable[[object], str | None] | None = None) -> None:
         super().__init__()
         self.setObjectName("pagina")
         self._percorso = Path(percorso) if percorso else None
         self._catalogo, self._scarica, self._esplora = catalogo, scarica, esplora
+        self._scarica_ffmpeg, self._trova_ffmpeg = scarica_ffmpeg, trova_ffmpeg
         self._url_scarico = url_scarico or (lambda d: None)  # solo per i test (server locale)
         self._thread: QThread | None = None
         self._lavoratore: _LavoratoreScarico | None = None
@@ -133,6 +137,16 @@ class PaginaImpostazioni(QWidget):
             self.righe[m.id] = r
             v.addWidget(r)
 
+        # Strumenti
+        v.addWidget(self._sezione(testi.IMPOSTAZIONI_STRUMENTI))
+        self.riga_ffmpeg = _RigaModello(SimpleNamespace(id="ffmpeg", nome=testi.IMPOSTAZIONI_FFMPEG,
+                                                        byte_archivio=FFMPEG_9_0_2.byte_archivio), self)
+        v.addWidget(self.riga_ffmpeg)
+        nota = QLabel(testi.IMPOSTAZIONI_FFMPEG_NOTA)
+        nota.setObjectName("sottotitolo")
+        v.addWidget(nota)
+        self._ffmpeg_presente = False
+
         # Audio
         v.addWidget(self._sezione(testi.IMPOSTAZIONI_AUDIO))
         self.formato = QComboBox()
@@ -153,6 +167,7 @@ class PaginaImpostazioni(QWidget):
         v.addWidget(nota)
         v.addStretch(1)
 
+        self._controlla_ffmpeg()
         self._mostra_impostazioni()
         self.voce.currentIndexChanged.connect(lambda _: self._cambia(voce=self.voce.currentData()))
         self.formato.currentIndexChanged.connect(lambda _: self._cambia(formato=self.formato.currentData()))
@@ -263,6 +278,30 @@ class PaginaImpostazioni(QWidget):
             r.pulsante.setEnabled(self._in_scarico is None)
             r.barra.hide()
             r.fase.hide()
+        self._aggiorna_ffmpeg()
+
+    def _controlla_ffmpeg(self) -> None:
+        """Una sola verifica (avvia ffmpeg.exe): all'apertura e dopo ogni scarico, non a ogni modifica."""
+        try:
+            self._trova_ffmpeg()
+            self._ffmpeg_presente = True
+        except (ErroreAudio, OSError):
+            self._ffmpeg_presente = False
+
+    def _aggiorna_ffmpeg(self) -> None:
+        r = self.riga_ffmpeg
+        if self._in_scarico == "ffmpeg":
+            return
+        r.stato.setText(testi.IMPOSTAZIONI_MODELLO_PRESENTE if self._ffmpeg_presente else testi.IMPOSTAZIONI_MODELLO_MANCA.format(
+            dimensione=testi.dimensione_testo(r.definizione.byte_archivio)))
+        r.pulsante.setVisible(not self._ffmpeg_presente)
+        r.pulsante.setText(testi.IMPOSTAZIONI_SCARICA)
+        r.pulsante.setEnabled(self._in_scarico is None)
+        r.barra.hide()
+        r.fase.hide()
+
+    def _riga(self, id_riga: str) -> _RigaModello | None:
+        return self.riga_ffmpeg if id_riga == "ffmpeg" else self.righe.get(id_riga)
 
     def scarica_o_annulla(self, id_modello: str) -> None:
         if self._in_scarico == id_modello and self._lavoratore is not None:
@@ -270,10 +309,10 @@ class PaginaImpostazioni(QWidget):
             return
         if self._in_scarico is not None:
             return
-        r = self.righe[id_modello]
+        r = self._riga(id_modello)
         self._in_scarico = id_modello
         self._mostra([])
-        for altra in self.righe.values():
+        for altra in (*self.righe.values(), self.riga_ffmpeg):
             altra.pulsante.setEnabled(altra is r)
         r.pulsante.setText(testi.IMPOSTAZIONI_ANNULLA)
         r.barra.setValue(0)
@@ -281,8 +320,16 @@ class PaginaImpostazioni(QWidget):
         r.fase.setText(testi.IMPOSTAZIONI_FASI["scarico"])
         r.fase.show()
         self._thread = QThread(self)
-        self._lavoratore = _LavoratoreScarico(self._scarica, r.definizione, self.radice_modelli(),
-                                              self._url_scarico(r.definizione))
+        url = self._url_scarico(r.definizione)
+        if id_modello == "ffmpeg":
+            def lavoro(avanzamento, annulla):
+                self._scarica_ffmpeg(url=url, avanzamento=avanzamento, annulla=annulla)
+        else:
+            radice = self.radice_modelli()
+
+            def lavoro(avanzamento, annulla):
+                self._scarica(r.definizione, radice, url=url, avanzamento=avanzamento, annulla=annulla)
+        self._lavoratore = _LavoratoreScarico(lavoro)
         self._lavoratore.moveToThread(self._thread)
         self._thread.started.connect(self._lavoratore.esegui)
         self._lavoratore.avanzato.connect(self._avanzato)
@@ -292,7 +339,7 @@ class PaginaImpostazioni(QWidget):
         self._thread.start()
 
     def _avanzato(self, fase: str, fatti: int, totale: int) -> None:
-        r = self.righe.get(self._in_scarico or "")
+        r = self._riga(self._in_scarico or "")
         if r is None:
             return
         r.fase.setText(testi.IMPOSTAZIONI_FASI.get(fase, fase))
@@ -310,6 +357,8 @@ class PaginaImpostazioni(QWidget):
 
     def _scarico_concluso(self, righe: list[str]) -> None:
         self._chiudi_thread()
+        if self._in_scarico == "ffmpeg":
+            self._controlla_ffmpeg()
         self._in_scarico = None
         self._aggiorna_modelli()
         self._mostra(righe)
