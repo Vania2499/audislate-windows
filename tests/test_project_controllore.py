@@ -409,3 +409,10 @@ def test_stima_durante_e_dopo_la_conversione(banco):
     with Progetto.apri(banco.cartella) as p:
         fine = calcola_stima(p)
         assert (fine.livello, fine.secondi_lavoro, fine.secondi_audio, fine.capitoli) == ("nessuna", 0.0, 0.0, 0)
+
+
+def test_comando_lavoratore_in_sviluppo_e_nel_pacchetto(monkeypatch):
+    from project.controllore import comando_lavoratore
+    assert comando_lavoratore() == [sys.executable, "-m", "project.lavoratore"]
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    assert comando_lavoratore() == [sys.executable, "--lavoratore"]

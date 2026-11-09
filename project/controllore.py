@@ -28,7 +28,16 @@ from .stima import scegli_prossimi
 
 FILE_REGISTRO = "lavoratore.log"
 ATTESA_ANNULLA_S = 2.0
-RADICE_APP = Path(__file__).resolve().parent.parent
+RADICE_APP = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent.parent
+OPZIONE_LAVORATORE = "--lavoratore"
+
+
+def comando_lavoratore() -> list[str]:
+    """Come si lancia il processo di lavoro. Nel pacchetto (PyInstaller) `-m` non esiste: lo stesso exe, con
+    `--lavoratore`, viene smistato da main.py prima di caricare l'interfaccia."""
+    if getattr(sys, "frozen", False):
+        return [sys.executable, OPZIONE_LAVORATORE]
+    return [sys.executable, "-m", "project.lavoratore"]
 CREATE_NO_WINDOW = 0x08000000
 
 
@@ -67,7 +76,7 @@ class Conversione:
                 raise LavoroGiaAttivo()
             p.interrompi_lavori_attivi("Il processo non c'era più (app chiusa o interrotta): il lavoro fatto è salvato.")
             self.id_lavoro = p.nuovo_lavoro(list(capitoli))
-        comando = [sys.executable, "-m", "project.lavoratore", str(self.cartella), str(self.id_lavoro)]
+        comando = [*comando_lavoratore(), str(self.cartella), str(self.id_lavoro)]
         if self._modelli:
             comando += ["--modelli", self._modelli]
         if self._fabbrica:
