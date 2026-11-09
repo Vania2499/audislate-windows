@@ -17,7 +17,30 @@ TESTO_SPENTO = "#6B7280"
 RAGGIO = 12
 
 
+def _percorso_spunta() -> str:
+    """Disegna una volta la spunta bianca della casella (serve un file per il foglio di stile); nessun file nel progetto."""
+    import tempfile
+    from pathlib import Path
+
+    from PySide6.QtCore import QPointF, Qt
+    from PySide6.QtGui import QPainter, QPen, QPixmap
+
+    cartella = Path(tempfile.gettempdir()) / "audislate-ui"
+    cartella.mkdir(exist_ok=True)
+    file = cartella / "spunta.png"
+    pm = QPixmap(36, 36)
+    pm.fill(Qt.transparent)
+    g = QPainter(pm)
+    g.setRenderHint(QPainter.Antialiasing)
+    g.setPen(QPen(Qt.white, 4.5, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+    g.drawPolyline([QPointF(9, 19), QPointF(15, 25), QPointF(27, 11)])
+    g.end()
+    pm.save(str(file), "PNG")
+    return file.as_posix()
+
+
 def foglio_di_stile() -> str:
+    spunta = _percorso_spunta()
     return f"""
 * {{ font-family: "Segoe UI Variable", "Segoe UI"; font-size: 14px; color: {TESTO}; }}
 QMainWindow, QWidget#pagina {{ background: {SFONDO}; }}
@@ -29,11 +52,12 @@ QPushButton#nav {{ background: transparent; border: none; border-radius: {RAGGIO
     text-align: left; color: {TESTO_SECONDARIO}; font-weight: 600; }}
 QPushButton#nav:hover {{ background: {SUPERFICIE_ALTA}; }}
 QPushButton#nav:checked {{ background: {PILLOLA}; color: {VIOLA_CHIARO}; }}
-QPushButton#nav:focus {{ border: 2px solid {VIOLA_ACCENTO}; }}
+QPushButton#nav:focus {{ background: {SUPERFICIE_ALTA}; }}
+QPushButton#nav:checked:focus {{ background: {PILLOLA}; }}
 QPushButton#principale {{ background: {VIOLA}; border: none; border-radius: {RAGGIO}px; padding: 9px 18px; font-weight: 600; }}
 QPushButton#principale:hover {{ background: {VIOLA_ACCENTO}; }}
 QPushButton#principale:disabled {{ background: {PILLOLA}; color: {TESTO_SPENTO}; }}
-QPushButton#principale:focus {{ border: 2px solid {VIOLA_CHIARO}; }}
+QPushButton#principale:focus {{ background: {VIOLA_ACCENTO}; }}
 QLabel#striscia {{ background: {SUPERFICIE_ALTA}; border-radius: {RAGGIO}px; padding: 10px 14px; color: {VIOLA_CHIARO}; }}
 QListWidget#griglia {{ background: transparent; border: none; outline: none; }}
 QListWidget#griglia::item {{ border-radius: {RAGGIO}px; padding: 6px; color: {TESTO}; }}
@@ -55,6 +79,11 @@ QComboBox:focus {{ border: 2px solid {VIOLA_ACCENTO}; }}
 QComboBox QAbstractItemView {{ background: {SUPERFICIE}; selection-background-color: {PILLOLA}; }}
 QCheckBox {{ spacing: 8px; padding: 6px 0; }}
 QCheckBox:focus {{ color: {VIOLA_CHIARO}; }}
+QCheckBox::indicator {{ width: 18px; height: 18px; border: 2px solid {TESTO_SPENTO}; border-radius: 5px; background: transparent; }}
+QCheckBox::indicator:hover {{ border-color: {VIOLA_CHIARO}; }}
+QCheckBox::indicator:checked {{ background: {VIOLA}; border-color: {VIOLA}; image: url({spunta}); }}
+QCheckBox::indicator:checked:hover {{ background: {VIOLA_ACCENTO}; border-color: {VIOLA_ACCENTO}; }}
+QCheckBox::indicator:disabled {{ border-color: {BORDO}; background: {SUPERFICIE_ALTA}; }}
 QProgressBar {{ background: {SUPERFICIE_ALTA}; border: none; border-radius: 4px; max-height: 8px; }}
 QProgressBar::chunk {{ background: {VIOLA_ACCENTO}; border-radius: 4px; }}
 QScrollArea {{ background: transparent; }}

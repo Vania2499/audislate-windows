@@ -1,10 +1,10 @@
 """Finestra principale: navigazione laterale (Libreria, Converti, Impostazioni) e pagine."""
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtWidgets import (QButtonGroup, QFrame, QHBoxLayout, QLabel, QMainWindow, QPushButton, QStackedWidget, QVBoxLayout,
                                QWidget)
 
 from . import testi
-from .icona import icona_app
+from .icona import icona_app, icona_nav
 from .converti import PaginaConverti
 from .dettaglio import PaginaDettaglio
 from .impostazioni import PaginaImpostazioni
@@ -72,7 +72,10 @@ class FinestraPrincipale(QMainWindow):
         for i, (nav, titolo, vuoto) in enumerate(PAGINE):
             b = QPushButton(nav)
             b.setObjectName("nav")
+            b.setIcon(icona_nav(("libreria", "converti", "impostazioni")[i]))
+            b.setIconSize(QSize(20, 20))
             b.setCheckable(True)
+            b.setFocusPolicy(Qt.TabFocus)  # il clic non lascia il focus sul pulsante
             b.setCursor(Qt.PointingHandCursor)
             self.gruppo.addButton(b, i)
             colonna.addWidget(b)
@@ -94,6 +97,8 @@ class FinestraPrincipale(QMainWindow):
         riga.addWidget(barra)
         riga.addWidget(self.pagine, 1)
         self.setCentralWidget(centro)
+        self.pagine.setFocusPolicy(Qt.ClickFocus)
+        self.pagine.setFocus()  # il focus iniziale non sta su un pulsante della navigazione
         self.vai_a(0)
 
     def _converti(self, cartella: str, capitoli: list) -> None:

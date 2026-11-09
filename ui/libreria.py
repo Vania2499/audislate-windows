@@ -5,19 +5,22 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-from PySide6.QtCore import QObject, QSize, Qt, QThread, Signal
-from PySide6.QtGui import QIcon, QPixmap
+from PySide6.QtCore import QObject, QRect, QRectF, QSize, Qt, QThread, Signal
+from PySide6.QtGui import QColor, QFont, QFontMetrics, QIcon, QPainter, QPainterPath, QPen, QPixmap
 from PySide6.QtWidgets import (QFileDialog, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMenu, QPushButton,
-                               QStackedLayout, QVBoxLayout, QWidget)
+                               QStackedLayout, QStyle, QStyledItemDelegate, QVBoxLayout, QWidget)
 
 from project import Progetto, cartella_progetti
 from project.azioni import EsitoImportazione, importa_libri, mostra_in_esplora
 from project.errori import ErroreProgetto
 
-from . import testi
+from . import testi, tema
 
 COPERTINA = QSize(132, 198)
 RUOLO_CARTELLA = Qt.UserRole
+RUOLO_TITOLO = Qt.UserRole + 1
+RUOLO_AUTORE = Qt.UserRole + 2
+RUOLO_RIGA = Qt.UserRole + 3
 
 
 @dataclass(frozen=True)
@@ -59,6 +62,70 @@ def _icona(copertina: Path | None) -> QIcon:
     pm = pm.scaled(COPERTINA, Qt.KeepAspectRatioByExpanding, Qt.SmoothTransformation)  # ritaglio centrale, come Crop
     x, y = (pm.width() - COPERTINA.width()) // 2, (pm.height() - COPERTINA.height()) // 2
     return QIcon(pm.copy(x, y, COPERTINA.width(), COPERTINA.height()))
+
+
+class _DelegatoLibro(QStyledItemDelegate):
+    """Disegna la scheda: copertina arrotondata con bordo sottile, titolo in grassetto, autore e conteggio in grigio
+    più piccoli. Nessun bordo fisso: solo sfondo al passaggio e alla selezione."""
+
+    MARGINE = 6
+
+    def sizeHint(self, option, index) -> QSize:
+        return QSize(COPERTINA.width() + 28, COPERTINA.height() + 100)
+
+    def paint(self, painter: QPainter, option, index) -> None:
+        painter.save()
+        painter.setRenderHint(QPainter.Antialiasing)
+        scheda = QRectF(option.rect).adjusted(2, 2, -2, -2)
+        selezionata = bool(option.state & QStyle.State_Selected)
+        if selezionata or option.state & QStyle.State_MouseOver:
+            painter.setPen(QPen(QColor(tema.VERDE), 1) if selezionata else Qt.NoPen)
+            painter.setBrush(QColor(tema.PILLOLA if selezionata else tema.SUPERFICIE_ALTA))
+            painter.drawRoundedRect(scheda, tema.RAGGIO, tema.RAGGIO)
+
+        x = scheda.center().x() - COPERTINA.width() / 2
+        cop = QRectF(x, scheda.top() + self.MARGINE, COPERTINA.width(), COPERTINA.height())
+        percorso = QPainterPath()
+        percorso.addRoundedRect(cop, 10, 10)
+        painter.setPen(Qt.NoPen)
+        painter.setBrush(QColor(tema.SUPERFICIE))
+        painter.drawPath(percorso)
+        icona = index.data(Qt.DecorationRole)
+        if isinstance(icona, QIcon):
+            painter.setClipPath(percorso)
+            painter.drawPixmap(cop.toRect(), icona.pixmap(COPERTINA))
+            painter.setClipping(False)
+        painter.setPen(QPen(QColor(tema.BORDO), 1))
+        painter.setBrush(Qt.NoBrush)
+        painter.drawRoundedRect(cop.adjusted(0.5, 0.5, -0.5, -0.5), 10, 10)
+
+        titolo, autore, riga = (index.data(RUOLO_TITOLO) or "", index.data(RUOLO_AUTORE) or "", index.data(RUOLO_RIGA) or "")
+        larghezza = int(scheda.width() - 2 * self.MARGINE)
+        y = int(cop.bottom()) + 8
+        f_titolo = QFont(option.font)
+        f_titolo.setPixelSize(14)
+        f_titolo.setBold(True)
+        fm = QFontMetrics(f_titolo)
+        area = QRect(int(scheda.left()) + self.MARGINE, y, larghezza, fm.lineSpacing() * 2)
+        painter.setFont(f_titolo)
+        painter.setPen(QColor(tema.TESTO))
+        painter.setClipRect(area)
+        painter.drawText(area, int(Qt.AlignHCenter | Qt.AlignTop | Qt.TextWordWrap), titolo)
+        painter.setClipping(False)
+        y = area.bottom() + 3
+        f_piccolo = QFont(option.font)
+        f_piccolo.setPixelSize(12)
+        fmp = QFontMetrics(f_piccolo)
+        painter.setFont(f_piccolo)
+        painter.setPen(QColor(tema.TESTO_SECONDARIO))
+        for testo in (autore, riga):
+            if not testo:
+                continue
+            r = QRect(int(scheda.left()) + self.MARGINE, y, larghezza, fmp.height())
+            painter.drawText(r, int(Qt.AlignHCenter | Qt.AlignVCenter),
+                             fmp.elidedText(testo, Qt.ElideRight, larghezza))
+            y += fmp.height() + 1
+        painter.restore()
 
 
 class _LavoratoreImporto(QObject):
@@ -114,7 +181,8 @@ class PaginaLibreria(QWidget):
         self.griglia.setResizeMode(QListWidget.Adjust)
         self.griglia.setMovement(QListWidget.Static)
         self.griglia.setIconSize(COPERTINA)
-        self.griglia.setGridSize(QSize(COPERTINA.width() + 28, COPERTINA.height() + 78))
+        self.griglia.setGridSize(QSize(COPERTINA.width() + 28, COPERTINA.height() + 100))
+        self.griglia.setItemDelegate(_DelegatoLibro(self.griglia))
         self.griglia.setWordWrap(True)
         self.griglia.setSpacing(6)
         self.griglia.setContextMenuPolicy(Qt.CustomContextMenu)
@@ -142,6 +210,9 @@ class PaginaLibreria(QWidget):
             testo = f"{s.titolo}\n{s.autore}\n{riga}" if s.autore else f"{s.titolo}\n{riga}"
             voce = QListWidgetItem(_icona(s.copertina), testo)
             voce.setData(RUOLO_CARTELLA, str(s.cartella))
+            voce.setData(RUOLO_TITOLO, s.titolo)
+            voce.setData(RUOLO_AUTORE, s.autore)
+            voce.setData(RUOLO_RIGA, riga)
             voce.setTextAlignment(Qt.AlignHCenter | Qt.AlignTop)
             self.griglia.addItem(voce)
         self._pila.setCurrentIndex(0 if schede else 1)
