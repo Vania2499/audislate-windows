@@ -1,0 +1,347 @@
+"""Procedura guidata (7h-2): Voce → Documento → Testo e capitoli → Conversione. Un'azione sola per passo; nessun testo del
+libro nei messaggi. La logica sta in `project/procedura.py` (senza Qt)."""
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Callable
+
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QFileDialog, QHBoxLayout, QLabel, QListWidget, QListWidgetItem,
+                               QPushButton, QRadioButton, QStackedWidget, QVBoxLayout, QWidget)
+
+from audio.errori import FfmpegMancante
+from engines.modelli import CATALOGO
+from engines.scarico import modello_presente
+from project.errori import ErroreProgetto, LavoroGiaAttivo
+from project.impostazioni import leggi as leggi_impostazioni
+from project.procedura import Procedura
+
+from . import testi
+from .converti import PaginaConverti
+
+RUOLO_ORDINE = Qt.UserRole
+
+
+def _procedura_dalle_impostazioni() -> Procedura:
+    i = leggi_impostazioni().impostazioni
+    return Procedura(radice=i.cartella_progetti or None, modelli=i.cartella_modelli or None)
+
+
+class ProceduraGuidata(QWidget):
+    finita = Signal(str)  # stato finale della conversione
+    apri_libro_richiesto = Signal(str)
+
+    def __init__(self, nuova_procedura: Callable[[], Procedura] | None = None, *, converti: PaginaConverti | None = None,
+                 scegli_file: Callable[[], str] | None = None) -> None:
+        super().__init__()
+        self.setObjectName("pagina")
+        self.setAcceptDrops(True)
+        self._nuova = nuova_procedura or _procedura_dalle_impostazioni
+        self._scegli_file = scegli_file or self._dialogo_file
+        self.procedura = self._nuova()
+        self.documento: str | None = None  # percorso scelto al passo 2
+        self._aperto: str | None = None  # documento da cui esiste già il progetto
+
+        v = QVBoxLayout(self)
+        v.setContentsMargins(32, 28, 32, 28)
+        v.setSpacing(10)
+        t = QLabel(testi.TITOLO_CONVERTI)
+        t.setObjectName("titolo")
+        v.addWidget(t)
+        riga_passi = QHBoxLayout()
+        self.etichette: list[QLabel] = []
+        for nome in testi.PASSI:
+            e = QLabel(nome)
+            riga_passi.addWidget(e)
+            self.etichette.append(e)
+        riga_passi.addStretch(1)
+        v.addLayout(riga_passi)
+        self.errore = QLabel()
+        self.errore.setObjectName("striscia")
+        self.errore.setWordWrap(True)
+        self.errore.hide()
+        v.addWidget(self.errore)
+        self.passi = QStackedWidget()
+        v.addWidget(self.passi, 1)
+
+        # 1. Voce
+        p1 = QWidget()
+        l1 = QVBoxLayout(p1)
+        l1.setContentsMargins(0, 0, 0, 0)
+        l1.addWidget(QLabel(testi.PASSO_VOCE_NOTA))
+        self.gruppo_voci = QButtonGroup(self)
+        self.voci: dict[str, QRadioButton] = {}
+        for m in CATALOGO:
+            for voce in m.voci:
+                r = QRadioButton()
+                r.setProperty("etichetta", testi.IMPOSTAZIONI_VOCE_ETICHETTA.format(nome=voce.nome, motore=m.motore.capitalize()))
+                self.gruppo_voci.addButton(r)
+                self.voci[voce.id] = r
+                l1.addWidget(r)
+        l1.addStretch(1)
+        self.passi.addWidget(p1)
+
+        # 2. Documento
+        p2 = QWidget()
+        l2 = QVBoxLayout(p2)
+        l2.setContentsMargins(0, 0, 0, 0)
+        nota = QLabel(testi.PASSO_DOCUMENTO_NOTA)
+        nota.setWordWrap(True)
+        l2.addWidget(nota)
+        self.scegli = QPushButton(testi.PASSO_DOCUMENTO_SCEGLI)
+        self.scegli.setObjectName("testo")
+        self.scegli.setCursor(Qt.PointingHandCursor)
+        self.nome_documento = QLabel(testi.PASSO_DOCUMENTO_NESSUNO)
+        self.nome_documento.setObjectName("sottotitolo")
+        self.m4b = QCheckBox(testi.PASSO_M4B)
+        for w in (self.scegli, self.nome_documento, self.m4b):
+            l2.addWidget(w)
+        l2.addStretch(1)
+        self.passi.addWidget(p2)
+
+        # 3. Testo e capitoli
+        p3 = QWidget()
+        l3 = QVBoxLayout(p3)
+        l3.setContentsMargins(0, 0, 0, 0)
+        nota = QLabel(testi.PASSO_CAPITOLI_NOTA)
+        nota.setWordWrap(True)
+        l3.addWidget(nota)
+        riga_sel = QHBoxLayout()
+        self.tutti = QPushButton(testi.DETTAGLIO_SELEZIONA_TUTTI)
+        self.nessuno = QPushButton(testi.DETTAGLIO_NESSUNO)
+        for b in (self.tutti, self.nessuno):
+            b.setObjectName("testo")
+            b.setCursor(Qt.PointingHandCursor)
+            riga_sel.addWidget(b)
+        riga_sel.addStretch(1)
+        l3.addLayout(riga_sel)
+        self.elenco = QListWidget()
+        self.elenco.setSelectionMode(QListWidget.NoSelection)
+        l3.addWidget(self.elenco, 1)
+        self.passi.addWidget(p3)
+
+        # 4. Conversione (avanzamento e compressione automatica)
+        self.converti = converti or PaginaConverti()
+        self.converti.compressione_automatica = True
+        self.converti._comprimi = self._comprimi
+        self.passi.addWidget(self.converti)
+
+        nav = QHBoxLayout()
+        self.indietro = QPushButton(testi.PASSO_INDIETRO)
+        self.indietro.setObjectName("testo")
+        self.avanti = QPushButton(testi.PASSO_AVANTI)
+        self.avanti.setObjectName("principale")
+        for b in (self.indietro, self.avanti):
+            b.setCursor(Qt.PointingHandCursor)
+        nav.addStretch(1)
+        nav.addWidget(self.indietro)
+        nav.addWidget(self.avanti)
+        v.addLayout(nav)
+
+        self.scegli.clicked.connect(self._scegli_documento)
+        self.tutti.clicked.connect(lambda: self._imposta_caselle(Qt.Checked))
+        self.nessuno.clicked.connect(lambda: self._imposta_caselle(Qt.Unchecked))
+        self.indietro.clicked.connect(self._indietro)
+        self.avanti.clicked.connect(self._avanti)
+        self.gruppo_voci.buttonClicked.connect(lambda _: self._invalida_progetto())
+        self.converti.finita.connect(self._conversione_finita)
+        self.converti.compressione_conclusa.connect(self._compressione_conclusa)
+        self.converti.apri_libro_richiesto.connect(self.apri_libro_richiesto)
+        self.vai_al_passo(0)
+
+    # ------------------------------------------------------------ navigazione
+
+    @property
+    def passo(self) -> int:
+        return self.passi.currentIndex()
+
+    def vai_al_passo(self, n: int) -> None:
+        self.passi.setCurrentIndex(n)
+        self.errore.hide()
+        if n == 0:
+            self._aggiorna_voci()
+        for i, e in enumerate(self.etichette):
+            e.setObjectName("sezione" if i == n else "sottotitolo")
+            e.style().unpolish(e)
+            e.style().polish(e)
+        self.indietro.setVisible(0 < n < 3)
+        self.avanti.setVisible(n < 3)
+        self.avanti.setText(testi.PASSO_AVVIA if n == 2 else testi.PASSO_AVANTI)
+        self.avanti.setEnabled(True)
+
+    def _mostra_errore(self, testo: str) -> None:
+        self.errore.setText(testo)
+        self.errore.show()
+
+    def _indietro(self) -> None:
+        if 0 < self.passo < 3:
+            self.vai_al_passo(self.passo - 1)
+
+    def _avanti(self) -> None:
+        self.errore.hide()
+        if self.passo == 0:
+            self._passo_voce()
+        elif self.passo == 1:
+            self._passo_documento()
+        elif self.passo == 2:
+            self._passo_capitoli()
+        else:
+            self.nuova()
+
+    def nuova(self) -> None:
+        """Ricomincia da capo (solo a conversione finita e senza compressione in corso)."""
+        if self.converti.compressione_in_corso():
+            return
+        self.procedura = self._nuova()
+        self.documento = self._aperto = None
+        self.nome_documento.setText(testi.PASSO_DOCUMENTO_NESSUNO)
+        self.elenco.clear()
+        self.vai_al_passo(0)
+
+    # ------------------------------------------------------------ 1. Voce
+
+    def _aggiorna_voci(self) -> None:
+        scelta = self.voce_scelta()
+        disponibili = 0
+        for m in CATALOGO:
+            presente = modello_presente(m, self.procedura._modelli)
+            for voce in m.voci:
+                r = self.voci[voce.id]
+                etichetta = r.property("etichetta")
+                r.setText(etichetta if presente else testi.PASSO_VOCE_NON_SCARICATA.format(voce=etichetta))
+                r.setEnabled(presente)
+                disponibili += presente
+        if scelta is None or not self.voci[scelta].isEnabled():
+            for r in self.voci.values():
+                if r.isEnabled():
+                    r.setChecked(True)
+                    break
+        if disponibili == 0:
+            self._mostra_errore(testi.PASSO_VOCE_NESSUNA)
+
+    def voce_scelta(self) -> str | None:
+        for id_voce, r in self.voci.items():
+            if r.isChecked():
+                return id_voce
+        return None
+
+    def _invalida_progetto(self) -> None:
+        self._aperto = None  # un'altra voce vale per un altro progetto: al passo 2 si ricrea
+
+    def _passo_voce(self) -> None:
+        voce = self.voce_scelta()
+        if voce is None:
+            self._mostra_errore(testi.PASSO_VOCE_PRIMA)
+            return
+        try:
+            self.procedura.scegli_voce(voce)
+        except ErroreProgetto as e:
+            self._mostra_errore(str(e))
+            return
+        self.vai_al_passo(1)
+
+    # ------------------------------------------------------------ 2. Documento
+
+    def _dialogo_file(self) -> str:
+        file, _ = QFileDialog.getOpenFileName(self, testi.PASSO_DOCUMENTO_TITOLO, "", testi.PASSO_DOCUMENTO_FILTRO)
+        return file
+
+    def _scegli_documento(self) -> None:
+        self.imposta_documento(self._scegli_file())
+
+    def imposta_documento(self, percorso: str) -> None:
+        if not percorso:
+            return
+        self.documento = percorso
+        self._aperto = None
+        self.nome_documento.setText(Path(percorso).name)
+        self.errore.hide()
+
+    def dragEnterEvent(self, e) -> None:
+        if self.passo == 1 and e.mimeData().hasUrls():
+            e.acceptProposedAction()
+
+    def dropEvent(self, e) -> None:
+        percorsi = [u.toLocalFile() for u in e.mimeData().urls() if u.isLocalFile()]
+        if self.passo == 1 and percorsi:
+            e.acceptProposedAction()
+            self.imposta_documento(percorsi[0])
+
+    def _passo_documento(self) -> None:
+        if not self.documento:
+            self._mostra_errore(testi.PASSO_DOCUMENTO_PRIMA)
+            return
+        self.procedura.m4b = self.m4b.isChecked()
+        if self._aperto != self.documento:
+            try:
+                self.procedura.apri_documento(self.documento)
+            except FfmpegMancante:
+                self._mostra_errore(testi.CONVERTI_MANCA_FFMPEG)
+                return
+            except ErroreProgetto as e:  # messaggi in italiano, senza testo del libro
+                self._mostra_errore(str(e))
+                return
+            except Exception as e:  # mai il messaggio: potrebbe contenere testo del libro
+                self._mostra_errore(f"{testi.PASSO_DOCUMENTO_NON_LETTO} ({type(e).__name__})")
+                return
+            self._aperto = self.documento
+        try:
+            capitoli = self.procedura.capitoli()
+        except ErroreProgetto as e:
+            self._mostra_errore(str(e))
+            return
+        self.elenco.clear()
+        for c in capitoli:
+            voce = QListWidgetItem(c.titolo)
+            voce.setData(RUOLO_ORDINE, c.ordine)
+            voce.setFlags(voce.flags() | Qt.ItemIsUserCheckable)
+            voce.setCheckState(Qt.Checked)
+            self.elenco.addItem(voce)
+        self.vai_al_passo(2)
+
+    # ------------------------------------------------------------ 3. Testo e capitoli
+
+    def _imposta_caselle(self, stato) -> None:
+        for i in range(self.elenco.count()):
+            self.elenco.item(i).setCheckState(stato)
+
+    def selezionati(self) -> list[int]:
+        return [self.elenco.item(i).data(RUOLO_ORDINE) for i in range(self.elenco.count())
+                if self.elenco.item(i).checkState() == Qt.Checked]
+
+    def _passo_capitoli(self) -> None:
+        try:
+            conv = self.procedura.avvia(self.selezionati())
+        except LavoroGiaAttivo:
+            self._mostra_errore(testi.CONVERTI_GIA_ATTIVA)
+            return
+        except ErroreProgetto as e:
+            self._mostra_errore(str(e))
+            return
+        except Exception as e:  # mai il messaggio: potrebbe contenere testo del libro
+            self._mostra_errore(f"{testi.CONVERTI_NON_AVVIATA} ({type(e).__name__})")
+            return
+        self.converti.segui(self.procedura.cartella, conv)
+        self.vai_al_passo(3)
+
+    # ------------------------------------------------------------ 4. Conversione e compressione automatica
+
+    def _comprimi(self, cartella, avanzamento, annulla):
+        """Per il lavoratore della compressione: la logica sta in `Procedura.concludi` (comprime solo se «completato»)."""
+        esito = self.procedura.concludi("completato", annulla=annulla, avanzamento=avanzamento)
+        if esito.errore_compressione:
+            raise ErroreProgetto(esito.errore_compressione)
+        return esito.compressione
+
+    def _conversione_finita(self, stato: str) -> None:
+        self.avanti.setText(testi.PASSO_NUOVA)
+        self.avanti.setEnabled(not self.converti.compressione_in_corso())
+        self.avanti.show()
+        self.finita.emit(stato)
+
+    def _compressione_conclusa(self) -> None:
+        self.avanti.setEnabled(True)
+
+    def closeEvent(self, e) -> None:
+        self.converti.close()
+        super().closeEvent(e)

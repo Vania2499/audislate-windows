@@ -49,11 +49,13 @@ class _LavoratoreCompressione(QObject):
 class PaginaConverti(QWidget):
     finita = Signal(str)  # stato finale
     apri_libro_richiesto = Signal(str)  # cartella del progetto
+    compressione_conclusa = Signal()
 
     def __init__(self, fabbrica: Callable[[Path], Conversione] | None = None,
                  comprimi: Callable | None = None) -> None:
         super().__init__()
         self.setObjectName("pagina")
+        self.compressione_automatica = False  # la procedura guidata la accende (7h-2)
         self._fabbrica = fabbrica or (lambda cartella: Conversione(cartella))
         self._comprimi = comprimi or (lambda cartella, avanzamento, annulla: comprimi_libro_azione(
             cartella, avanzamento=avanzamento, annulla=annulla))
@@ -180,6 +182,10 @@ class PaginaConverti(QWidget):
         self._segui(cartella, None)
         return True
 
+    def segui(self, cartella: str | Path, conv: Conversione) -> None:
+        """Mostra una conversione già avviata da chi chiama (la procedura guidata)."""
+        self._segui(Path(cartella), conv)
+
     def _segui(self, cartella: Path, conv: Conversione | None) -> None:
         self.cartella, self.conversione = cartella, conv
         self.libro.setText(self._titolo_libro())
@@ -259,6 +265,8 @@ class PaginaConverti(QWidget):
             self.comprimi.setEnabled(True)
             self.comprimi.show()
             self.apri.show()
+            if stato == "completato" and self.compressione_automatica:
+                self._comprimi_o_annulla()  # solo se completata: annullata o in errore non comprime
         self.finita.emit(stato)
 
     def _capitoli_completati(self) -> int:
@@ -320,6 +328,7 @@ class PaginaConverti(QWidget):
         self.comprimi.setEnabled(True)
         self.apri.setEnabled(True)
         self._mostra_esito(testo)
+        self.compressione_conclusa.emit()
 
     def _chiudi_thread(self) -> None:
         t = self._thread

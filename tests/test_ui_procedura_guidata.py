@@ -1,0 +1,185 @@
+"""Fase 7h-2: procedura guidata a 4 passi (Qt «offscreen»; FFmpeg e compressione finti, conversione con il motore di prova)."""
+import os
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+import pytest  # noqa: E402
+
+pytest.importorskip("PySide6")
+
+from audio.errori import FfmpegMancante  # noqa: E402
+from engines.modelli import trova_voce  # noqa: E402
+from gui import crea_applicazione  # noqa: E402
+from project import procedura  # noqa: E402
+from project.azioni import EsitoCompressione  # noqa: E402
+from project.controllore import Conversione  # noqa: E402
+from project.procedura import Procedura  # noqa: E402
+from test_project_controllore import FABBRICA, aspetta, banco  # noqa: E402,F401
+from ui import testi  # noqa: E402
+from ui.procedura_guidata import ProceduraGuidata  # noqa: E402
+
+VOCE = "kokoro_if_sara"
+SEGRETO = "ZxQuasimodoSegreto"
+
+
+@pytest.fixture(scope="module")
+def app():
+    return crea_applicazione(["prova"])
+
+
+@pytest.fixture
+def modelli(tmp_path):
+    modello, _ = trova_voce(VOCE)
+    c = tmp_path / "modelli" / modello.cartella
+    for f in modello.file_attesi:
+        (c / f).parent.mkdir(parents=True, exist_ok=True)
+        (c / f).write_text("x")
+    return tmp_path / "modelli"
+
+
+@pytest.fixture
+def documento(tmp_path):
+    p = tmp_path / "libro.txt"
+    p.write_text(f"Il mio libro\n\nCapitolo 1\n\nC'era una volta {SEGRETO}. Poi finì.\n", encoding="utf-8")
+    return str(p)
+
+
+def guidata(tmp_path, modelli, banco=None, ffmpeg=lambda: object(), attesa="0.05"):
+    def fabbrica(cartella, modelli=None):
+        return Conversione(cartella, fabbrica=FABBRICA, ambiente={**banco.ambiente, "AUDISLATE_PROVA_ATTESA_S": attesa})
+
+    chiamate = {"apri": 0}
+    pr = Procedura(radice=tmp_path / "lib", modelli=modelli, cerca_ffmpeg=ffmpeg, fabbrica=fabbrica)
+    originale = pr.apri_documento
+
+    def conta(percorso):
+        chiamate["apri"] += 1
+        return originale(percorso)
+
+    pr.apri_documento = conta
+    g = ProceduraGuidata(lambda: pr, scegli_file=lambda: "")
+    return g, pr, chiamate
+
+
+def porta_al_passo_3(g, documento):
+    g.avanti.click()
+    g.imposta_documento(documento)
+    g.avanti.click()
+    assert g.passo == 2
+
+
+def test_senza_modelli_nessuna_voce_e_non_si_va_avanti(app, tmp_path):
+    g, _, _ = guidata(tmp_path, tmp_path / "vuota")
+    assert g.errore.text() == testi.PASSO_VOCE_NESSUNA and g.voce_scelta() is None
+    g.avanti.click()
+    assert g.passo == 0 and g.errore.text() == testi.PASSO_VOCE_PRIMA
+
+
+def test_voce_non_scaricata_e_disattivata(app, tmp_path, modelli):
+    g, _, _ = guidata(tmp_path, modelli)
+    assert g.voci[VOCE].isEnabled() and g.voce_scelta() == VOCE
+    assert not g.voci["piper_paola"].isEnabled() and "non scaricata" in g.voci["piper_paola"].text()
+
+
+def test_documento_mancante_resta_al_passo_2(app, tmp_path, modelli):
+    g, _, _ = guidata(tmp_path, modelli)
+    g.avanti.click()
+    assert g.passo == 1
+    g.avanti.click()
+    assert g.passo == 1 and g.errore.text() == testi.PASSO_DOCUMENTO_PRIMA
+
+
+def test_ffmpeg_mancante_resta_al_passo_2_senza_creare_il_progetto(app, tmp_path, modelli, documento):
+    def manca():
+        raise FfmpegMancante()
+    g, pr, _ = guidata(tmp_path, modelli, ffmpeg=manca)
+    g.avanti.click()
+    g.imposta_documento(documento)
+    g.avanti.click()
+    assert g.passo == 1 and g.errore.text() == testi.CONVERTI_MANCA_FFMPEG and pr.cartella is None
+
+
+def test_documento_illeggibile_da_errore_in_italiano_senza_testo(app, tmp_path, modelli):
+    vuoto = tmp_path / "vuoto.txt"
+    vuoto.write_text("   \n", encoding="utf-8")
+    g, _, _ = guidata(tmp_path, modelli)
+    g.avanti.click()
+    g.imposta_documento(str(vuoto))
+    g.avanti.click()
+    assert g.passo == 1 and g.errore.isVisible() is False and g.errore.text() and SEGRETO not in g.errore.text()
+
+
+def test_capitoli_e_indietro_non_ricrea_il_progetto(app, tmp_path, modelli, documento):
+    g, pr, chiamate = guidata(tmp_path, modelli)
+    porta_al_passo_3(g, documento)
+    assert g.elenco.count() >= 1 and g.selezionati() and g.avanti.text() == testi.PASSO_AVVIA
+    g.indietro.click()
+    g.indietro.click()
+    assert g.passo == 0 and g.indietro.isHidden()
+    g.avanti.click()
+    g.avanti.click()
+    assert g.passo == 2 and chiamate["apri"] == 1  # stessa voce e stesso documento: stesso progetto
+
+
+def test_nessun_capitolo_scelto_non_avvia(app, tmp_path, modelli, documento):
+    g, _, _ = guidata(tmp_path, modelli)
+    porta_al_passo_3(g, documento)
+    g.nessuno.click()
+    g.avanti.click()
+    assert g.passo == 2 and "almeno un capitolo" in g.errore.text()
+
+
+def test_flusso_completo_comprime_da_solo(app, tmp_path, modelli, documento, banco, monkeypatch):
+    visti = {}
+
+    def finta(cartella, **k):
+        visti.update(k, cartella=cartella)
+        k["avanzamento"](1, 1)
+        return EsitoCompressione(fatti=1)
+
+    monkeypatch.setattr(procedura, "comprimi_libro_azione", finta)
+    g, pr, _ = guidata(tmp_path, modelli, banco)
+    finali = []
+    g.finita.connect(finali.append)
+    g.avanti.click()
+    g.imposta_documento(documento)
+    g.m4b.setChecked(True)
+    g.avanti.click()
+    g.avanti.click()
+    assert g.passo == 3 and g.indietro.isHidden() and g.avanti.isHidden()
+    aspetta(lambda: (app.processEvents(), g.converti.aggiorna(), bool(finali))[2], 90)
+    assert finali == ["completato"], g.converti.esito.text()
+    aspetta(lambda: (app.processEvents(), not g.converti.compressione_in_corso())[1], 30)
+    assert visti["cartella"] == pr.cartella and visti["m4b"] is True
+    assert g.converti.esito.text() == testi.CONVERTI_COMPRESSO.format(n=1)
+    assert g.avanti.text() == testi.PASSO_NUOVA and g.avanti.isEnabled() and not g.avanti.isHidden()
+    g.avanti.click()
+    assert g.passo == 0 and g.documento is None and g.elenco.count() == 0
+
+
+def test_errore_di_compressione_in_italiano(app, tmp_path, modelli, documento, banco, monkeypatch):
+    def rotta(*a, **k):
+        raise OSError(28, "No space")
+
+    monkeypatch.setattr(procedura, "comprimi_libro_azione", rotta)
+    g, _, _ = guidata(tmp_path, modelli, banco)
+    finali = []
+    g.finita.connect(finali.append)
+    porta_al_passo_3(g, documento)
+    g.avanti.click()
+    aspetta(lambda: (app.processEvents(), g.converti.aggiorna(), bool(finali))[2], 90)
+    aspetta(lambda: (app.processEvents(), not g.converti.compressione_in_corso())[1], 30)
+    assert "disco pieno" in g.converti.esito.text() and SEGRETO not in g.converti.esito.text()
+
+
+def test_annullata_non_comprime(app, tmp_path, modelli, documento, banco, monkeypatch):
+    monkeypatch.setattr(procedura, "comprimi_libro_azione", lambda *a, **k: pytest.fail("non doveva comprimere"))
+    g, _, _ = guidata(tmp_path, modelli, banco, attesa="0.5")
+    finali = []
+    g.finita.connect(finali.append)
+    porta_al_passo_3(g, documento)
+    g.avanti.click()
+    g.converti._conferma_annulla = lambda: True
+    g.converti.annulla.click()
+    assert finali == ["annullato"] and not g.converti.compressione_in_corso()
+    assert g.avanti.text() == testi.PASSO_NUOVA
