@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (QFileDialog, QHBoxLayout, QLabel, QListWidget, QL
                                QStackedLayout, QVBoxLayout, QWidget)
 
 from project import Progetto, cartella_progetti
-from project.azioni import EsitoImportazione, importa_percorsi, mostra_in_esplora
+from project.azioni import EsitoImportazione, importa_libri, mostra_in_esplora
 from project.errori import ErroreProgetto
 
 from . import testi
@@ -81,7 +81,7 @@ class _LavoratoreImporto(QObject):
 class PaginaLibreria(QWidget):
     libro_aperto = Signal(str)  # cartella del progetto
 
-    def __init__(self, radice: str | Path | None = None, *, importa=importa_percorsi, esplora=mostra_in_esplora) -> None:
+    def __init__(self, radice: str | Path | None = None, *, importa=importa_libri, esplora=mostra_in_esplora) -> None:
         super().__init__()
         self.setObjectName("pagina")
         self.setAcceptDrops(True)

@@ -130,3 +130,18 @@ def test_errore_di_esplora_si_mostra(app, tmp_path):
 def test_finestra_ha_la_libreria_vera(app):
     f = FinestraPrincipale()
     assert isinstance(f.pagine.widget(0).libreria, PaginaLibreria)
+
+
+def test_importa_di_predefinito_crea_libri_da_testo(app, tmp_path, monkeypatch):
+    """Un .txt trascinato nella Libreria diventa un libro da convertire (voce delle Impostazioni, senza FFmpeg)."""
+    from project import azioni, impostazioni
+    monkeypatch.setattr(azioni, "leggi_impostazioni", lambda: impostazioni.EsitoLettura(impostazioni.Impostazioni()))
+    libro = tmp_path / "prova.txt"
+    libro.write_text("Titolo\n\nCapitolo 1\n\nUna frase di prova. Un'altra frase.\n", encoding="utf-8")
+    radice = tmp_path / "lib"
+    p = PaginaLibreria(radice)
+    p.importa([str(libro)])
+    attendi(app, p)
+    assert p.griglia.count() == 1
+    assert testi.LIBRERIA_ESITO_IMPORTATI.format(n=1) in p.messaggio.text()
+    assert "Solo audio" not in p.griglia.item(0).text()

@@ -69,10 +69,10 @@ CONVERTI_NIENTE_DA_FARE = "Scegli almeno un capitolo."
 DETTAGLIO_CONVERTI = "Converti i selezionati"
 
 # Libreria (7b)
-LIBRERIA_VUOTA = "Trascina qui i libri da importare."
+LIBRERIA_VUOTA = "Trascina qui libri o audio."
 LIBRERIA_IMPORTA = "Importa…"
-LIBRERIA_SCEGLI_TITOLO = "Scegli i libri da importare"
-LIBRERIA_FILTRO_FILE = "Libri e audio (*.zip *.mp3 *.wav *.m4a *.aac *.ogg *.opus);;Tutti i file (*)"
+LIBRERIA_SCEGLI_TITOLO = "Scegli i libri o l'audio"
+LIBRERIA_FILTRO_FILE = "Libri e audio (*.epub *.docx *.pdf *.md *.markdown *.txt *.zip *.mp3 *.wav *.m4a *.aac *.ogg *.opus);;Tutti i file (*)"
 LIBRERIA_MOSTRA = "Mostra in Esplora file"
 LIBRERIA_SOLO_AUDIO = "Solo audio"
 LIBRERIA_IMPORTO_IN_CORSO = "Importazione in corso…"
