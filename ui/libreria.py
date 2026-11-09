@@ -241,8 +241,11 @@ class PaginaLibreria(QWidget):
     def _chiedi_conferma(self, titolo: str) -> bool:
         scatola = QMessageBox(QMessageBox.Question, testi.LIBRERIA_ELIMINA_TITOLO,
                               testi.LIBRERIA_ELIMINA_CONFERMA.format(titolo=titolo), parent=self)
-        si = scatola.addButton(testi.LIBRERIA_ELIMINA_SI, QMessageBox.AcceptRole)
-        no = scatola.addButton(testi.LIBRERIA_ELIMINA_NO, QMessageBox.RejectRole)
+        si, no = QPushButton(testi.LIBRERIA_ELIMINA_SI), QPushButton(testi.LIBRERIA_ELIMINA_NO)
+        si.setObjectName("distruttivo")  # il nome va dato prima di aggiungere il pulsante: lo stile si calcola subito
+        no.setObjectName("annulla")
+        scatola.addButton(si, QMessageBox.AcceptRole)
+        scatola.addButton(no, QMessageBox.RejectRole)
         scatola.setDefaultButton(no)
         scatola.exec()
         return scatola.clickedButton() is si

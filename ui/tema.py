@@ -1,9 +1,12 @@
 """Palette ispirata all'app Android (viola schiarito su nero) e foglio di stile Qt per Windows 11."""
 
-SFONDO = "#0D0A14"           # SlatePurpleBg
+SFONDO = "#000000"           # nero puro come l'Android (misurato dagli screenshot)
 SUPERFICIE = "#171322"       # SlatePurpleSurface
 SUPERFICIE_ALTA = "#241B38"  # SlatePurpleGlow
-PILLOLA = "#3B2556"          # SlatePurplePill
+PILLOLA = "#3B2556"          # SlatePurplePill (selezioni)
+PILLOLA_NAV = "#251336"      # pillola della navigazione, misurata dagli screenshot
+DIALOGO = "#181E24"           # fondo dei dialoghi (misurato)
+DISATTIVO = "#232B33"         # pulsanti disattivati (misurato)
 BORDO = "#2A313A"            # SlateBorder
 VIOLA = "#7C3AED"            # DarkPurpleBorder: titolo, bordi, pulsante principale
 VIOLA_ACCENTO = "#A855F7"    # SlatePurpleAccent
@@ -15,6 +18,7 @@ TESTO_SECONDARIO = "#A0A0A0"
 TESTO_SPENTO = "#6B7280"
 
 RAGGIO = 12
+RAGGIO_SCHEDA = 18  # schede e righe (l'Android: circa 20)
 
 
 def _percorso_spunta() -> str:
@@ -46,17 +50,17 @@ def foglio_di_stile() -> str:
 QMainWindow, QWidget#pagina {{ background: {SFONDO}; }}
 QLabel#titolo {{ font-size: 26px; font-weight: 700; color: {VIOLA}; }}
 QLabel#vuoto {{ color: {TESTO_SECONDARIO}; }}
-QFrame#barra {{ background: {SUPERFICIE}; border-right: 1px solid {BORDO}; }}
+QFrame#barra {{ background: {SFONDO}; border-right: 1px solid {BORDO}; }}
 QLabel#marchio {{ font-size: 22px; font-weight: 700; color: {VIOLA}; padding: 4px 8px; }}
 QPushButton#nav {{ background: transparent; border: none; border-radius: {RAGGIO}px; padding: 10px 14px;
     text-align: left; color: {TESTO_SECONDARIO}; font-weight: 600; }}
 QPushButton#nav:hover {{ background: {SUPERFICIE_ALTA}; }}
-QPushButton#nav:checked {{ background: {PILLOLA}; color: {VIOLA_CHIARO}; }}
+QPushButton#nav:checked {{ background: {PILLOLA_NAV}; color: {VIOLA_CHIARO}; }}
 QPushButton#nav:focus {{ background: {SUPERFICIE_ALTA}; }}
-QPushButton#nav:checked:focus {{ background: {PILLOLA}; }}
+QPushButton#nav:checked:focus {{ background: {PILLOLA_NAV}; }}
 QPushButton#principale {{ background: {VIOLA}; border: none; border-radius: {RAGGIO}px; padding: 9px 18px; font-weight: 600; }}
 QPushButton#principale:hover {{ background: {VIOLA_ACCENTO}; }}
-QPushButton#principale:disabled {{ background: {PILLOLA}; color: {TESTO_SPENTO}; }}
+QPushButton#principale:disabled {{ background: {DISATTIVO}; color: {TESTO_SPENTO}; }}
 QPushButton#principale:focus {{ background: {VIOLA_ACCENTO}; }}
 QLabel#striscia {{ background: {SUPERFICIE_ALTA}; border-radius: {RAGGIO}px; padding: 10px 14px; color: {VIOLA_CHIARO}; }}
 QListWidget#griglia {{ background: transparent; border: none; outline: none; }}
@@ -68,15 +72,15 @@ QPushButton#testo {{ background: transparent; border: none; border-radius: {RAGG
 QPushButton#testo:hover {{ background: {SUPERFICIE_ALTA}; }}
 QPushButton#testo:focus {{ border: 2px solid {VIOLA_ACCENTO}; }}
 QLabel#sottotitolo {{ color: {TESTO_SECONDARIO}; }}
-QListWidget#capitoli {{ background: {SUPERFICIE}; border: 1px solid {BORDO}; border-radius: {RAGGIO}px; outline: none; padding: 4px; }}
-QListWidget#capitoli::item {{ padding: 8px; border-radius: 8px; }}
+QListWidget#capitoli {{ background: transparent; border: none; outline: none; }}
+QListWidget#capitoli::item {{ background: {SUPERFICIE}; padding: 12px 10px; margin: 0 0 8px 0; border-radius: {RAGGIO_SCHEDA}px; }}
 QListWidget#capitoli::item:hover {{ background: {SUPERFICIE_ALTA}; }}
 QLabel#libro_titolo {{ font-size: 28px; font-weight: 700; color: {TESTO}; }}
 QLabel#libro_autore {{ font-size: 18px; color: {TESTO_SECONDARIO}; }}
 QLabel#passo {{ font-size: 16px; color: {TESTO_SECONDARIO}; }}
 QLabel#passo_attivo {{ font-size: 16px; font-weight: 700; color: {VIOLA_CHIARO}; }}
 QLabel#sezione {{ font-size: 16px; font-weight: 700; color: {VIOLA_CHIARO}; padding-top: 14px; }}
-QFrame#riquadro {{ background: {SUPERFICIE}; border: 1px solid {BORDO}; border-radius: {RAGGIO}px; }}
+QFrame#riquadro {{ background: {SUPERFICIE}; border: 1px solid {BORDO}; border-radius: {RAGGIO_SCHEDA}px; }}
 QFrame#riquadro QLabel {{ background: transparent; }}
 QComboBox {{ background: {SUPERFICIE}; border: 1px solid {BORDO}; border-radius: 8px; padding: 8px 12px; }}
 QComboBox:focus {{ border: 2px solid {VIOLA_ACCENTO}; }}
@@ -88,6 +92,30 @@ QCheckBox::indicator:hover {{ border-color: {VIOLA_CHIARO}; }}
 QCheckBox::indicator:checked {{ background: {VIOLA}; border-color: {VIOLA}; image: url({spunta}); }}
 QCheckBox::indicator:checked:hover {{ background: {VIOLA_ACCENTO}; border-color: {VIOLA_ACCENTO}; }}
 QCheckBox::indicator:disabled {{ border-color: {BORDO}; background: {SUPERFICIE_ALTA}; }}
+QListWidget#capitoli::indicator {{ width: 18px; height: 18px; border: 2px solid {TESTO_SPENTO}; border-radius: 5px; background: transparent; }}
+QListWidget#capitoli::indicator:checked {{ background: {VIOLA}; border-color: {VIOLA}; image: url({spunta}); }}
+QRadioButton {{ spacing: 8px; padding: 6px 0; }}
+QRadioButton:focus {{ color: {VIOLA_CHIARO}; }}
+QRadioButton::indicator {{ width: 16px; height: 16px; border: 2px solid {TESTO_SPENTO}; border-radius: 10px; background: transparent; }}
+QRadioButton::indicator:hover {{ border-color: {VIOLA_CHIARO}; }}
+QRadioButton::indicator:checked {{ border-color: {VIOLA}; background: qradialgradient(cx:0.5, cy:0.5, radius:0.5, fx:0.5, fy:0.5, stop:0 {VIOLA}, stop:0.5 {VIOLA}, stop:0.6 transparent, stop:1 transparent); }}
+QRadioButton::indicator:disabled {{ border-color: {BORDO}; }}
+QScrollBar:vertical {{ background: transparent; width: 10px; margin: 2px; }}
+QScrollBar::handle:vertical {{ background: {DISATTIVO}; border-radius: 4px; min-height: 30px; }}
+QScrollBar::handle:vertical:hover {{ background: {TESTO_SPENTO}; }}
+QScrollBar:horizontal {{ background: transparent; height: 10px; margin: 2px; }}
+QScrollBar::handle:horizontal {{ background: {DISATTIVO}; border-radius: 4px; min-width: 30px; }}
+QScrollBar::handle:horizontal:hover {{ background: {TESTO_SPENTO}; }}
+QScrollBar::add-line, QScrollBar::sub-line {{ width: 0; height: 0; border: none; background: none; }}
+QScrollBar::add-page, QScrollBar::sub-page {{ background: transparent; }}
+QMessageBox, QDialog {{ background: {DIALOGO}; }}
+QMessageBox QLabel {{ background: transparent; font-size: 15px; }}
+QMessageBox QPushButton {{ background: transparent; border: none; border-radius: {RAGGIO}px; padding: 8px 18px; min-width: 64px; color: {VIOLA_CHIARO}; font-weight: 600; }}
+QMessageBox QPushButton:hover {{ background: {SUPERFICIE_ALTA}; }}
+QMessageBox QPushButton#annulla {{ color: {TESTO_SECONDARIO}; }}
+QMessageBox QPushButton#annulla:focus {{ background: {SUPERFICIE_ALTA}; }}
+QMessageBox QPushButton#distruttivo {{ color: {ROSSO}; }}
+QMessageBox QPushButton#distruttivo:focus {{ background: {SUPERFICIE_ALTA}; }}
 QProgressBar {{ background: {SUPERFICIE_ALTA}; border: none; border-radius: 4px; max-height: 8px; }}
 QProgressBar::chunk {{ background: {VIOLA_ACCENTO}; border-radius: 4px; }}
 QScrollArea {{ background: transparent; }}
