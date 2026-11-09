@@ -1,16 +1,17 @@
 """Finestra principale: navigazione laterale (Libreria, Converti, Impostazioni) e pagine. La Libreria è la pagina vera (7b); le altre sono ancora vuote."""
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (QButtonGroup, QFrame, QHBoxLayout, QLabel, QMainWindow, QPushButton, QStackedWidget, QVBoxLayout,
                                QWidget)
 
 from . import testi
 from .icona import icona_app
+from .converti import PaginaConverti
 from .dettaglio import PaginaDettaglio
 from .libreria import PaginaLibreria
 
 PAGINE = (
     (testi.NAV_LIBRERIA, testi.TITOLO_LIBRERIA, None),
-    (testi.NAV_CONVERTI, testi.TITOLO_CONVERTI, testi.VUOTO_CONVERTI),
+    (testi.NAV_CONVERTI, testi.TITOLO_CONVERTI, None),
     (testi.NAV_IMPOSTAZIONI, testi.TITOLO_IMPOSTAZIONI, testi.VUOTO_IMPOSTAZIONI),
 )
 
@@ -33,6 +34,8 @@ def _pagina(titolo: str, vuoto: str) -> QWidget:
 class SezioneLibreria(QStackedWidget):
     """Elenco dei libri e, dopo il doppio clic, il Dettaglio del libro."""
 
+    converti_richiesto = Signal(str, list)  # cartella, ordini dei capitoli
+
     def __init__(self) -> None:
         super().__init__()
         self.libreria = PaginaLibreria()
@@ -41,6 +44,7 @@ class SezioneLibreria(QStackedWidget):
         self.addWidget(self.dettaglio)
         self.libreria.libro_aperto.connect(self.apri_libro)
         self.dettaglio.indietro.connect(self.chiudi_libro)
+        self.dettaglio.converti_richiesto.connect(self.converti_richiesto)
 
     def apri_libro(self, cartella: str) -> None:
         self.dettaglio.carica(cartella)
@@ -87,14 +91,26 @@ class FinestraPrincipale(QMainWindow):
             self.gruppo.addButton(b, i)
             colonna.addWidget(b)
             self.bottoni.append(b)
-            self.pagine.addWidget(SezioneLibreria() if vuoto is None else _pagina(titolo, vuoto))
+            if i == 0:
+                self.libreria = SezioneLibreria()
+                self.pagine.addWidget(self.libreria)
+            elif i == 1:
+                self.converti = PaginaConverti()
+                self.pagine.addWidget(self.converti)
+            else:
+                self.pagine.addWidget(_pagina(titolo, vuoto))
         colonna.addStretch(1)
         self.gruppo.idClicked.connect(self.vai_a)
+        self.libreria.converti_richiesto.connect(self._converti)
 
         riga.addWidget(barra)
         riga.addWidget(self.pagine, 1)
         self.setCentralWidget(centro)
         self.vai_a(0)
+
+    def _converti(self, cartella: str, capitoli: list) -> None:
+        if self.converti.avvia(cartella, capitoli):
+            self.vai_a(1)
 
     def vai_a(self, indice: int) -> None:
         self.pagine.setCurrentIndex(indice)

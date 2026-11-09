@@ -14,8 +14,29 @@ TITOLO_CONVERTI = "Converti"
 TITOLO_IMPOSTAZIONI = "Impostazioni"
 
 # Testi provvisori delle schermate vuote (7a)
-VUOTO_CONVERTI = "Qui sceglierai voce, capitoli e avvio."
 VUOTO_IMPOSTAZIONI = "Qui sceglierai motore, voce, formato e cartelle."
+
+# Converti (7d)
+CONVERTI_NIENTE = "Nessuna conversione in corso. Scegli i capitoli da un libro."
+CONVERTI_CAPITOLO = "Capitolo {n} di {tot}: {titolo}"
+CONVERTI_CAPITOLI_FATTI = "{fatti} di {tot} capitoli completati"
+CONVERTI_RESTANTE = "Tempo restante: {tempo}"
+CONVERTI_PAUSA = "Pausa"
+CONVERTI_RIPRENDI = "Riprendi"
+CONVERTI_ANNULLA = "Annulla"
+CONVERTI_CONFERMA = "Annullare la conversione? Il capitolo in corso si azzera, quelli completati restano."
+CONVERTI_IN_PAUSA = "In pausa"
+CONVERTI_IN_ATTESA = "Avvio del motore…"
+CONVERTI_FINITO = "Conversione completata."
+CONVERTI_ANNULLATO = "Conversione annullata."
+CONVERTI_INTERROTTO = "Conversione interrotta: il lavoro fatto è salvato."
+CONVERTI_ERRORE = "Conversione non riuscita. {motivo}"
+CONVERTI_NON_AVVIATA = "Non riesco ad avviare la conversione."
+CONVERTI_GIA_ATTIVA = "C'è già una conversione in corso per questo libro."
+CONVERTI_NIENTE_DA_FARE = "Scegli almeno un capitolo."
+
+# Dettaglio: avvio
+DETTAGLIO_CONVERTI = "Converti i selezionati"
 
 # Libreria (7b)
 LIBRERIA_VUOTA = "Trascina qui i libri da importare."

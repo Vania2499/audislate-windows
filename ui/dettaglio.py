@@ -69,6 +69,7 @@ def nome_voce(id_voce: str) -> str:
 
 class PaginaDettaglio(QWidget):
     indietro = Signal()
+    converti_richiesto = Signal(str, list)
 
     def __init__(self) -> None:
         super().__init__()
@@ -129,6 +130,12 @@ class PaginaDettaglio(QWidget):
         self.elenco.setSelectionMode(QListWidget.NoSelection)
         v.addWidget(self.elenco, 1)
 
+        self.converti = QPushButton(testi.DETTAGLIO_CONVERTI)
+        self.converti.setObjectName("principale")
+        self.converti.setCursor(Qt.PointingHandCursor)
+        self.converti.clicked.connect(self._converti)
+        v.addWidget(self.converti, 0, Qt.AlignRight)
+
     def carica(self, cartella: str | Path) -> None:
         try:
             d = leggi_dettaglio(cartella)
@@ -156,6 +163,7 @@ class PaginaDettaglio(QWidget):
         self.messaggio.setText(testi.DETTAGLIO_SOLO_AUDIO_NOTA)
         self.messaggio.setVisible(d.solo_audio)
         self.scorciatoie.setVisible(not d.solo_audio)
+        self.converti.setVisible(not d.solo_audio)
         self.elenco.clear()
         for c in d.capitoli:
             parti = [c.titolo]
@@ -176,6 +184,17 @@ class PaginaDettaglio(QWidget):
             return
         for i, c in enumerate(self.dettaglio.capitoli):
             self.elenco.item(i).setCheckState(Qt.Checked if regola(c.stato) else Qt.Unchecked)
+
+    def _converti(self) -> None:
+        if self.dettaglio is None:
+            return
+        scelti = self.selezionati()
+        if not scelti:
+            self.messaggio.setText(testi.CONVERTI_NIENTE_DA_FARE)
+            self.messaggio.show()
+            return
+        self.messaggio.hide()
+        self.converti_richiesto.emit(str(self.dettaglio.cartella), scelti)
 
     def selezionati(self) -> list[int]:
         """Ordine dei capitoli con la casella accesa (vuoto per i libri solo audio)."""
