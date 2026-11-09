@@ -241,3 +241,12 @@ def test_etichette_dei_passi_senza_stile_di_sezione(app, tmp_path, modelli):
     assert [e.objectName() for e in g.etichette] == ["passo_attivo", "passo", "passo", "passo"]
     g.vai_al_passo(2)
     assert [e.objectName() for e in g.etichette] == ["passo", "passo", "passo_attivo", "passo"]
+
+
+def test_passi_in_riquadri_viola(app, tmp_path, modelli):
+    from PySide6.QtWidgets import QFrame
+
+    g, _, _ = guidata(tmp_path, modelli)
+    nomi = [g.passi.widget(i).objectName() for i in range(3)]
+    assert nomi == ["riquadro_viola"] * 3 and all(isinstance(g.passi.widget(i), QFrame) for i in range(3))
+    assert all(r.objectName() == "voce" for r in g.voci.values())

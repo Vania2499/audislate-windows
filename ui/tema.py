@@ -18,6 +18,9 @@ TESTO_SECONDARIO = "#A0A0A0"
 TESTO_SPENTO = "#6B7280"
 
 RAGGIO = 12
+VERDE_SCURO = "#04180B"      # scheda scelta (misurato)
+PASSO_SPENTO = "#826C98"      # passo non attivo (misurato)
+RAGGIO_VIOLA = 20            # grandi riquadri con anello viola
 RAGGIO_PILLOLA = 15  # pulsanti a pillola
 RAGGIO_SCHEDA = 18  # schede e righe (l'Android: circa 20)
 
@@ -83,8 +86,12 @@ QListWidget#capitoli::item {{ background: {SUPERFICIE}; padding: 12px 10px; marg
 QListWidget#capitoli::item:hover {{ background: {SUPERFICIE_ALTA}; }}
 QLabel#libro_titolo {{ font-size: 28px; font-weight: 700; color: {TESTO}; }}
 QLabel#libro_autore {{ font-size: 18px; color: {TESTO_SECONDARIO}; }}
-QLabel#passo {{ font-size: 16px; color: {TESTO_SECONDARIO}; }}
-QLabel#passo_attivo {{ font-size: 16px; font-weight: 700; color: {VIOLA_CHIARO}; }}
+QLabel#passo {{ font-size: 16px; color: {PASSO_SPENTO}; border: 2px solid transparent; border-radius: {RAGGIO_PILLOLA}px; padding: 6px 18px; }}
+QLabel#passo_attivo {{ font-size: 16px; font-weight: 700; color: {VIOLA_ACCENTO}; border: 2px solid {VIOLA}; border-radius: {RAGGIO_PILLOLA}px; padding: 6px 18px; }}
+QFrame#riquadro_viola {{ background: {SFONDO}; border: 2px solid {VIOLA}; border-radius: {RAGGIO_VIOLA}px; }}
+QFrame#riquadro_viola QLabel {{ background: transparent; }}
+QRadioButton#voce {{ background: transparent; border: 1px solid {BORDO}; border-radius: {RAGGIO}px; padding: 12px 14px; }}
+QRadioButton#voce:checked {{ background: {VERDE_SCURO}; border: 2px solid {VERDE}; color: {VERDE}; font-weight: 600; }}
 QLabel#sezione {{ font-size: 16px; font-weight: 700; color: {VIOLA_CHIARO}; padding-top: 14px; }}
 QFrame#riquadro {{ background: {SUPERFICIE}; border: 1px solid {BORDO}; border-radius: {RAGGIO_SCHEDA}px; }}
 QFrame#riquadro QLabel {{ background: transparent; }}

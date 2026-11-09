@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Callable
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QFileDialog, QHBoxLayout, QLabel, QListWidget, QListWidgetItem,
+from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QFileDialog, QFrame, QHBoxLayout, QLabel, QListWidget, QListWidgetItem,
                                QPushButton, QRadioButton, QStackedWidget, QVBoxLayout, QWidget)
 
 from audio.errori import FfmpegMancante
@@ -21,6 +21,13 @@ from .icona import icona_pulsante
 from .converti import PaginaConverti
 
 RUOLO_ORDINE = Qt.UserRole
+
+
+def _riquadro() -> QFrame:
+    """Contenitore di un passo: interno nero con anello viola di 2 px (come l'Android)."""
+    f = QFrame()
+    f.setObjectName("riquadro_viola")
+    return f
 
 
 def _procedura_dalle_impostazioni() -> Procedura:
@@ -67,15 +74,16 @@ class ProceduraGuidata(QWidget):
         v.addWidget(self.passi, 1)
 
         # 1. Voce
-        p1 = QWidget()
+        p1 = _riquadro()
         l1 = QVBoxLayout(p1)
-        l1.setContentsMargins(0, 0, 0, 0)
+        l1.setContentsMargins(18, 16, 18, 16)
         l1.addWidget(QLabel(testi.PASSO_VOCE_NOTA))
         self.gruppo_voci = QButtonGroup(self)
         self.voci: dict[str, QRadioButton] = {}
         for m in CATALOGO:
             for voce in m.voci:
                 r = QRadioButton()
+                r.setObjectName("voce")
                 r.setProperty("etichetta", testi.IMPOSTAZIONI_VOCE_ETICHETTA.format(nome=voce.nome, motore=m.motore.capitalize()))
                 self.gruppo_voci.addButton(r)
                 self.voci[voce.id] = r
@@ -84,9 +92,9 @@ class ProceduraGuidata(QWidget):
         self.passi.addWidget(p1)
 
         # 2. Documento
-        p2 = QWidget()
+        p2 = _riquadro()
         l2 = QVBoxLayout(p2)
-        l2.setContentsMargins(0, 0, 0, 0)
+        l2.setContentsMargins(18, 16, 18, 16)
         nota = QLabel(testi.PASSO_DOCUMENTO_NOTA)
         nota.setWordWrap(True)
         l2.addWidget(nota)
@@ -102,9 +110,9 @@ class ProceduraGuidata(QWidget):
         self.passi.addWidget(p2)
 
         # 3. Testo e capitoli
-        p3 = QWidget()
+        p3 = _riquadro()
         l3 = QVBoxLayout(p3)
-        l3.setContentsMargins(0, 0, 0, 0)
+        l3.setContentsMargins(18, 16, 18, 16)
         nota = QLabel(testi.PASSO_CAPITOLI_NOTA)
         nota.setWordWrap(True)
         l3.addWidget(nota)
