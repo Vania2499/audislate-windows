@@ -108,6 +108,7 @@ class _Lavoratore(QObject):
 class PaginaDettaglio(QWidget):
     indietro = Signal()
     converti_richiesto = Signal(str, list)
+    elimina_richiesto = Signal(str, str)  # cartella, titolo: conferma ed eliminazione le fa la finestra
 
     def __init__(self, esporta: Callable | None = None, scegli_file: Callable[[str], str] | None = None,
                  mostra: Callable | None = None) -> None:
@@ -196,10 +197,14 @@ class PaginaDettaglio(QWidget):
         self.mostra = QPushButton(testi.DETTAGLIO_MOSTRA)
         self.mostra.setObjectName("secondario")
         self.mostra.hide()
-        for b in (self.esporta, self.mostra):
+        self.elimina = QPushButton(testi.LIBRERIA_ELIMINA)
+        self.elimina.setObjectName("distruttivo")
+        self.elimina.setIcon(icona_pulsante("cestino"))
+        for b in (self.esporta, self.mostra, self.elimina):
             b.setCursor(Qt.PointingHandCursor)
         piede.addWidget(self.esporta)
         piede.addWidget(self.mostra)
+        piede.addWidget(self.elimina)
         piede.addStretch(1)
         self.converti = QPushButton(testi.DETTAGLIO_RIPRENDI)
         self.converti.setObjectName("principale")
@@ -210,6 +215,11 @@ class PaginaDettaglio(QWidget):
         self.converti.clicked.connect(self._converti)
         self.esporta.clicked.connect(self._esporta_o_annulla)
         self.mostra.clicked.connect(self._mostra_clic)
+        self.elimina.clicked.connect(self._elimina_clic)
+
+    def _elimina_clic(self) -> None:
+        if self.dettaglio is not None:
+            self.elimina_richiesto.emit(str(self.dettaglio.cartella), self.dettaglio.titolo)
 
     def carica(self, cartella: str | Path) -> None:
         try:
@@ -221,8 +231,10 @@ class PaginaDettaglio(QWidget):
             self.messaggio.show()
             self.esporta.setEnabled(False)
             self.converti.setEnabled(False)
+            self.elimina.setEnabled(False)
             return
         self.dettaglio = d
+        self.elimina.setEnabled(True)
         self.titolo.setText(d.titolo)
         self.autore.setText(d.autore)
         self.autore.setVisible(bool(d.autore))
@@ -288,7 +300,7 @@ class PaginaDettaglio(QWidget):
         self.mostra.hide()
         self.barra.setValue(0)
         self.barra.show()
-        for w in (self.torna, self.converti, self.scorciatoie):
+        for w in (self.torna, self.converti, self.scorciatoie, self.elimina):
             w.setEnabled(False)
 
     def _avvia(self, lavoro: Callable, errore: str) -> None:
@@ -350,6 +362,7 @@ class PaginaDettaglio(QWidget):
         d = self.dettaglio
         for w in (self.torna, self.converti, self.scorciatoie):
             w.setEnabled(True)
+        self.elimina.setEnabled(d is not None)
         if d is not None:
             self.esporta.setEnabled(d.solo_audio or d.completati > 0)
         self._da_mostrare = da_mostrare

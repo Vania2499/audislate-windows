@@ -104,6 +104,61 @@ def test_senza_capitoli_completati_esporta_e_spento(app, cartella):
     assert not p.esporta.isEnabled() and not hasattr(p, "comprimi") and not hasattr(p, "m4b")
 
 
+def test_elimina_emette_cartella_e_titolo(app, cartella):
+    p = PaginaDettaglio()
+    p.carica(cartella)
+    ricevuti = []
+    p.elimina_richiesto.connect(lambda c, t: ricevuti.append((c, t)))
+    assert p.elimina.text() == testi.LIBRERIA_ELIMINA and p.elimina.isEnabled()
+    p.elimina.click()
+    assert ricevuti == [(str(cartella), "Libro di prova")]
+
+
+def test_elimina_spento_se_il_libro_non_si_legge(app, tmp_path):
+    (tmp_path / "rotta").mkdir()
+    p = PaginaDettaglio()
+    p.carica(tmp_path / "rotta")
+    assert not p.elimina.isEnabled()
+
+
+def test_elimina_spento_durante_l_esportazione(app, cartella, monkeypatch):
+    import threading
+    via, fermo = threading.Event(), threading.Event()
+
+    def lento(c, dest, solo_pronti, avanzamento, annulla):
+        via.set()
+        fermo.wait(10)
+        from project.azioni import EsitoEsportazioneLibro
+        return EsitoEsportazioneLibro(None, annullato=True)
+
+    p = _pagina_con_completati(monkeypatch, cartella, 5, esporta=lento, scegli_file=lambda pr: "x.zip")
+    p.esporta.click()
+    assert via.wait(10) and p.al_lavoro() and not p.elimina.isEnabled()
+    fermo.set()
+    _aspetta(app, p)
+    assert p.elimina.isEnabled()
+
+
+def test_sezione_elimina_il_libro_aperto_e_torna_alla_libreria(app, cartella):
+    s = SezioneLibreria()
+    tolte = []
+    s.libreria._conferma = lambda t: True
+    s.libreria._elimina = lambda c, radice=None: tolte.append(c)
+    s.apri_libro(str(cartella))
+    s.dettaglio.elimina.click()
+    assert tolte == [str(cartella)] and s.currentWidget() is s.libreria
+
+
+def test_sezione_senza_conferma_resta_nel_dettaglio(app, cartella):
+    s = SezioneLibreria()
+    tolte = []
+    s.libreria._conferma = lambda t: False
+    s.libreria._elimina = lambda c, radice=None: tolte.append(c)
+    s.apri_libro(str(cartella))
+    s.dettaglio.elimina.click()
+    assert tolte == [] and s.currentWidget() is s.dettaglio
+
+
 def test_riprendi_si_vede_solo_se_restano_capitoli(app, cartella, monkeypatch):
     p = _pagina_con_completati(monkeypatch, cartella, 3)
     assert p.converti.text() == testi.DETTAGLIO_RIPRENDI and not p.converti.isHidden() and p.dettaglio.rimasti == 2

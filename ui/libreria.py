@@ -251,16 +251,21 @@ class PaginaLibreria(QWidget):
         scatola.exec()
         return scatola.clickedButton() is si
 
-    def elimina_libro_voce(self, voce: QListWidgetItem) -> None:
-        if not self._conferma(voce.data(RUOLO_TITOLO)):
-            return
+    def elimina_cartella(self, cartella: str, titolo: str) -> bool:
+        """Chiede conferma ed elimina il libro. True se è stato eliminato."""
+        if not self._conferma(titolo):
+            return False
         try:
-            self._elimina(voce.data(RUOLO_CARTELLA), radice=self._radice)
+            self._elimina(cartella, radice=self._radice)
         except ErroreProgetto as e:
             self._mostra([str(e)])
-            return
+            return False
         self._mostra([])
         self.aggiorna()
+        return True
+
+    def elimina_libro_voce(self, voce: QListWidgetItem) -> None:
+        self.elimina_cartella(voce.data(RUOLO_CARTELLA), voce.data(RUOLO_TITOLO))
 
     def mostra_in_esplora(self, voce: QListWidgetItem) -> None:
         try:

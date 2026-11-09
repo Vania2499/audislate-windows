@@ -33,6 +33,11 @@ class SezioneLibreria(QStackedWidget):
         self.dettaglio.indietro.connect(self.chiudi_libro)
         self.dettaglio.converti_richiesto.connect(self.converti_richiesto)
         self.libreria.documento_richiesto.connect(self.documento_richiesto)
+        self.dettaglio.elimina_richiesto.connect(self.elimina_libro_aperto)
+
+    def elimina_libro_aperto(self, cartella: str, titolo: str) -> None:
+        if self.libreria.elimina_cartella(cartella, titolo):
+            self.chiudi_libro()
 
     def apri_libro(self, cartella: str) -> None:
         self.dettaglio.carica(cartella)
