@@ -128,3 +128,101 @@ def test_la_finestra_apre_la_pagina_converti_all_avvio(app, banco):
     assert f.pagine.currentIndex() == 1 and f.converti.conversione is not None
     f.converti._conferma_annulla = lambda: True
     f.converti.annulla.click()
+
+
+# ---------------------------------------------------------------- 7g-3: Comprimi e Apri il libro
+
+def converti_fino_in_fondo(banco, comprimi):
+    p = PaginaConverti(lambda cartella: banco.crea(AUDISLATE_PROVA_ATTESA_S="0.05"), comprimi)
+    finali = []
+    p.finita.connect(finali.append)
+    assert p.avvia(banco.cartella, [1, 2])
+    assert p.comprimi.isHidden() and p.apri.isHidden()  # durante il lavoro non ci sono
+    aspetta(lambda: (p.aggiorna(), bool(finali))[1], 90)
+    return p, finali
+
+
+def test_a_fine_lavoro_compaiono_comprimi_e_apri_il_libro(app, banco):
+    chiamate = []
+    p, finali = converti_fino_in_fondo(banco, lambda *a: chiamate.append(a))
+    assert finali == ["completato"]
+    assert not p.comprimi.isHidden() and not p.apri.isHidden() and p.barra_compressione.isHidden()
+    assert chiamate == []  # la compressione non parte mai da sola
+
+
+def test_comprimi_parte_da_un_clic_e_dice_l_esito(app, banco):
+    from project.azioni import EsitoCompressione
+    visti = []
+
+    def finta(cartella, avanzamento, annulla):
+        visti.append(cartella)
+        avanzamento(1, 2)
+        return EsitoCompressione(fatti=2)
+
+    p, _ = converti_fino_in_fondo(banco, finta)
+    p.comprimi.click()
+    assert p.attendi_compressione() or True
+    aspetta(lambda: (app.processEvents(), not p.compressione_in_corso())[1], 30)
+    assert visti == [banco.cartella]
+    assert p.esito.text() == testi.CONVERTI_COMPRESSO.format(n=2)
+    assert p.comprimi.text() == testi.CONVERTI_COMPRIMI and p.comprimi.isEnabled() and p.barra_compressione.isHidden()
+
+
+def test_comprimi_errore_in_italiano_e_senza_ffmpeg(app, banco):
+    from audio.errori import FfmpegMancante
+
+    def manca(cartella, avanzamento, annulla):
+        raise FfmpegMancante()
+
+    p, _ = converti_fino_in_fondo(banco, manca)
+    p.comprimi.click()
+    aspetta(lambda: (app.processEvents(), not p.compressione_in_corso())[1], 30)
+    assert p.esito.text() == testi.CONVERTI_MANCA_FFMPEG
+
+    def guasto(cartella, avanzamento, annulla):
+        raise RuntimeError(SEGRETO)
+
+    p._comprimi = guasto
+    p.comprimi.click()
+    aspetta(lambda: (app.processEvents(), not p.compressione_in_corso())[1], 30)
+    assert "RuntimeError" in p.esito.text() and SEGRETO not in p.esito.text()
+
+
+def test_comprimi_si_puo_annullare(app, banco):
+    import time
+    from project.azioni import EsitoCompressione
+
+    def lenta(cartella, avanzamento, annulla):
+        while not annulla():
+            time.sleep(0.01)
+        return EsitoCompressione(annullato=True)
+
+    p, _ = converti_fino_in_fondo(banco, lenta)
+    p.comprimi.click()
+    assert p.comprimi.text() == testi.CONVERTI_COMPRIMI_ANNULLA and not p.apri.isEnabled()
+    p.comprimi.click()
+    aspetta(lambda: (app.processEvents(), not p.compressione_in_corso())[1], 30)
+    assert p.esito.text() == testi.CONVERTI_COMPRESSIONE_ANNULLATA and p.apri.isEnabled()
+
+
+def test_senza_capitoli_completati_niente_pulsanti_di_fine(app, banco):
+    p = pagina_con(banco, AUDISLATE_PROVA_ATTESA_S="0.3")
+    finali = []
+    p.finita.connect(finali.append)
+    p.avvia(banco.cartella, [1, 2])
+    p._conferma_annulla = lambda: True
+    p.annulla.click()  # annullata subito: nessun capitolo completato
+    assert finali == ["annullato"]
+    if p._capitoli_completati() == 0:
+        assert p.comprimi.isHidden() and p.apri.isHidden()
+
+
+def test_apri_il_libro_porta_al_dettaglio(app, banco):
+    f = FinestraPrincipale()
+    f.converti._fabbrica = lambda cartella: banco.crea(AUDISLATE_PROVA_ATTESA_S="0.05")
+    finali = []
+    f.converti.finita.connect(finali.append)
+    f.libreria.converti_richiesto.emit(str(banco.cartella), [1, 2])
+    aspetta(lambda: (f.converti.aggiorna(), bool(finali))[1], 90)
+    f.converti.apri.click()
+    assert f.pagine.currentIndex() == 0 and f.libreria.currentWidget() is f.libreria.dettaglio

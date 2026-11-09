@@ -1,13 +1,16 @@
 """Pagina Converti (7d-2): avanzamento della conversione in corso, Pausa/Riprendi e Annulla. Nessun testo del libro."""
 from __future__ import annotations
 
+import threading
 from pathlib import Path
 from typing import Callable
 
-from PySide6.QtCore import Qt, QTimer, Signal
+from PySide6.QtCore import QObject, Qt, QThread, QTimer, Signal
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QMessageBox, QProgressBar, QPushButton, QVBoxLayout, QWidget
 
+from audio.errori import ErroreAudio, FfmpegMancante
 from project import Progetto
+from project.azioni import comprimi_libro_azione
 from project.controllore import Conversione, lavoratore_vivo
 from project.errori import ErroreProgetto, LavoroGiaAttivo
 
@@ -19,23 +22,57 @@ ESITI = {"completato": testi.CONVERTI_FINITO, "annullato": testi.CONVERTI_ANNULL
          "interrotto": testi.CONVERTI_INTERROTTO}
 
 
+class _LavoratoreCompressione(QObject):
+    avanzato = Signal(int, int)  # capitoli fatti, totali
+    finito = Signal(object)  # EsitoCompressione
+    fallito = Signal(str)
+
+    def __init__(self, lavoro: Callable) -> None:
+        super().__init__()
+        self._lavoro = lavoro  # lavoro(avanzamento, annulla) -> EsitoCompressione
+        self._stop = threading.Event()
+
+    def ferma(self) -> None:
+        self._stop.set()
+
+    def esegui(self) -> None:
+        try:
+            self.finito.emit(self._lavoro(lambda a, b: self.avanzato.emit(a, b), self._stop.is_set))
+        except FfmpegMancante:
+            self.fallito.emit(testi.CONVERTI_MANCA_FFMPEG)
+        except (ErroreAudio, ErroreProgetto) as e:  # messaggi in italiano, senza testo del libro
+            self.fallito.emit(str(e))
+        except Exception as e:  # mai il messaggio: potrebbe contenere testo del libro
+            self.fallito.emit(f"{testi.CONVERTI_COMPRESSIONE_ERRORE} ({type(e).__name__})")
+
+
 class PaginaConverti(QWidget):
     finita = Signal(str)  # stato finale
+    apri_libro_richiesto = Signal(str)  # cartella del progetto
 
-    def __init__(self, fabbrica: Callable[[Path], Conversione] | None = None) -> None:
+    def __init__(self, fabbrica: Callable[[Path], Conversione] | None = None,
+                 comprimi: Callable | None = None) -> None:
         super().__init__()
         self.setObjectName("pagina")
         self._fabbrica = fabbrica or (lambda cartella: Conversione(cartella))
+        self._comprimi = comprimi or (lambda cartella, avanzamento, annulla: comprimi_libro_azione(
+            cartella, avanzamento=avanzamento, annulla=annulla))
+        self._thread: QThread | None = None
+        self._lavoratore: _LavoratoreCompressione | None = None
         self.conversione: Conversione | None = None
         self.cartella: Path | None = None
 
         v = QVBoxLayout(self)
         v.setContentsMargins(32, 28, 32, 28)
+        v.setSpacing(6)
+        testa = QHBoxLayout()
         t = QLabel(testi.TITOLO_CONVERTI)
         t.setObjectName("titolo")
-        v.addWidget(t)
         self.libro = QLabel()
         self.libro.setObjectName("sottotitolo")
+        testa.addWidget(t)
+        testa.addWidget(self.libro, 1)
+        v.addLayout(testa)
         self.vuoto = QLabel(testi.CONVERTI_NIENTE)
         self.vuoto.setObjectName("vuoto")
         self.vuoto.setAlignment(Qt.AlignCenter)
@@ -60,13 +97,31 @@ class PaginaConverti(QWidget):
             riga.addWidget(b)
         riga.addStretch(1)
         self.attivi = (self.capitolo, self.barra, self.dettaglio, self.restante, self.pausa, self.annulla)
-        for w in (self.libro, self.capitolo, self.barra, self.dettaglio, self.restante):
+        for w in (self.capitolo, self.barra, self.dettaglio, self.restante):
             v.addWidget(w)
         v.addLayout(riga)
         v.addWidget(self.esito)
+        # a fine lavoro: Comprimi e Apri il libro, con la barra della compressione
+        self.barra_compressione = QProgressBar()
+        self.barra_compressione.setRange(0, 1000)
+        self.barra_compressione.setTextVisible(False)
+        v.addWidget(self.barra_compressione)
+        riga_fine = QHBoxLayout()
+        self.comprimi = QPushButton(testi.CONVERTI_COMPRIMI)
+        self.comprimi.setObjectName("principale")
+        self.apri = QPushButton(testi.CONVERTI_APRI_LIBRO)
+        self.apri.setObjectName("testo")
+        for b in (self.comprimi, self.apri):
+            b.setCursor(Qt.PointingHandCursor)
+            riga_fine.addWidget(b)
+        riga_fine.addStretch(1)
+        self.fine = (self.comprimi, self.apri, self.barra_compressione)
+        v.addLayout(riga_fine)
         v.addWidget(self.vuoto, 1)
         self.pausa.clicked.connect(self._pausa_riprendi)
         self.annulla.clicked.connect(self._annulla)
+        self.comprimi.clicked.connect(self._comprimi_o_annulla)
+        self.apri.clicked.connect(self._apri_libro)
 
         self.timer = QTimer(self)
         self.timer.setInterval(INTERVALLO_MS)
@@ -80,11 +135,15 @@ class PaginaConverti(QWidget):
             w.hide()
         self.libro.hide()
         self.esito.hide()
+        for w in self.fine:
+            w.hide()
         self.vuoto.show()
 
     def _mostra_attivo(self) -> None:
         self.vuoto.hide()
         self.esito.hide()
+        for w in self.fine:
+            w.hide()
         for w in self.attivi:
             w.show()
         self.libro.show()
@@ -195,4 +254,90 @@ class PaginaConverti(QWidget):
         if self.conversione is not None:
             self.conversione.attendi(5)
         self.conversione = None
+        if self._capitoli_completati() > 0:
+            self.comprimi.setText(testi.CONVERTI_COMPRIMI)
+            self.comprimi.setEnabled(True)
+            self.comprimi.show()
+            self.apri.show()
         self.finita.emit(stato)
+
+    def _capitoli_completati(self) -> int:
+        try:
+            with Progetto.apri(self.cartella) as p:
+                return sum(1 for c in p.capitoli() if c.stato == "completato")
+        except (OSError, ErroreProgetto):
+            return 0
+
+    # ------------------------------------------------------------ compressione (solo da un clic)
+
+    def _apri_libro(self) -> None:
+        if self.cartella is not None:
+            self.apri_libro_richiesto.emit(str(self.cartella))
+
+    def _comprimi_o_annulla(self) -> None:
+        if self._lavoratore is not None:
+            self._lavoratore.ferma()
+            self.comprimi.setEnabled(False)
+            return
+        if self.cartella is None:
+            return
+        cartella = self.cartella
+        self.esito.hide()
+        self.barra_compressione.setValue(0)
+        self.barra_compressione.show()
+        self.apri.setEnabled(False)
+        self.comprimi.setText(testi.CONVERTI_COMPRIMI_ANNULLA)
+        self._thread = QThread(self)
+        lavoro = self._comprimi
+        self._lavoratore = _LavoratoreCompressione(lambda avanzamento, annulla: lavoro(cartella, avanzamento, annulla))
+        self._lavoratore.moveToThread(self._thread)
+        self._thread.started.connect(self._lavoratore.esegui)
+        self._lavoratore.avanzato.connect(self._compressione_avanzata)
+        self._lavoratore.finito.connect(self._compressione_finita)
+        self._lavoratore.fallito.connect(self._compressione_fallita)
+        self._thread.start()
+
+    # Metodi dell'oggetto (non lambda): così i segnali arrivano nel thread dell'interfaccia.
+    def _compressione_avanzata(self, fatti: int, totale: int) -> None:
+        self.barra_compressione.setValue(round(1000 * fatti / totale) if totale else 0)
+
+    def _compressione_finita(self, esito) -> None:
+        if esito.annullato:
+            testo = testi.CONVERTI_COMPRESSIONE_ANNULLATA
+        elif esito.fatti + esito.riusati == 0:
+            testo = testi.CONVERTI_COMPRESSO_NIENTE
+        else:
+            testo = testi.CONVERTI_COMPRESSO.format(n=esito.fatti + esito.riusati)
+        self._compressione_conclusa(testo)
+
+    def _compressione_fallita(self, messaggio: str) -> None:
+        self._compressione_conclusa(messaggio)
+
+    def _compressione_conclusa(self, testo: str) -> None:
+        self._chiudi_thread()
+        self.barra_compressione.hide()
+        self.comprimi.setText(testi.CONVERTI_COMPRIMI)
+        self.comprimi.setEnabled(True)
+        self.apri.setEnabled(True)
+        self._mostra_esito(testo)
+
+    def _chiudi_thread(self) -> None:
+        t = self._thread
+        if t is not None:
+            t.quit()
+            t.wait()
+        self._thread = self._lavoratore = None
+
+    def compressione_in_corso(self) -> bool:
+        return self._lavoratore is not None
+
+    def attendi_compressione(self, timeout_ms: int = 60000) -> bool:
+        """Per i test e la chiusura: True se non c'è più una compressione in corso."""
+        t = self._thread
+        return t is None or t.wait(timeout_ms)
+
+    def closeEvent(self, e) -> None:
+        if self._lavoratore is not None:
+            self._lavoratore.ferma()
+        self._chiudi_thread()
+        super().closeEvent(e)

@@ -89,6 +89,7 @@ class FinestraPrincipale(QMainWindow):
         colonna.addStretch(1)
         self.gruppo.idClicked.connect(self.vai_a)
         self.libreria.converti_richiesto.connect(self._converti)
+        self.converti.apri_libro_richiesto.connect(self._apri_libro)
 
         riga.addWidget(barra)
         riga.addWidget(self.pagine, 1)
@@ -98,6 +99,10 @@ class FinestraPrincipale(QMainWindow):
     def _converti(self, cartella: str, capitoli: list) -> None:
         if self.converti.avvia(cartella, capitoli):
             self.vai_a(1)
+
+    def _apri_libro(self, cartella: str) -> None:
+        self.libreria.apri_libro(cartella)
+        self.vai_a(0)
 
     def vai_a(self, indice: int) -> None:
         self.pagine.setCurrentIndex(indice)
