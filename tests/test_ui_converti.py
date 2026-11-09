@@ -38,6 +38,7 @@ def test_conversione_completa_mostra_avanzamento_ed_esito(app, banco):
     p.finita.connect(finali.append)
     assert p.avvia(banco.cartella, [1, 2])
     assert not p.barra.isHidden() and not p.pausa.isHidden() and p.libro.text() == "Libro di prova"
+    assert p.autore.text() == "Autrice" and not p.autore.isHidden() and p.libro.objectName() == "libro_titolo"
     visti = set()
     aspetta(lambda: (p.aggiorna(), visti.add(p.barra.value()), bool(finali))[2], 90)
     assert finali == ["completato"] and p.esito.text() == testi.CONVERTI_FINITO

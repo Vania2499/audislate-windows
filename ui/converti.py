@@ -67,14 +67,14 @@ class PaginaConverti(QWidget):
         v = QVBoxLayout(self)
         v.setContentsMargins(32, 28, 32, 28)
         v.setSpacing(6)
-        testa = QHBoxLayout()
-        t = QLabel(testi.TITOLO_CONVERTI)
-        t.setObjectName("titolo")
         self.libro = QLabel()
-        self.libro.setObjectName("sottotitolo")
-        testa.addWidget(t)
-        testa.addWidget(self.libro, 1)
-        v.addLayout(testa)
+        self.libro.setObjectName("libro_titolo")
+        self.libro.setWordWrap(True)
+        self.autore = QLabel()
+        self.autore.setObjectName("libro_autore")
+        self.autore.setWordWrap(True)
+        v.addWidget(self.libro)
+        v.addWidget(self.autore)
         self.vuoto = QLabel(testi.CONVERTI_NIENTE)
         self.vuoto.setObjectName("vuoto")
         self.vuoto.setAlignment(Qt.AlignCenter)
@@ -136,6 +136,7 @@ class PaginaConverti(QWidget):
         for w in self.attivi:
             w.hide()
         self.libro.hide()
+        self.autore.hide()
         self.esito.hide()
         for w in self.fine:
             w.hide()
@@ -149,13 +150,15 @@ class PaginaConverti(QWidget):
         for w in self.attivi:
             w.show()
         self.libro.show()
+        self.autore.setVisible(bool(self.autore.text()))
 
-    def _titolo_libro(self) -> str:
+    def _titolo_e_autore(self) -> tuple[str, str]:
         try:
             with Progetto.apri(self.cartella) as p:
-                return p.libro().titolo
+                libro = p.libro()
+                return libro.titolo, libro.autore
         except (OSError, ErroreProgetto):
-            return ""
+            return "", ""
 
     # ------------------------------------------------------------ azioni
 
@@ -188,7 +191,9 @@ class PaginaConverti(QWidget):
 
     def _segui(self, cartella: Path, conv: Conversione | None) -> None:
         self.cartella, self.conversione = cartella, conv
-        self.libro.setText(self._titolo_libro())
+        titolo, autore = self._titolo_e_autore()
+        self.libro.setText(titolo)
+        self.autore.setText(autore)
         self._mostra_attivo()
         self.timer.start()
         self.aggiorna()

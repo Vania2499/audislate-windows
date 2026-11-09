@@ -71,6 +71,8 @@ QLabel#sottotitolo {{ color: {TESTO_SECONDARIO}; }}
 QListWidget#capitoli {{ background: {SUPERFICIE}; border: 1px solid {BORDO}; border-radius: {RAGGIO}px; outline: none; padding: 4px; }}
 QListWidget#capitoli::item {{ padding: 8px; border-radius: 8px; }}
 QListWidget#capitoli::item:hover {{ background: {SUPERFICIE_ALTA}; }}
+QLabel#libro_titolo {{ font-size: 28px; font-weight: 700; color: {TESTO}; }}
+QLabel#libro_autore {{ font-size: 18px; color: {TESTO_SECONDARIO}; }}
 QLabel#passo {{ font-size: 16px; color: {TESTO_SECONDARIO}; }}
 QLabel#passo_attivo {{ font-size: 16px; font-weight: 700; color: {VIOLA_CHIARO}; }}
 QLabel#sezione {{ font-size: 16px; font-weight: 700; color: {VIOLA_CHIARO}; padding-top: 14px; }}
