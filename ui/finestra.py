@@ -4,7 +4,7 @@ from PySide6.QtWidgets import (QButtonGroup, QFrame, QHBoxLayout, QLabel, QMainW
                                QWidget)
 
 from . import testi
-from .icona import icona_app, icona_nav
+from .icona import icona_app, icona_nav, logo_pixmap
 from .dettaglio import PaginaDettaglio
 from .impostazioni import PaginaImpostazioni
 from .libreria import PaginaLibreria
@@ -62,9 +62,16 @@ class FinestraPrincipale(QMainWindow):
         colonna = QVBoxLayout(barra)
         colonna.setContentsMargins(12, 16, 12, 16)
         colonna.setSpacing(6)
+        riga_marchio = QHBoxLayout()
+        riga_marchio.setSpacing(10)
+        logo = QLabel()
+        logo.setPixmap(logo_pixmap(36))
+        logo.setFixedSize(36, 36)
         marchio = QLabel(testi.APP_NOME)
         marchio.setObjectName("marchio")
-        colonna.addWidget(marchio)
+        riga_marchio.addWidget(logo)
+        riga_marchio.addWidget(marchio, 1)
+        colonna.addLayout(riga_marchio)
         colonna.addSpacing(12)
 
         self.pagine = QStackedWidget()

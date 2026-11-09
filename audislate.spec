@@ -18,8 +18,9 @@ esclusi = [
     "PySide6.QtOpenGL", "PySide6.QtDesigner", "PySide6.QtTest",
 ]
 
-a = Analysis(["main.py"], pathex=["."], binaries=binari, datas=[], hiddenimports=nascosti,
-             excludes=esclusi, noarchive=False)
+a = Analysis(["main.py"], pathex=["."], binaries=binari, datas=[("ui/risorse/logo.png", "ui/risorse")],
+             hiddenimports=nascosti, excludes=esclusi, noarchive=False)
 pyz = PYZ(a.pure)
-exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name="Audislate", console=False, upx=False)
+exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name="Audislate", console=False, upx=False,
+          icon="ui/risorse/audislate.ico")
 coll = COLLECT(exe, a.binaries, a.datas, strip=False, upx=False, name="Audislate")

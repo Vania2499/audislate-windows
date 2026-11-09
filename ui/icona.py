@@ -1,4 +1,6 @@
-"""Icona dell'app, disegnata nel codice (nota musicale bianca su quadrato viola): nessun file binario."""
+"""Icona dell'app: il logo dell'app Android (ui/risorse/logo.png); se manca, una nota bianca su quadrato viola disegnata nel codice."""
+from pathlib import Path
+
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QBrush, QColor, QIcon, QPainter, QPen, QPixmap
 
@@ -102,8 +104,19 @@ def icona_pulsante(nome: str, colore: str = tema.TESTO) -> QIcon:
     return i
 
 
+LOGO = Path(__file__).resolve().parent / "risorse" / "logo.png"  # il logo dell'app Android
+
+
+def logo_pixmap(lato: int) -> QPixmap:
+    """Il logo originale ridimensionato; se il file manca, la vecchia icona disegnata."""
+    pm = QPixmap(str(LOGO))
+    if pm.isNull():
+        return _disegna(lato)
+    return pm.scaled(lato, lato, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+
+
 def icona_app() -> QIcon:
     i = QIcon()
     for lato in (16, 24, 32, 48, 64, 128, 256):
-        i.addPixmap(_disegna(lato))
+        i.addPixmap(logo_pixmap(lato))
     return i
