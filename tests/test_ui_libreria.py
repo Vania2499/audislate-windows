@@ -8,7 +8,7 @@ import pytest  # noqa: E402
 
 pytest.importorskip("PySide6")
 
-from PySide6.QtCore import QMimeData, QUrl  # noqa: E402
+from PySide6.QtCore import QMimeData, Qt, QUrl  # noqa: E402
 
 from gui import crea_applicazione  # noqa: E402
 from project import Configurazione, Progetto  # noqa: E402
@@ -125,6 +125,45 @@ def test_errore_di_esplora_si_mostra(app, tmp_path):
     p = PaginaLibreria(tmp_path, esplora=guasta)
     p.mostra_in_esplora(p.griglia.item(0))
     assert p.messaggio.text() == "Il file o la cartella non esiste più."
+
+
+def test_elimina_con_conferma(app, tmp_path):
+    crea(tmp_path, "a")
+    crea(tmp_path, "b")
+    chieste, tolte = [], []
+    p = PaginaLibreria(tmp_path, elimina=lambda c, radice=None: tolte.append(c),
+                       conferma=lambda t: chieste.append(t) or True)
+    voce = p.griglia.item(0)
+    cartella = voce.data(Qt.UserRole)
+    p.elimina_libro_voce(voce)
+    assert len(chieste) == 1 and tolte == [cartella]
+
+
+def test_elimina_annullata_non_tocca_nulla(app, tmp_path):
+    crea(tmp_path, "a")
+    tolte = []
+    p = PaginaLibreria(tmp_path, elimina=lambda c, radice=None: tolte.append(c), conferma=lambda t: False)
+    p.elimina_libro_voce(p.griglia.item(0))
+    assert tolte == [] and p.griglia.count() == 1
+
+
+def test_elimina_vera_aggiorna_la_griglia(app, tmp_path):
+    crea(tmp_path, "a")
+    crea(tmp_path, "b")
+    p = PaginaLibreria(tmp_path, conferma=lambda t: True)
+    p.elimina_libro_voce(p.griglia.item(0))
+    assert p.griglia.count() == 1 and len(list(tmp_path.iterdir())) == 1
+
+
+def test_errore_di_eliminazione_si_mostra(app, tmp_path):
+    crea(tmp_path, "a")
+
+    def guasta(c, radice=None):
+        raise ErroreProgetto("C'è una conversione in corso per questo libro: annullala prima di eliminarlo.")
+
+    p = PaginaLibreria(tmp_path, elimina=guasta, conferma=lambda t: True)
+    p.elimina_libro_voce(p.griglia.item(0))
+    assert "conversione in corso" in p.messaggio.text() and p.griglia.count() == 1
 
 
 def test_finestra_ha_la_libreria_vera(app):

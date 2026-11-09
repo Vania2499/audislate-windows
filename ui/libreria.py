@@ -7,11 +7,11 @@ from pathlib import Path
 
 from PySide6.QtCore import QObject, QRect, QRectF, QSize, Qt, QThread, Signal
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QIcon, QPainter, QPainterPath, QPen, QPixmap
-from PySide6.QtWidgets import (QFileDialog, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMenu, QPushButton,
+from PySide6.QtWidgets import (QFileDialog, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMenu, QMessageBox, QPushButton,
                                QStackedLayout, QStyle, QStyledItemDelegate, QVBoxLayout, QWidget)
 
 from project import Progetto, cartella_progetti
-from project.azioni import EsitoImportazione, e_testo, importa_percorsi, mostra_in_esplora
+from project.azioni import EsitoImportazione, e_testo, elimina_libro, importa_percorsi, mostra_in_esplora
 from project.errori import ErroreProgetto
 
 from . import testi, tema
@@ -149,11 +149,13 @@ class PaginaLibreria(QWidget):
     libro_aperto = Signal(str)  # cartella del progetto
     documento_richiesto = Signal(str)  # documento di testo: lo converte la procedura guidata (7h-3)
 
-    def __init__(self, radice: str | Path | None = None, *, importa=importa_percorsi, esplora=mostra_in_esplora) -> None:
+    def __init__(self, radice: str | Path | None = None, *, importa=importa_percorsi, esplora=mostra_in_esplora,
+                 elimina=elimina_libro, conferma=None) -> None:
         super().__init__()
         self.setObjectName("pagina")
         self.setAcceptDrops(True)
         self._radice, self._importa, self._esplora = radice, importa, esplora
+        self._elimina, self._conferma = elimina, conferma or self._chiedi_conferma
         self._thread: QThread | None = None
         self._lavoratore: _LavoratoreImporto | None = None
         self._nota: list[str] = []  # avviso da tenere dopo l'esito dell'importazione
@@ -232,7 +234,29 @@ class PaginaLibreria(QWidget):
         menu = QMenu(self)
         azione = menu.addAction(testi.LIBRERIA_MOSTRA)
         azione.triggered.connect(lambda: self.mostra_in_esplora(voce))
+        elimina = menu.addAction(testi.LIBRERIA_ELIMINA)
+        elimina.triggered.connect(lambda: self.elimina_libro_voce(voce))
         menu.exec(self.griglia.viewport().mapToGlobal(pos))
+
+    def _chiedi_conferma(self, titolo: str) -> bool:
+        scatola = QMessageBox(QMessageBox.Question, testi.LIBRERIA_ELIMINA_TITOLO,
+                              testi.LIBRERIA_ELIMINA_CONFERMA.format(titolo=titolo), parent=self)
+        si = scatola.addButton(testi.LIBRERIA_ELIMINA_SI, QMessageBox.AcceptRole)
+        no = scatola.addButton(testi.LIBRERIA_ELIMINA_NO, QMessageBox.RejectRole)
+        scatola.setDefaultButton(no)
+        scatola.exec()
+        return scatola.clickedButton() is si
+
+    def elimina_libro_voce(self, voce: QListWidgetItem) -> None:
+        if not self._conferma(voce.data(RUOLO_TITOLO)):
+            return
+        try:
+            self._elimina(voce.data(RUOLO_CARTELLA), radice=self._radice)
+        except ErroreProgetto as e:
+            self._mostra([str(e)])
+            return
+        self._mostra([])
+        self.aggiorna()
 
     def mostra_in_esplora(self, voce: QListWidgetItem) -> None:
         try:

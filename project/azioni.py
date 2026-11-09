@@ -23,6 +23,7 @@ from audio.ffmpeg import Ffmpeg, trova_ffmpeg
 from extractor import FORMATI, RIFIUTATI, ExtractionError, extract
 from textprep import prepara_libro
 
+from .blocco import NOME_FILE as NOME_BLOCCO, occupato
 from .compressione import (EsitoM4b, OpzioniCompressione, OpzioniM4b, comprimi_libro, crea_m4b_libro, nome_sicuro)
 from .condivisione import EsitoEsportazione, esporta_zip
 from .db import FILE_STATO, Configurazione, Progetto, cartella_progetti
@@ -274,6 +275,26 @@ def esporta_libro_azione(cartella: str | Path, destinazione: str | Path, *, form
         except EsportazioneAnnullata:
             return EsitoEsportazioneLibro(None, annullato=True)
     return EsitoEsportazioneLibro(esito)
+
+
+def elimina_libro(cartella: str | Path, *, radice: str | Path | None = None) -> None:
+    """Cancella la cartella del progetto e basta (gli zip esportati altrove non si toccano). Rifiuta se la cartella non è
+    un progetto direttamente sotto la radice o se una conversione è in corso. Gli errori non contengono testo del libro."""
+    radice_p = Path(radice) if radice is not None else cartella_progetti()
+    try:
+        p = Path(cartella).resolve()
+        base = radice_p.resolve()
+    except OSError:
+        raise ErroreProgetto("Il libro non si trova più.") from None
+    if p.parent != base or not p.is_dir() or not (p / FILE_STATO).is_file():
+        raise ErroreProgetto("Questa cartella non è un libro della libreria: non la elimino.")
+    if occupato(p / NOME_BLOCCO):
+        raise ErroreProgetto("C'è una conversione in corso per questo libro: annullala prima di eliminarlo.")
+    try:
+        shutil.rmtree(p)
+    except OSError:
+        raise ErroreProgetto("Non riesco a eliminare tutti i file del libro: forse sono aperti in un altro programma. "
+                             "Chiudili e riprova.") from None
 
 
 def _lancia(comando: list[str]) -> None:
