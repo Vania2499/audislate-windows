@@ -224,3 +224,13 @@ def test_riprendi_senza_ffmpeg_resta_dov_e_con_errore_in_italiano(app, tmp_path,
     g, _, _ = guidata(tmp_path, modelli, ffmpeg=manca)
     assert g.riprendi(str(tmp_path / "libro"), [0]) is False
     assert g.passo == 0 and g.errore.text() == testi.CONVERTI_MANCA_FFMPEG
+
+
+def test_pulsante_documento_diventa_cambia_quando_scelto(app, tmp_path, modelli, documento):
+    g, _, _ = guidata(tmp_path, modelli)
+    assert g.scegli.text() == testi.PASSO_DOCUMENTO_SCEGLI and g.scegli.objectName() == "principale"
+    g.imposta_documento(documento)
+    assert g.scegli.text() == testi.PASSO_DOCUMENTO_CAMBIA and g.scegli.objectName() == "testo"
+    assert g.scegli.isEnabled()
+    g.nuova()
+    assert g.scegli.text() == testi.PASSO_DOCUMENTO_SCEGLI and g.scegli.objectName() == "principale"

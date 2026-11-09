@@ -86,6 +86,7 @@ PASSO_VOCE_NESSUNA = "Nessuna voce disponibile. Scarica un modello da Impostazio
 PASSO_VOCE_PRIMA = "Scegli una voce."
 PASSO_DOCUMENTO_NOTA = "Scegli un libro o un documento (EPUB, DOCX, PDF, MD, TXT), o trascinalo qui."
 PASSO_DOCUMENTO_SCEGLI = "Scegli il documento"
+PASSO_DOCUMENTO_CAMBIA = "Cambia documento"
 PASSO_DOCUMENTO_TITOLO = "Scegli il documento"
 PASSO_DOCUMENTO_FILTRO = "Documenti (*.epub *.docx *.pdf *.md *.markdown *.txt);;Tutti i file (*)"
 PASSO_DOCUMENTO_NESSUNO = "Nessun documento scelto."

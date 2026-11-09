@@ -89,7 +89,7 @@ class ProceduraGuidata(QWidget):
         nota.setWordWrap(True)
         l2.addWidget(nota)
         self.scegli = QPushButton(testi.PASSO_DOCUMENTO_SCEGLI)
-        self.scegli.setObjectName("testo")
+        self.scegli.setObjectName("principale")
         self.scegli.setCursor(Qt.PointingHandCursor)
         self.nome_documento = QLabel(testi.PASSO_DOCUMENTO_NESSUNO)
         self.nome_documento.setObjectName("sottotitolo")
@@ -195,6 +195,7 @@ class ProceduraGuidata(QWidget):
         self.procedura = self._nuova()
         self.documento = self._aperto = None
         self.nome_documento.setText(testi.PASSO_DOCUMENTO_NESSUNO)
+        self._aggiorna_scegli()
         self.elenco.clear()
         self.vai_al_passo(0)
 
@@ -291,7 +292,16 @@ class ProceduraGuidata(QWidget):
         self.documento = percorso
         self._aperto = None
         self.nome_documento.setText(Path(percorso).name)
+        self._aggiorna_scegli()
         self.errore.hide()
+
+    def _aggiorna_scegli(self) -> None:
+        """Con un documento già scelto il pulsante diventa «Cambia documento», secondario."""
+        scelto = bool(self.documento)
+        self.scegli.setText(testi.PASSO_DOCUMENTO_CAMBIA if scelto else testi.PASSO_DOCUMENTO_SCEGLI)
+        self.scegli.setObjectName("testo" if scelto else "principale")
+        self.scegli.style().unpolish(self.scegli)
+        self.scegli.style().polish(self.scegli)
 
     def dragEnterEvent(self, e) -> None:
         if self.passo == 1 and e.mimeData().hasUrls():
