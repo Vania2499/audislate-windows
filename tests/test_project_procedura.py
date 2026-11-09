@@ -1,0 +1,163 @@
+"""Fase 7h-1: procedura guidata (Voce → Documento → Testo e capitoli → Conversione + compressione automatica).
+FFmpeg e il processo di conversione sono finti; il testo si genera nel test e non compare mai nei messaggi."""
+from pathlib import Path
+
+import pytest
+
+from audio.errori import FfmpegMancante
+from engines.modelli import trova_voce
+from project import procedura
+from project.azioni import EsitoCompressione
+from project.errori import ErroreProgetto
+from project.procedura import Procedura
+
+VOCE = "piper_paola"
+SEGRETO = "ZxQuasimodoSegreto"
+
+
+@pytest.fixture
+def modelli(tmp_path) -> Path:
+    modello, _ = trova_voce(VOCE)
+    c = tmp_path / "modelli" / modello.cartella
+    for f in modello.file_attesi:
+        (c / f).parent.mkdir(parents=True, exist_ok=True)
+        (c / f).write_text("x")
+    return tmp_path / "modelli"
+
+
+def documento(tmp_path) -> Path:
+    p = tmp_path / "libro.txt"
+    p.write_text(f"Il mio libro\n\nCapitolo 1\n\nC'era una volta {SEGRETO}. Poi finì.\n", encoding="utf-8")
+    return p
+
+
+def nuova(tmp_path, modelli, **kw) -> Procedura:
+    return Procedura(radice=tmp_path / "lib", modelli=modelli, cerca_ffmpeg=kw.pop("cerca_ffmpeg", lambda: object()), **kw)
+
+
+def test_voce_senza_modello_scaricato_da_errore_chiaro(tmp_path):
+    with pytest.raises(ErroreProgetto, match="non è ancora scaricato"):
+        Procedura(modelli=tmp_path / "vuota").scegli_voce(VOCE)
+
+
+def test_documento_prima_della_voce_non_si_apre(tmp_path, modelli):
+    with pytest.raises(ErroreProgetto, match="Scegli prima la voce"):
+        nuova(tmp_path, modelli).apri_documento(documento(tmp_path))
+
+
+def test_ffmpeg_mancante_blocca_prima_di_creare_il_progetto(tmp_path, modelli):
+    def manca():
+        raise FfmpegMancante()
+    pr = nuova(tmp_path, modelli, cerca_ffmpeg=manca)
+    pr.scegli_voce(VOCE)
+    with pytest.raises(FfmpegMancante):
+        pr.apri_documento(documento(tmp_path))
+    assert not (tmp_path / "lib").exists() and pr.cartella is None
+
+
+def test_il_progetto_usa_la_voce_scelta_e_mostra_i_capitoli(tmp_path, modelli):
+    from project.db import Progetto
+    pr = nuova(tmp_path, modelli)
+    pr.scegli_voce(VOCE)
+    libro = pr.apri_documento(documento(tmp_path))
+    assert libro.capitoli >= 1 and pr.cartella == libro.cartella
+    with Progetto.apri(libro.cartella) as p:
+        assert p.libro().configurazione.voce == VOCE
+    assert len(pr.capitoli()) == libro.capitoli
+
+
+def test_documento_non_valido_da_errore_in_italiano_senza_testo(tmp_path, modelli):
+    vuoto = tmp_path / "vuoto.txt"
+    vuoto.write_text("   \n", encoding="utf-8")
+    pr = nuova(tmp_path, modelli)
+    pr.scegli_voce(VOCE)
+    with pytest.raises(ErroreProgetto) as e:
+        pr.apri_documento(vuoto)
+    assert SEGRETO not in str(e.value) and pr.cartella is None
+
+
+def test_avvia_senza_documento_o_senza_capitoli(tmp_path, modelli):
+    pr = nuova(tmp_path, modelli)
+    with pytest.raises(ErroreProgetto, match="Scegli prima il documento"):
+        pr.avvia([0])
+    pr.scegli_voce(VOCE)
+    pr.apri_documento(documento(tmp_path))
+    with pytest.raises(ErroreProgetto, match="almeno un capitolo"):
+        pr.avvia([])
+
+
+def test_avvia_lancia_la_conversione_dei_capitoli_scelti(tmp_path, modelli):
+    chiamate = []
+
+    class Finta:
+        def __init__(self, cartella, **kw):
+            chiamate.append(("nuova", Path(cartella), kw))
+
+        def avvia(self, ordini):
+            chiamate.append(("avvia", ordini))
+            return 1
+
+    pr = nuova(tmp_path, modelli, fabbrica=Finta)
+    pr.scegli_voce(VOCE)
+    libro = pr.apri_documento(documento(tmp_path))
+    assert pr.avvia([0]) is pr.conversione
+    assert chiamate[0][1] == libro.cartella and chiamate[0][2]["modelli"] == modelli
+    assert chiamate[1] == ("avvia", [0])
+
+
+@pytest.mark.parametrize("stato", ["annullato", "errore", "interrotto", "in_pausa"])
+def test_senza_conversione_completata_non_si_comprime(tmp_path, modelli, monkeypatch, stato):
+    monkeypatch.setattr(procedura, "comprimi_libro_azione", lambda *a, **k: pytest.fail("non doveva comprimere"))
+    pr = nuova(tmp_path, modelli)
+    pr.scegli_voce(VOCE)
+    pr.apri_documento(documento(tmp_path))
+    assert pr.concludi(stato) == procedura.EsitoProcedura(stato)
+
+
+@pytest.mark.parametrize("m4b", [False, True])
+def test_conversione_completata_comprime_da_sola(tmp_path, modelli, monkeypatch, m4b):
+    visti = {}
+
+    def finta(cartella, **k):
+        visti.update(k, cartella=cartella)
+        return EsitoCompressione(fatti=1)
+
+    monkeypatch.setattr(procedura, "comprimi_libro_azione", finta)
+    ff = object()
+    pr = nuova(tmp_path, modelli, cerca_ffmpeg=lambda: ff)
+    pr.scegli_voce(VOCE)
+    libro = pr.apri_documento(documento(tmp_path))
+    pr.m4b = m4b
+    esito = pr.concludi("completato")
+    assert esito.compressione == EsitoCompressione(fatti=1) and not esito.errore_compressione
+    assert visti["cartella"] == libro.cartella and visti["m4b"] is m4b and visti["ffmpeg"] is ff
+
+
+def test_compressione_fallita_lascia_l_errore_in_italiano(tmp_path, modelli, monkeypatch):
+    def rotta(*a, **k):
+        raise ErroreProgetto("Il libro non è finito.")
+
+    monkeypatch.setattr(procedura, "comprimi_libro_azione", rotta)
+    pr = nuova(tmp_path, modelli)
+    pr.scegli_voce(VOCE)
+    pr.apri_documento(documento(tmp_path))
+    esito = pr.concludi("completato")
+    assert esito.stato == "completato" and esito.compressione is None and esito.errore_compressione == "Il libro non è finito."
+
+
+def test_compressione_senza_ffmpeg_e_disco_pieno(tmp_path, modelli, monkeypatch):
+    pr = nuova(tmp_path, modelli)
+    pr.scegli_voce(VOCE)
+    pr.apri_documento(documento(tmp_path))
+
+    def manca():
+        raise FfmpegMancante()
+    pr._cerca_ffmpeg = manca
+    assert "FFmpeg non è stato trovato" in pr.concludi("completato").errore_compressione
+
+    pr._cerca_ffmpeg = lambda: object()
+
+    def pieno(*a, **k):
+        raise OSError(28, "No space")
+    monkeypatch.setattr(procedura, "comprimi_libro_azione", pieno)
+    assert "disco pieno" in pr.concludi("completato").errore_compressione
