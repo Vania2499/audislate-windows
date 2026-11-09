@@ -18,13 +18,15 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Sequence
 
+from audio.errori import CodificaAnnullata
 from audio.ffmpeg import Ffmpeg, trova_ffmpeg
 from extractor import FORMATI, RIFIUTATI, ExtractionError, extract
 from textprep import prepara_libro
 
-from .compressione import nome_sicuro
+from .compressione import (EsitoM4b, OpzioniCompressione, OpzioniM4b, comprimi_libro, crea_m4b_libro, nome_sicuro)
+from .condivisione import EsitoEsportazione, esporta_zip
 from .db import FILE_STATO, Configurazione, Progetto, cartella_progetti
-from .errori import ErroreProgetto, ImportazioneAnnullata
+from .errori import (CompressioneObsoleta, ErroreProgetto, EsportazioneAnnullata, ImportazioneAnnullata, LibroIncompleto)
 from .impostazioni import leggi as leggi_impostazioni
 from .importazione import leggi_sorgente
 
@@ -205,6 +207,73 @@ def importa_libri(percorsi: Sequence[str | Path], *, radice: str | Path | None =
         return da_testo
     audio = importa_percorsi(resto, radice=radice, ffmpeg=ffmpeg, annulla=annulla, ora=ora)
     return EsitoImportazione(da_testo.importati + audio.importati, da_testo.falliti + audio.falliti, audio.annullato)
+
+
+@dataclass(frozen=True)
+class EsitoCompressione:
+    fatti: int = 0
+    riusati: int = 0
+    obsoleti: int = 0  # file da rifare, non toccati: servono la conferma dell'utente e rifai=True
+    non_pronti: int = 0  # capitoli letti non ancora completati
+    m4b: EsitoM4b | None = None
+    avvisi: list[str] = field(default_factory=list)
+    annullato: bool = False
+
+
+@dataclass(frozen=True)
+class EsitoEsportazioneLibro:
+    esito: EsitoEsportazione | None  # None se annullata: nessun file creato
+    annullato: bool = False
+
+
+def _solo_audio(progetto: Progetto) -> bool:
+    return progetto.libro().origine == "importato"
+
+
+def comprimi_libro_azione(cartella: str | Path, *, opzioni: OpzioniCompressione | None = None, m4b: bool = False,
+                          rifai: bool = False, ffmpeg: Ffmpeg | None = None, annulla: Callable[[], bool] | None = None,
+                          avanzamento: Callable[[int, int], None] | None = None) -> EsitoCompressione:
+    """Comprime i capitoli completati di un libro (e, con `m4b=True`, crea anche il M4B se il libro è finito).
+    Se FFmpeg manca, solleva l'errore di `trova_ffmpeg` (in italiano) prima di aprire il progetto. L'annullamento non solleva:
+    `annullato=True` e i file già fatti restano. Gli altri errori escono com'erano (già in italiano, senza testo del libro).
+    I file obsoleti non si toccano (si contano in `obsoleti`) a meno di `rifai=True`."""
+    ff = ffmpeg or trova_ffmpeg()
+    opzioni = opzioni or leggi_impostazioni().impostazioni.opzioni_compressione()
+    with Progetto.apri(cartella) as progetto:
+        if _solo_audio(progetto):
+            raise ErroreProgetto("Questo libro è solo audio: non si comprime.")
+        try:
+            r = comprimi_libro(progetto, ff, opzioni, rifai_obsoleti=rifai, annulla=annulla, avanzamento=avanzamento)
+        except CodificaAnnullata:
+            return EsitoCompressione(annullato=True)
+        avvisi = list(r.avvisi)
+        obsoleti = len(r.obsoleti)
+        esito_m4b = None
+        if m4b:
+            try:
+                esito_m4b = crea_m4b_libro(progetto, ff, OpzioniM4b(None, opzioni.normalizza), rifai=rifai, annulla=annulla)
+            except CodificaAnnullata:
+                return EsitoCompressione(len(r.fatti), len(r.riusati), obsoleti, len(r.non_pronti), None, avvisi, annullato=True)
+            except LibroIncompleto as e:
+                avvisi.append(str(e))
+            except CompressioneObsoleta as e:
+                obsoleti += len(e.obsoleti)
+        return EsitoCompressione(len(r.fatti), len(r.riusati), obsoleti, len(r.non_pronti), esito_m4b, avvisi)
+
+
+def esporta_libro_azione(cartella: str | Path, destinazione: str | Path, *, formato: str | None = None, solo_pronti: bool = False,
+                         annulla: Callable[[], bool] | None = None,
+                         avanzamento: Callable[[int, int], None] | None = None) -> EsitoEsportazioneLibro:
+    """Esporta il libro in uno zip nel formato dell'app Android. Il formato è quello delle Impostazioni se manca.
+    L'annullamento non solleva: `annullato=True` e nessun file creato. Gli altri errori escono com'erano."""
+    formato = formato or leggi_impostazioni().impostazioni.formato
+    with Progetto.apri(cartella) as progetto:
+        try:
+            esito = esporta_zip(progetto, destinazione, formato=formato, solo_pronti=solo_pronti, annulla=annulla,
+                                avanzamento=avanzamento)
+        except EsportazioneAnnullata:
+            return EsitoEsportazioneLibro(None, annullato=True)
+    return EsitoEsportazioneLibro(esito)
 
 
 def _lancia(comando: list[str]) -> None:
