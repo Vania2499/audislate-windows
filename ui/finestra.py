@@ -5,10 +5,10 @@ from PySide6.QtWidgets import (QButtonGroup, QFrame, QHBoxLayout, QLabel, QMainW
 
 from . import testi
 from .icona import icona_app, icona_nav
-from .converti import PaginaConverti
 from .dettaglio import PaginaDettaglio
 from .impostazioni import PaginaImpostazioni
 from .libreria import PaginaLibreria
+from .procedura_guidata import ProceduraGuidata
 
 PAGINE = (
     (testi.NAV_LIBRERIA, testi.TITOLO_LIBRERIA, None),
@@ -21,6 +21,7 @@ class SezioneLibreria(QStackedWidget):
     """Elenco dei libri e, dopo il doppio clic, il Dettaglio del libro."""
 
     converti_richiesto = Signal(str, list)  # cartella, ordini dei capitoli
+    documento_richiesto = Signal(str)  # documento di testo da convertire con la procedura guidata
 
     def __init__(self) -> None:
         super().__init__()
@@ -31,6 +32,7 @@ class SezioneLibreria(QStackedWidget):
         self.libreria.libro_aperto.connect(self.apri_libro)
         self.dettaglio.indietro.connect(self.chiudi_libro)
         self.dettaglio.converti_richiesto.connect(self.converti_richiesto)
+        self.libreria.documento_richiesto.connect(self.documento_richiesto)
 
     def apri_libro(self, cartella: str) -> None:
         self.dettaglio.carica(cartella)
@@ -84,14 +86,15 @@ class FinestraPrincipale(QMainWindow):
                 self.libreria = SezioneLibreria()
                 self.pagine.addWidget(self.libreria)
             elif i == 1:
-                self.converti = PaginaConverti()
+                self.converti = ProceduraGuidata()
                 self.pagine.addWidget(self.converti)
             else:
                 self.impostazioni = PaginaImpostazioni()
                 self.pagine.addWidget(self.impostazioni)
         colonna.addStretch(1)
         self.gruppo.idClicked.connect(self.vai_a)
-        self.libreria.converti_richiesto.connect(self._converti)
+        self.libreria.converti_richiesto.connect(self._riprendi)
+        self.libreria.documento_richiesto.connect(self._documento)
         self.converti.apri_libro_richiesto.connect(self._apri_libro)
 
         riga.addWidget(barra)
@@ -101,9 +104,13 @@ class FinestraPrincipale(QMainWindow):
         self.pagine.setFocus()  # il focus iniziale non sta su un pulsante della navigazione
         self.vai_a(0)
 
-    def _converti(self, cartella: str, capitoli: list) -> None:
-        if self.converti.avvia(cartella, capitoli):
-            self.vai_a(1)
+    def _riprendi(self, cartella: str, capitoli: list) -> None:
+        self.converti.riprendi(cartella, capitoli)  # se non parte, la procedura mostra il perché
+        self.vai_a(1)
+
+    def _documento(self, percorso: str) -> None:
+        self.converti.apri_con_documento(percorso)
+        self.vai_a(1)
 
     def _apri_libro(self, cartella: str) -> None:
         self.libreria.apri_libro(cartella)

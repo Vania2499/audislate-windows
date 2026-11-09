@@ -161,3 +161,26 @@ def test_compressione_senza_ffmpeg_e_disco_pieno(tmp_path, modelli, monkeypatch)
         raise OSError(28, "No space")
     monkeypatch.setattr(procedura, "comprimi_libro_azione", pieno)
     assert "disco pieno" in pr.concludi("completato").errore_compressione
+
+
+def test_riprendi_salta_voce_e_documento_e_controlla_ffmpeg(tmp_path, modelli):
+    chiamate = []
+
+    class Finta:
+        def __init__(self, cartella, **kw):
+            chiamate.append(("nuova", Path(cartella)))
+
+        def avvia(self, ordini):
+            chiamate.append(("avvia", ordini))
+
+    def manca():
+        raise FfmpegMancante()
+
+    pr = nuova(tmp_path, modelli, fabbrica=Finta)
+    assert pr.riprendi(tmp_path / "libro", [2, 3]) is pr.conversione
+    assert pr.cartella == tmp_path / "libro" and chiamate == [("nuova", tmp_path / "libro"), ("avvia", [2, 3])]
+    with pytest.raises(FfmpegMancante):
+        nuova(tmp_path, modelli, cerca_ffmpeg=manca, fabbrica=Finta).riprendi(tmp_path / "libro", [1])
+    assert len(chiamate) == 2  # senza FFmpeg non parte nessuna conversione
+    with pytest.raises(ErroreProgetto):
+        nuova(tmp_path, modelli, fabbrica=Finta).riprendi(tmp_path / "libro", [])

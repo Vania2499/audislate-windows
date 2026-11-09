@@ -81,6 +81,13 @@ class Procedura:
         self.conversione.avvia(list(ordini))
         return self.conversione
 
+    def riprendi(self, cartella: str | Path, ordini: list[int]) -> Conversione:
+        """Converte i capitoli rimasti di un progetto già creato (dal Dettaglio): salta Voce e Documento.
+        Controlla FFmpeg subito, come `apri_documento`, perché la compressione è automatica."""
+        self._cerca_ffmpeg()
+        self.cartella = Path(cartella)
+        return self.avvia(ordini)
+
     def concludi(self, stato: str, *, annulla: Callable[[], bool] | None = None,
                  avanzamento: Callable[[int, int], None] | None = None) -> EsitoProcedura:
         """Da chiamare a conversione finita, con lo stato del lavoro. Comprime solo se è «completato»."""

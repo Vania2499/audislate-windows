@@ -11,6 +11,7 @@ from gui import crea_applicazione  # noqa: E402
 from project import Progetto  # noqa: E402
 from test_project_controllore import aspetta, banco, fatti, SEGRETO  # noqa: E402,F401
 from ui import testi  # noqa: E402
+from project.procedura import Procedura  # noqa: E402
 from ui.converti import PaginaConverti  # noqa: E402
 from ui.dettaglio import PaginaDettaglio  # noqa: E402
 from ui.finestra import FinestraPrincipale  # noqa: E402
@@ -121,13 +122,15 @@ def test_dettaglio_emette_i_capitoli_selezionati(app, banco):
     assert len(emessi) == 1 and d.messaggio.text() == testi.CONVERTI_NIENTE_DA_FARE
 
 
-def test_la_finestra_apre_la_pagina_converti_all_avvio(app, banco):
+def test_la_finestra_riprende_dal_dettaglio_nella_procedura_guidata(app, banco):
     f = FinestraPrincipale()
-    f.converti._fabbrica = lambda cartella: banco.crea(AUDISLATE_PROVA_ATTESA_S="0.3")
+    f.converti._nuova = lambda: Procedura(cerca_ffmpeg=lambda: object(),
+                                          fabbrica=lambda cartella, modelli=None: banco.crea(AUDISLATE_PROVA_ATTESA_S="0.3"))
     f.libreria.converti_richiesto.emit(str(banco.cartella), [1, 2])
-    assert f.pagine.currentIndex() == 1 and f.converti.conversione is not None
-    f.converti._conferma_annulla = lambda: True
-    f.converti.annulla.click()
+    c = f.converti.converti
+    assert f.pagine.currentIndex() == 1 and f.converti.passo == 3 and c.conversione is not None
+    c._conferma_annulla = lambda: True
+    c.annulla.click()
 
 
 # ---------------------------------------------------------------- 7g-3: Comprimi e Apri il libro
@@ -219,10 +222,12 @@ def test_senza_capitoli_completati_niente_pulsanti_di_fine(app, banco):
 
 def test_apri_il_libro_porta_al_dettaglio(app, banco):
     f = FinestraPrincipale()
-    f.converti._fabbrica = lambda cartella: banco.crea(AUDISLATE_PROVA_ATTESA_S="0.05")
+    f.converti._nuova = lambda: Procedura(cerca_ffmpeg=lambda: object(),
+                                          fabbrica=lambda cartella, modelli=None: banco.crea(AUDISLATE_PROVA_ATTESA_S="0.05"))
     finali = []
-    f.converti.finita.connect(finali.append)
+    f.converti.converti.finita.connect(finali.append)
     f.libreria.converti_richiesto.emit(str(banco.cartella), [1, 2])
-    aspetta(lambda: (f.converti.aggiorna(), bool(finali))[1], 90)
-    f.converti.apri.click()
+    aspetta(lambda: (f.converti.converti.aggiorna(), bool(finali))[1], 90)
+    aspetta(lambda: (app.processEvents(), not f.converti.converti.compressione_in_corso())[1], 30)  # compressione automatica
+    f.converti.converti.apri.click()
     assert f.pagine.currentIndex() == 0 and f.libreria.currentWidget() is f.libreria.dettaglio

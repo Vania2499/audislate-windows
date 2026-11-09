@@ -8,13 +8,13 @@ from typing import Callable
 
 from PySide6.QtCore import QObject, QSize, Qt, QThread, Signal
 from PySide6.QtGui import QPixmap
-from PySide6.QtWidgets import (QCheckBox, QFileDialog, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QProgressBar,
+from PySide6.QtWidgets import (QFileDialog, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QProgressBar,
                                QPushButton, QVBoxLayout, QWidget)
 
 from audio.errori import ErroreAudio, FfmpegMancante
 from engines import trova_voce
 from project import Progetto
-from project.azioni import comprimi_libro_azione, esporta_libro_azione, mostra_in_esplora
+from project.azioni import esporta_libro_azione, mostra_in_esplora
 from project.condivisione import nome_zip
 from project.errori import ErroreProgetto
 
@@ -46,6 +46,11 @@ class Dettaglio:
     @property
     def completati(self) -> int:
         return sum(1 for c in self.capitoli if c.stato == "completato")
+
+    @property
+    def rimasti(self) -> int:
+        """Capitoli letti non ancora completati (0 per i libri solo audio)."""
+        return sum(1 for c in self.capitoli if c.stato not in (None, "escluso", "completato"))
 
 
 def leggi_dettaglio(cartella: str | Path) -> Dettaglio:
@@ -103,12 +108,10 @@ class PaginaDettaglio(QWidget):
     indietro = Signal()
     converti_richiesto = Signal(str, list)
 
-    def __init__(self, comprimi: Callable | None = None, esporta: Callable | None = None,
-                 scegli_file: Callable[[str], str] | None = None, mostra: Callable | None = None) -> None:
+    def __init__(self, esporta: Callable | None = None, scegli_file: Callable[[str], str] | None = None,
+                 mostra: Callable | None = None) -> None:
         super().__init__()
         self.setObjectName("pagina")
-        self._comprimi = comprimi or (lambda cartella, m4b, avanzamento, annulla: comprimi_libro_azione(
-            cartella, m4b=m4b, avanzamento=avanzamento, annulla=annulla))
         self._esporta = esporta or (lambda cartella, destinazione, solo_pronti, avanzamento, annulla: esporta_libro_azione(
             cartella, destinazione, solo_pronti=solo_pronti, avanzamento=avanzamento, annulla=annulla))
         self._scegli_file = scegli_file or (lambda proposto: QFileDialog.getSaveFileName(
@@ -186,29 +189,22 @@ class PaginaDettaglio(QWidget):
         v.addWidget(self.esito)
 
         piede = QHBoxLayout()
-        self.comprimi = QPushButton(testi.DETTAGLIO_COMPRIMI)
-        self.comprimi.setObjectName("testo")
-        self.m4b = QCheckBox(testi.DETTAGLIO_M4B)
-        self.m4b.setToolTip(testi.DETTAGLIO_M4B_SUGGERIMENTO)
         self.esporta = QPushButton(testi.DETTAGLIO_ESPORTA)
         self.esporta.setObjectName("testo")
         self.mostra = QPushButton(testi.DETTAGLIO_MOSTRA)
         self.mostra.setObjectName("testo")
         self.mostra.hide()
-        for b in (self.comprimi, self.esporta, self.mostra):
+        for b in (self.esporta, self.mostra):
             b.setCursor(Qt.PointingHandCursor)
-        piede.addWidget(self.comprimi)
-        piede.addWidget(self.m4b)
         piede.addWidget(self.esporta)
         piede.addWidget(self.mostra)
         piede.addStretch(1)
-        self.converti = QPushButton(testi.DETTAGLIO_CONVERTI)
+        self.converti = QPushButton(testi.DETTAGLIO_RIPRENDI)
         self.converti.setObjectName("principale")
         self.converti.setCursor(Qt.PointingHandCursor)
         piede.addWidget(self.converti)
         v.addLayout(piede)
         self.converti.clicked.connect(self._converti)
-        self.comprimi.clicked.connect(self._comprimi_o_annulla)
         self.esporta.clicked.connect(self._esporta_o_annulla)
         self.mostra.clicked.connect(self._mostra_clic)
 
@@ -220,8 +216,8 @@ class PaginaDettaglio(QWidget):
             self.elenco.clear()
             self.messaggio.setText(str(e))
             self.messaggio.show()
-            for w in (self.comprimi, self.esporta, self.m4b):
-                w.setEnabled(False)
+            self.esporta.setEnabled(False)
+            self.converti.setEnabled(False)
             return
         self.dettaglio = d
         self.titolo.setText(d.titolo)
@@ -241,13 +237,8 @@ class PaginaDettaglio(QWidget):
         self.messaggio.setText(testi.DETTAGLIO_SOLO_AUDIO_NOTA)
         self.messaggio.setVisible(d.solo_audio)
         self.scorciatoie.setVisible(not d.solo_audio)
-        self.converti.setVisible(not d.solo_audio)
-        letti = sum(1 for c in d.capitoli if c.stato not in (None, "escluso"))
-        self.comprimi.setVisible(not d.solo_audio)
-        self.comprimi.setEnabled(d.completati > 0)
-        self.m4b.setVisible(not d.solo_audio)
-        self.m4b.setChecked(False)
-        self.m4b.setEnabled(letti > 0 and d.completati == letti)
+        self.converti.setEnabled(True)
+        self.converti.setVisible(d.rimasti > 0)  # «Riprendi» solo se restano capitoli da convertire
         self.esporta.setEnabled(d.solo_audio or d.completati > 0)
         self.mostra.hide()
         self.esito.hide()
@@ -285,7 +276,7 @@ class PaginaDettaglio(QWidget):
         self.messaggio.hide()
         self.converti_richiesto.emit(str(self.dettaglio.cartella), scelti)
 
-    # ------------------------------------------------------------ compressione ed esportazione (solo da un clic)
+    # ------------------------------------------------------------ esportazione (solo da un clic)
 
     def _occupato(self, operazione: str) -> None:
         """Avvia lo stato «al lavoro»: spegne gli altri pulsanti, il pulsante in uso diventa «Annulla…»."""
@@ -294,9 +285,8 @@ class PaginaDettaglio(QWidget):
         self.mostra.hide()
         self.barra.setValue(0)
         self.barra.show()
-        for w in (self.torna, self.converti, self.m4b, self.scorciatoie):
+        for w in (self.torna, self.converti, self.scorciatoie):
             w.setEnabled(False)
-        (self.esporta if operazione == "comprimi" else self.comprimi).setEnabled(False)
 
     def _avvia(self, lavoro: Callable, errore: str) -> None:
         self._thread = QThread(self)
@@ -307,19 +297,6 @@ class PaginaDettaglio(QWidget):
         self._lavoratore.finito.connect(self._finito)
         self._lavoratore.fallito.connect(self._fallito)
         self._thread.start()
-
-    def _comprimi_o_annulla(self) -> None:
-        if self._lavoratore is not None:
-            self._lavoratore.ferma()
-            self.comprimi.setEnabled(False)
-            return
-        if self.dettaglio is None:
-            return
-        cartella, m4b = self.dettaglio.cartella, self.m4b.isChecked()
-        self._occupato("comprimi")
-        self.comprimi.setText(testi.DETTAGLIO_COMPRIMI_ANNULLA)
-        self._avvia(lambda avanzamento, annulla: self._comprimi(cartella, m4b, avanzamento, annulla),
-                    testi.CONVERTI_COMPRESSIONE_ERRORE)
 
     def _esporta_o_annulla(self) -> None:
         if self._lavoratore is not None:
@@ -346,25 +323,13 @@ class PaginaDettaglio(QWidget):
 
     def _finito(self, esito) -> None:
         da_mostrare: Path | None = None
-        if self._operazione == "comprimi":
-            if esito.annullato:
-                testo = testi.CONVERTI_COMPRESSIONE_ANNULLATA
-            elif esito.fatti + esito.riusati == 0:
-                testo = testi.CONVERTI_COMPRESSO_NIENTE
-            else:
-                n = esito.fatti + esito.riusati
-                testo = (testi.DETTAGLIO_COMPRESSO_M4B if esito.m4b else testi.CONVERTI_COMPRESSO).format(n=n)
-                da_mostrare = esito.m4b.percorso if esito.m4b else self.dettaglio.cartella
-            if esito.avvisi and not esito.annullato:
-                testo = f"{testo} {' '.join(esito.avvisi)}"
+        if esito.annullato or esito.esito is None:
+            testo = testi.DETTAGLIO_ESPORTAZIONE_ANNULLATA
         else:
-            if esito.annullato or esito.esito is None:
-                testo = testi.DETTAGLIO_ESPORTAZIONE_ANNULLATA
-            else:
-                e = esito.esito
-                testo = (testi.DETTAGLIO_ESPORTATO_SALTATI.format(n=e.capitoli, saltati=len(e.saltati)) if e.saltati
-                         else testi.DETTAGLIO_ESPORTATO.format(n=e.capitoli))
-                da_mostrare = e.percorso
+            e = esito.esito
+            testo = (testi.DETTAGLIO_ESPORTATO_SALTATI.format(n=e.capitoli, saltati=len(e.saltati)) if e.saltati
+                     else testi.DETTAGLIO_ESPORTATO.format(n=e.capitoli))
+            da_mostrare = e.percorso
         self._concludi(testo, da_mostrare)
 
     def _fallito(self, messaggio: str) -> None:
@@ -378,16 +343,12 @@ class PaginaDettaglio(QWidget):
         self._thread = self._lavoratore = None
         self._operazione = ""
         self.barra.hide()
-        self.comprimi.setText(testi.DETTAGLIO_COMPRIMI)
         self.esporta.setText(testi.DETTAGLIO_ESPORTA)
         d = self.dettaglio
         for w in (self.torna, self.converti, self.scorciatoie):
             w.setEnabled(True)
         if d is not None:
-            self.comprimi.setEnabled(d.completati > 0)
             self.esporta.setEnabled(d.solo_audio or d.completati > 0)
-            letti = sum(1 for c in d.capitoli if c.stato not in (None, "escluso"))
-            self.m4b.setEnabled(letti > 0 and d.completati == letti)
         self._da_mostrare = da_mostrare
         self.mostra.setVisible(da_mostrare is not None)
         self.esito.setText(testo)

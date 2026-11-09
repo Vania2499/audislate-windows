@@ -98,72 +98,16 @@ def _aspetta(app, p):
     assert not p.al_lavoro()
 
 
-def test_senza_capitoli_completati_comprimi_ed_esporta_sono_spenti(app, cartella):
+def test_senza_capitoli_completati_esporta_e_spento(app, cartella):
     p = PaginaDettaglio()
     p.carica(cartella)
-    assert not p.comprimi.isEnabled() and not p.esporta.isEnabled() and not p.m4b.isEnabled()
+    assert not p.esporta.isEnabled() and not hasattr(p, "comprimi") and not hasattr(p, "m4b")
 
 
-def test_m4b_si_accende_solo_a_libro_completo(app, cartella, monkeypatch):
-    assert not _pagina_con_completati(monkeypatch, cartella, 3).m4b.isEnabled()
-    p = _pagina_con_completati(monkeypatch, cartella, 5)
-    assert p.m4b.isEnabled() and not p.m4b.isChecked()
-
-
-def test_comprimi_parte_da_un_clic_con_la_casella_e_dice_l_esito(app, cartella, monkeypatch):
-    from project.azioni import EsitoCompressione
-    visti = []
-
-    def finto(c, m4b, avanzamento, annulla):
-        visti.append((c, m4b))
-        avanzamento(1, 2)
-        return EsitoCompressione(fatti=3, riusati=2)
-
-    p = _pagina_con_completati(monkeypatch, cartella, 5, comprimi=finto)
-    p.m4b.setChecked(True)
-    p.comprimi.click()
-    assert p.comprimi.text() == testi.DETTAGLIO_COMPRIMI_ANNULLA and not p.esporta.isEnabled() and not p.torna.isEnabled()
-    _aspetta(app, p)
-    assert visti == [(cartella, True)]
-    assert p.esito.text() == testi.CONVERTI_COMPRESSO.format(n=5)
-    assert p.comprimi.text() == testi.DETTAGLIO_COMPRIMI and p.comprimi.isEnabled() and p.torna.isEnabled()
-    assert not p.mostra.isHidden() and p.barra.isHidden()
-
-
-def test_comprimi_errori_in_italiano_senza_testo_del_libro(app, cartella, monkeypatch):
-    from audio.errori import FfmpegMancante
-
-    def manca(*a):
-        raise FfmpegMancante()
-
-    p = _pagina_con_completati(monkeypatch, cartella, 2, comprimi=manca)
-    p.comprimi.click()
-    _aspetta(app, p)
-    assert p.esito.text() == testi.CONVERTI_MANCA_FFMPEG and p.mostra.isHidden()
-
-    def guasto(*a):
-        raise RuntimeError("TESTO SEGRETO DEL LIBRO")
-
-    p = _pagina_con_completati(monkeypatch, cartella, 2, comprimi=guasto)
-    p.comprimi.click()
-    _aspetta(app, p)
-    assert "RuntimeError" in p.esito.text() and "SEGRETO" not in p.esito.text()
-
-
-def test_comprimi_si_puo_annullare(app, cartella, monkeypatch):
-    import time
-    from project.azioni import EsitoCompressione
-
-    def lento(c, m4b, avanzamento, annulla):
-        while not annulla():
-            time.sleep(0.01)
-        return EsitoCompressione(annullato=True)
-
-    p = _pagina_con_completati(monkeypatch, cartella, 2, comprimi=lento)
-    p.comprimi.click()
-    p.comprimi.click()  # «Annulla compressione»
-    _aspetta(app, p)
-    assert p.esito.text() == testi.CONVERTI_COMPRESSIONE_ANNULLATA and p.mostra.isHidden()
+def test_riprendi_si_vede_solo_se_restano_capitoli(app, cartella, monkeypatch):
+    p = _pagina_con_completati(monkeypatch, cartella, 3)
+    assert p.converti.text() == testi.DETTAGLIO_RIPRENDI and not p.converti.isHidden() and p.dettaglio.rimasti == 2
+    assert _pagina_con_completati(monkeypatch, cartella, 5).converti.isHidden()
 
 
 def test_esporta_chiede_dove_salvare_e_senza_scelta_non_parte(app, cartella, monkeypatch):
@@ -224,5 +168,5 @@ def test_libro_solo_audio_ha_solo_esporta(app, tmp_path):
     with _p.MonkeyPatch.context() as m:
         m.setattr(modulo, "leggi_dettaglio", lambda c: replace(vero, solo_audio=True, capitoli=righe))
         p.carica(tmp_path / "b")
-    assert p.comprimi.isHidden() and p.m4b.isHidden() and p.converti.isHidden()
+    assert p.converti.isHidden() and p.dettaglio.rimasti == 0
     assert not p.esporta.isHidden() and p.esporta.isEnabled()

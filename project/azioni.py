@@ -140,7 +140,7 @@ def importa_percorsi(percorsi: Sequence[str | Path], *, radice: str | Path | Non
     return EsitoImportazione(importati, falliti)
 
 
-def _e_testo(percorso: str | Path) -> bool:
+def e_testo(percorso: str | Path) -> bool:
     p = Path(percorso)
     return p.is_file() and p.suffix.lower() in (*FORMATI, *RIFIUTATI)
 
@@ -198,8 +198,8 @@ def importa_libri(percorsi: Sequence[str | Path], *, radice: str | Path | None =
                   annulla: Callable[[], bool] | None = None, ora: Callable[[], float] = time.time) -> EsitoImportazione:
     """Punto d'ingresso della Libreria: i file di testo diventano libri da convertire, il resto (zip, cartelle, audio)
     libri «solo audio». Gli esiti si sommano."""
-    testo = [p for p in percorsi if _e_testo(p)]
-    resto = [p for p in percorsi if not _e_testo(p)]
+    testo = [p for p in percorsi if e_testo(p)]
+    resto = [p for p in percorsi if not e_testo(p)]
     if not testo:
         return importa_percorsi(percorsi, radice=radice, ffmpeg=ffmpeg, annulla=annulla, ora=ora)
     da_testo = crea_libri_da_testo(testo, radice=radice, configurazione=configurazione, annulla=annulla, ora=ora)

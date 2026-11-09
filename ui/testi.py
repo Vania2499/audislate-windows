@@ -95,7 +95,7 @@ PASSO_M4B = "Crea anche il M4B a fine lavoro"
 PASSO_CAPITOLI_NOTA = "Scegli i capitoli da convertire. A fine lavoro i file vengono compressi in automatico."
 
 # Dettaglio: avvio
-DETTAGLIO_CONVERTI = "Converti i selezionati"
+DETTAGLIO_RIPRENDI = "Riprendi"
 
 # Libreria (7b)
 LIBRERIA_VUOTA = "Trascina qui libri o audio."
@@ -110,6 +110,7 @@ LIBRERIA_ESITO_IMPORTATI = "Importati: {n}."
 LIBRERIA_ESITO_FALLITI = "Non importato: {nome}. {motivo}"
 LIBRERIA_ESITO_AVVISO = "{titolo}: {avviso}"
 LIBRERIA_ESITO_ANNULLATO = "Importazione annullata."
+LIBRERIA_UN_DOCUMENTO = "I documenti di testo si convertono uno alla volta: ho aperto il primo."
 LIBRERIA_ERRORE_IMPORTAZIONE = "L'importazione non è riuscita."
 
 # Dettaglio libro (7c)
@@ -120,10 +121,6 @@ DETTAGLIO_NESSUNO = "Nessuno"
 DETTAGLIO_SOLO_DA_FARE = "Solo da fare"
 DETTAGLIO_ILLEGGIBILE = "Questo libro non si può leggere."
 DETTAGLIO_SOLO_AUDIO_NOTA = "Libro importato: solo ascolto, non si converte."
-DETTAGLIO_COMPRIMI = "Comprimi"
-DETTAGLIO_COMPRIMI_ANNULLA = "Annulla compressione"
-DETTAGLIO_M4B = "Crea anche il M4B"
-DETTAGLIO_M4B_SUGGERIMENTO = "Disponibile quando tutti i capitoli letti sono completati."
 DETTAGLIO_ESPORTA = "Esporta zip"
 DETTAGLIO_ESPORTA_ANNULLA = "Annulla esportazione"
 DETTAGLIO_MOSTRA = "Mostra in Esplora file"
@@ -133,7 +130,6 @@ DETTAGLIO_ESPORTATO = "Esportazione completata: {n} capitoli."
 DETTAGLIO_ESPORTATO_SALTATI = "Esportazione completata: {n} capitoli ({saltati} non pronti, lasciati fuori)."
 DETTAGLIO_ESPORTAZIONE_ANNULLATA = "Esportazione annullata."
 DETTAGLIO_ESPORTAZIONE_ERRORE = "Esportazione non riuscita."
-DETTAGLIO_COMPRESSO_M4B = "Compressione completata: {n} capitoli. M4B creato."
 STATI_CAPITOLO = {
     "da_fare": "Da fare",
     "in_corso": "In corso",

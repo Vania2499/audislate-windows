@@ -132,16 +132,30 @@ def test_finestra_ha_la_libreria_vera(app):
     assert isinstance(f.pagine.widget(0).libreria, PaginaLibreria)
 
 
-def test_importa_di_predefinito_crea_libri_da_testo(app, tmp_path, monkeypatch):
-    """Un .txt trascinato nella Libreria diventa un libro da convertire (voce delle Impostazioni, senza FFmpeg)."""
-    from project import azioni, impostazioni
-    monkeypatch.setattr(azioni, "leggi_impostazioni", lambda: impostazioni.EsitoLettura(impostazioni.Impostazioni()))
+def test_un_documento_di_testo_passa_alla_procedura_guidata(app, tmp_path):
+    """Un .txt trascinato nella Libreria non crea subito un libro: lo prende la procedura guidata (7h-3)."""
     libro = tmp_path / "prova.txt"
-    libro.write_text("Titolo\n\nCapitolo 1\n\nUna frase di prova. Un'altra frase.\n", encoding="utf-8")
-    radice = tmp_path / "lib"
-    p = PaginaLibreria(radice)
+    libro.write_text("Titolo\n\nCapitolo 1\n\nUna frase di prova.\n", encoding="utf-8")
+    chiamate, richieste = [], []
+    p = PaginaLibreria(tmp_path / "lib", importa=lambda *a, **k: chiamate.append(a))
+    p.documento_richiesto.connect(richieste.append)
     p.importa([str(libro)])
+    assert richieste == [str(libro)] and chiamate == [] and p._thread is None and p.griglia.count() == 0
+
+
+def test_testo_e_resto_si_separano_e_i_documenti_in_piu_sono_segnalati(app, tmp_path):
+    uno, due, audio = (tmp_path / n for n in ("a.txt", "b.txt", "c.mp3"))
+    for f in (uno, due, audio):
+        f.write_text("x")
+    visti, richieste = [], []
+
+    def finta(percorsi, radice=None):
+        visti.append(list(percorsi))
+        return EsitoImportazione([], [])
+
+    p = PaginaLibreria(tmp_path / "lib", importa=finta)
+    p.documento_richiesto.connect(richieste.append)
+    p.importa([str(uno), str(due), str(audio)])
     attendi(app, p)
-    assert p.griglia.count() == 1
-    assert testi.LIBRERIA_ESITO_IMPORTATI.format(n=1) in p.messaggio.text()
-    assert "Solo audio" not in p.griglia.item(0).text()
+    assert richieste == [str(uno)] and visti == [[str(audio)]]
+    assert testi.LIBRERIA_UN_DOCUMENTO in p.messaggio.text()

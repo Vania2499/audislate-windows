@@ -198,6 +198,42 @@ class ProceduraGuidata(QWidget):
         self.elenco.clear()
         self.vai_al_passo(0)
 
+    def occupata(self) -> bool:
+        """Una conversione o una compressione sono in corso: non si può ricominciare né riprendere."""
+        return self.converti.conversione is not None or self.converti.compressione_in_corso()
+
+    def apri_con_documento(self, percorso: str) -> bool:
+        """Dalla Libreria: riparte dal passo Voce con il documento già scelto. False se c'è un lavoro in corso."""
+        if self.occupata():
+            return False
+        self.nuova()
+        self.imposta_documento(percorso)
+        return True
+
+    def riprendi(self, cartella: str, ordini: list[int]) -> bool:
+        """Dal Dettaglio: converte i capitoli scelti di un libro già in libreria (passo 4). True se è partita."""
+        if self.occupata():
+            return False
+        self.procedura = self._nuova()
+        self.documento = self._aperto = None
+        try:
+            conv = self.procedura.riprendi(cartella, ordini)
+        except FfmpegMancante:
+            self._mostra_errore(testi.CONVERTI_MANCA_FFMPEG)
+            return False
+        except LavoroGiaAttivo:
+            self._mostra_errore(testi.CONVERTI_GIA_ATTIVA)
+            return False
+        except ErroreProgetto as e:
+            self._mostra_errore(str(e))
+            return False
+        except Exception as e:  # mai il messaggio: potrebbe contenere testo del libro
+            self._mostra_errore(f"{testi.CONVERTI_NON_AVVIATA} ({type(e).__name__})")
+            return False
+        self.converti.segui(cartella, conv)
+        self.vai_al_passo(3)
+        return True
+
     # ------------------------------------------------------------ 1. Voce
 
     def _aggiorna_voci(self) -> None:

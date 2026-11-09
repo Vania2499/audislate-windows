@@ -183,3 +183,44 @@ def test_annullata_non_comprime(app, tmp_path, modelli, documento, banco, monkey
     g.converti.annulla.click()
     assert finali == ["annullato"] and not g.converti.compressione_in_corso()
     assert g.avanti.text() == testi.PASSO_NUOVA
+
+
+def test_apri_con_documento_riparte_dal_passo_voce(app, tmp_path, modelli, documento):
+    g, _, chiamate = guidata(tmp_path, modelli)
+    g.avanti.click()
+    assert g.apri_con_documento(documento) is True
+    assert g.passo == 0 and g.documento == documento and g.nome_documento.text() == "libro.txt"
+    g.avanti.click()
+    g.avanti.click()  # il documento è già scelto: si arriva ai capitoli senza sceglierlo di nuovo
+    assert g.passo == 2 and chiamate["apri"] == 1
+
+
+def test_riprendi_va_al_passo_conversione_e_comprime_da_solo(app, tmp_path, modelli, documento, banco, monkeypatch):
+    visti = {}
+
+    def finta(cartella, **k):
+        visti["cartella"] = cartella
+        return EsitoCompressione(fatti=1)
+
+    monkeypatch.setattr(procedura, "comprimi_libro_azione", finta)
+    g, pr, _ = guidata(tmp_path, modelli, banco)
+    pr.scegli_voce(VOCE)
+    cartella = pr.apri_documento(documento).cartella
+    finali = []
+    g.finita.connect(finali.append)
+    assert g.riprendi(str(cartella), [0]) is True
+    assert g.passo == 3 and g.converti.conversione is not None
+    assert g.riprendi(str(cartella), [0]) is False  # già al lavoro: non parte una seconda
+    assert g.apri_con_documento(documento) is False
+    aspetta(lambda: (app.processEvents(), g.converti.aggiorna(), bool(finali))[2], 90)
+    aspetta(lambda: (app.processEvents(), not g.converti.compressione_in_corso())[1], 30)
+    assert finali == ["completato"] and visti["cartella"] == cartella
+
+
+def test_riprendi_senza_ffmpeg_resta_dov_e_con_errore_in_italiano(app, tmp_path, modelli):
+    def manca():
+        raise FfmpegMancante()
+
+    g, _, _ = guidata(tmp_path, modelli, ffmpeg=manca)
+    assert g.riprendi(str(tmp_path / "libro"), [0]) is False
+    assert g.passo == 0 and g.errore.text() == testi.CONVERTI_MANCA_FFMPEG

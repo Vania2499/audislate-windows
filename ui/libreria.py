@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (QFileDialog, QHBoxLayout, QLabel, QListWidget, QL
                                QStackedLayout, QStyle, QStyledItemDelegate, QVBoxLayout, QWidget)
 
 from project import Progetto, cartella_progetti
-from project.azioni import EsitoImportazione, importa_libri, mostra_in_esplora
+from project.azioni import EsitoImportazione, e_testo, importa_percorsi, mostra_in_esplora
 from project.errori import ErroreProgetto
 
 from . import testi, tema
@@ -147,14 +147,16 @@ class _LavoratoreImporto(QObject):
 
 class PaginaLibreria(QWidget):
     libro_aperto = Signal(str)  # cartella del progetto
+    documento_richiesto = Signal(str)  # documento di testo: lo converte la procedura guidata (7h-3)
 
-    def __init__(self, radice: str | Path | None = None, *, importa=importa_libri, esplora=mostra_in_esplora) -> None:
+    def __init__(self, radice: str | Path | None = None, *, importa=importa_percorsi, esplora=mostra_in_esplora) -> None:
         super().__init__()
         self.setObjectName("pagina")
         self.setAcceptDrops(True)
         self._radice, self._importa, self._esplora = radice, importa, esplora
         self._thread: QThread | None = None
         self._lavoratore: _LavoratoreImporto | None = None
+        self._nota: list[str] = []  # avviso da tenere dopo l'esito dell'importazione
 
         v = QVBoxLayout(self)
         v.setContentsMargins(32, 28, 32, 28)
@@ -246,8 +248,19 @@ class PaginaLibreria(QWidget):
             self.importa(file)
 
     def importa(self, percorsi: list[str]) -> None:
+        """Zip, cartelle e audio diventano libri «solo audio». Un documento di testo passa alla procedura guidata
+        (voce, capitoli, conversione), che ne prende uno alla volta: gli altri sono segnalati."""
         if self._thread is not None or not percorsi:
             return
+        testo = [p for p in percorsi if e_testo(p)]
+        self._nota = []
+        if testo:
+            percorsi = [p for p in percorsi if not e_testo(p)]
+            self._nota = [testi.LIBRERIA_UN_DOCUMENTO] if len(testo) > 1 else []
+            self.documento_richiesto.emit(testo[0])
+            if not percorsi:
+                self._mostra(self._nota)
+                return
         self.pulsante.setEnabled(False)
         self._mostra([testi.LIBRERIA_IMPORTO_IN_CORSO])
         self._thread = QThread(self)
@@ -273,7 +286,7 @@ class PaginaLibreria(QWidget):
     def _importazione_finita(self, esito: EsitoImportazione) -> None:
         self._chiudi_thread()
         self.aggiorna()
-        righe: list[str] = []
+        righe: list[str] = list(self._nota)
         if esito.importati:
             righe.append(testi.LIBRERIA_ESITO_IMPORTATI.format(n=len(esito.importati)))
         for f in esito.falliti:
