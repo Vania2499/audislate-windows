@@ -234,3 +234,10 @@ def test_pulsante_documento_diventa_cambia_quando_scelto(app, tmp_path, modelli,
     assert g.scegli.isEnabled()
     g.nuova()
     assert g.scegli.text() == testi.PASSO_DOCUMENTO_SCEGLI and g.scegli.objectName() == "principale"
+
+
+def test_etichette_dei_passi_senza_stile_di_sezione(app, tmp_path, modelli):
+    g, _, _ = guidata(tmp_path, modelli)
+    assert [e.objectName() for e in g.etichette] == ["passo_attivo", "passo", "passo", "passo"]
+    g.vai_al_passo(2)
+    assert [e.objectName() for e in g.etichette] == ["passo", "passo", "passo_attivo", "passo"]

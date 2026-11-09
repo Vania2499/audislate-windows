@@ -52,6 +52,7 @@ class ProceduraGuidata(QWidget):
         self.etichette: list[QLabel] = []
         for nome in testi.PASSI:
             e = QLabel(nome)
+            e.setObjectName("passo")
             riga_passi.addWidget(e)
             self.etichette.append(e)
         riga_passi.addStretch(1)
@@ -161,7 +162,7 @@ class ProceduraGuidata(QWidget):
         if n == 0:
             self._aggiorna_voci()
         for i, e in enumerate(self.etichette):
-            e.setObjectName("sezione" if i == n else "sottotitolo")
+            e.setObjectName("passo_attivo" if i == n else "passo")
             e.style().unpolish(e)
             e.style().polish(e)
         self.indietro.setVisible(0 < n < 3)
