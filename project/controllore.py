@@ -24,6 +24,7 @@ from . import blocco
 from .db import STATI_LAVORO_ATTIVI, Progetto, RigaLavoro
 from .errori import LavoroGiaAttivo, NienteDaConvertire, StatoNonValido
 from .pulizia import pulisci_dopo_annullamento
+from .registro import registro as registro_app
 from .stima import scegli_prossimi
 
 FILE_REGISTRO = "lavoratore.log"
@@ -91,6 +92,7 @@ class Conversione:
             with Progetto.apri(self.cartella) as p:
                 p.aggiorna_lavoro(self.id_lavoro, "errore", errore=f"Non riesco ad avviare il processo di conversione ({type(e).__name__}).")
             raise
+        registro_app().info("Conversione avviata: lavoro %s, %d capitoli", self.id_lavoro, len(capitoli))
         return self.id_lavoro
 
     def avvia_prossimi(self, n: int | None) -> int:
@@ -180,6 +182,7 @@ class Conversione:
         if self.processo is None or self.processo.poll() is None or riga.stato not in STATI_LAVORO_ATTIVI:
             return riga
         codice = self.processo.returncode
+        registro_app().warning("Il processo di conversione è morto con il lavoro %s ancora attivo (codice %s)", riga.id, codice)
         with Progetto.apri(self.cartella) as p:
             if codice == 0:
                 p.aggiorna_lavoro(riga.id, "interrotto", errore="Il processo è terminato: il lavoro fatto è salvato.")

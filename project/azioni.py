@@ -27,6 +27,7 @@ from .blocco import NOME_FILE as NOME_BLOCCO, occupato
 from .compressione import (EsitoM4b, OpzioniCompressione, OpzioniM4b, comprimi_libro, crea_m4b_libro, nome_sicuro)
 from .condivisione import EsitoEsportazione, esporta_zip
 from .db import FILE_STATO, Configurazione, Progetto, cartella_progetti
+from .registro import registro
 from .errori import (CompressioneObsoleta, ErroreProgetto, EsportazioneAnnullata, ImportazioneAnnullata, LibroIncompleto)
 from .impostazioni import leggi as leggi_impostazioni
 from .importazione import leggi_sorgente
@@ -199,6 +200,14 @@ def importa_libri(percorsi: Sequence[str | Path], *, radice: str | Path | None =
                   annulla: Callable[[], bool] | None = None, ora: Callable[[], float] = time.time) -> EsitoImportazione:
     """Punto d'ingresso della Libreria: i file di testo diventano libri da convertire, il resto (zip, cartelle, audio)
     libri «solo audio». Gli esiti si sommano."""
+    inizio = ora()
+    esito = _importa_libri(percorsi, radice, configurazione, ffmpeg, annulla, ora)
+    registro().info("Importazione: %d libri, %d falliti, annullata=%s, %.1f s", len(esito.importati), len(esito.falliti),
+                    esito.annullato, ora() - inizio)
+    return esito
+
+
+def _importa_libri(percorsi, radice, configurazione, ffmpeg, annulla, ora) -> EsitoImportazione:
     testo = [p for p in percorsi if e_testo(p)]
     resto = [p for p in percorsi if not e_testo(p)]
     if not testo:
@@ -259,6 +268,8 @@ def comprimi_libro_azione(cartella: str | Path, *, opzioni: OpzioniCompressione 
                 avvisi.append(str(e))
             except CompressioneObsoleta as e:
                 obsoleti += len(e.obsoleti)
+        registro().info("Compressione: %d fatti, %d riusati, %d obsoleti, M4B=%s", len(r.fatti), len(r.riusati), obsoleti,
+                        esito_m4b is not None)
         return EsitoCompressione(len(r.fatti), len(r.riusati), obsoleti, len(r.non_pronti), esito_m4b, avvisi)
 
 
@@ -274,6 +285,7 @@ def esporta_libro_azione(cartella: str | Path, destinazione: str | Path, *, form
                                 avanzamento=avanzamento)
         except EsportazioneAnnullata:
             return EsitoEsportazioneLibro(None, annullato=True)
+    registro().info("Esportazione zip completata (formato %s)", formato)
     return EsitoEsportazioneLibro(esito)
 
 
@@ -295,6 +307,7 @@ def elimina_libro(cartella: str | Path, *, radice: str | Path | None = None) -> 
     except OSError:
         raise ErroreProgetto("Non riesco a eliminare tutti i file del libro: forse sono aperti in un altro programma. "
                              "Chiudili e riprova.") from None
+    registro().info("Libro eliminato")
 
 
 def _lancia(comando: list[str]) -> None:

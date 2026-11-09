@@ -7,8 +7,13 @@ def main(argv: list[str]) -> int:
     if len(argv) > 1 and argv[1] == "--lavoratore":
         from project.lavoratore import principale
         return principale(argv[2:])
+    from project.registro import configura_registro, registro
+    configura_registro()
+    registro().info("Avvio dell'applicazione")
     from gui import esegui
-    return esegui(argv)
+    codice = esegui(argv)
+    registro().info("Chiusura dell'applicazione (codice %s)", codice)
+    return codice
 
 
 if __name__ == "__main__":
