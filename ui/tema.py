@@ -18,6 +18,7 @@ TESTO_SECONDARIO = "#A0A0A0"
 TESTO_SPENTO = "#6B7280"
 
 RAGGIO = 12
+RAGGIO_PILLOLA = 15  # pulsanti a pillola
 RAGGIO_SCHEDA = 18  # schede e righe (l'Android: circa 20)
 
 
@@ -58,10 +59,15 @@ QPushButton#nav:hover {{ background: {SUPERFICIE_ALTA}; }}
 QPushButton#nav:checked {{ background: {PILLOLA_NAV}; color: {VIOLA_CHIARO}; }}
 QPushButton#nav:focus {{ background: {SUPERFICIE_ALTA}; }}
 QPushButton#nav:checked:focus {{ background: {PILLOLA_NAV}; }}
-QPushButton#principale {{ background: {VIOLA}; border: none; border-radius: {RAGGIO}px; padding: 9px 18px; font-weight: 600; }}
+QPushButton#principale {{ background: {VIOLA}; border: none; border-radius: {RAGGIO_PILLOLA}px; padding: 9px 18px; font-weight: 600; }}
 QPushButton#principale:hover {{ background: {VIOLA_ACCENTO}; }}
 QPushButton#principale:disabled {{ background: {DISATTIVO}; color: {TESTO_SPENTO}; }}
 QPushButton#principale:focus {{ background: {VIOLA_ACCENTO}; }}
+QPushButton#secondario {{ background: transparent; border: 2px solid {VIOLA}; border-radius: {RAGGIO_PILLOLA}px; padding: 7px 18px;
+    color: {VIOLA_CHIARO}; font-weight: 600; }}
+QPushButton#secondario:hover {{ background: {SUPERFICIE_ALTA}; }}
+QPushButton#secondario:focus {{ border-color: {VIOLA_ACCENTO}; }}
+QPushButton#secondario:disabled {{ border-color: {DISATTIVO}; color: {TESTO_SPENTO}; background: transparent; }}
 QLabel#striscia {{ background: {SUPERFICIE_ALTA}; border-radius: {RAGGIO}px; padding: 10px 14px; color: {VIOLA_CHIARO}; }}
 QListWidget#griglia {{ background: transparent; border: none; outline: none; }}
 QListWidget#griglia::item {{ border-radius: {RAGGIO}px; padding: 6px; color: {TESTO}; }}

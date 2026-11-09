@@ -230,7 +230,7 @@ def test_pulsante_documento_diventa_cambia_quando_scelto(app, tmp_path, modelli,
     g, _, _ = guidata(tmp_path, modelli)
     assert g.scegli.text() == testi.PASSO_DOCUMENTO_SCEGLI and g.scegli.objectName() == "principale"
     g.imposta_documento(documento)
-    assert g.scegli.text() == testi.PASSO_DOCUMENTO_CAMBIA and g.scegli.objectName() == "testo"
+    assert g.scegli.text() == testi.PASSO_DOCUMENTO_CAMBIA and g.scegli.objectName() == "secondario"
     assert g.scegli.isEnabled()
     g.nuova()
     assert g.scegli.text() == testi.PASSO_DOCUMENTO_SCEGLI and g.scegli.objectName() == "principale"

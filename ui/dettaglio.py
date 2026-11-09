@@ -190,9 +190,9 @@ class PaginaDettaglio(QWidget):
 
         piede = QHBoxLayout()
         self.esporta = QPushButton(testi.DETTAGLIO_ESPORTA)
-        self.esporta.setObjectName("testo")
+        self.esporta.setObjectName("secondario")
         self.mostra = QPushButton(testi.DETTAGLIO_MOSTRA)
-        self.mostra.setObjectName("testo")
+        self.mostra.setObjectName("secondario")
         self.mostra.hide()
         for b in (self.esporta, self.mostra):
             b.setCursor(Qt.PointingHandCursor)

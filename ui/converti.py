@@ -93,7 +93,7 @@ class PaginaConverti(QWidget):
         self.pausa = QPushButton(testi.CONVERTI_PAUSA)
         self.pausa.setObjectName("principale")
         self.annulla = QPushButton(testi.CONVERTI_ANNULLA)
-        self.annulla.setObjectName("testo")
+        self.annulla.setObjectName("secondario")
         for b in (self.pausa, self.annulla):
             b.setCursor(Qt.PointingHandCursor)
             riga.addWidget(b)
@@ -112,7 +112,7 @@ class PaginaConverti(QWidget):
         self.comprimi = QPushButton(testi.CONVERTI_COMPRIMI)
         self.comprimi.setObjectName("principale")
         self.apri = QPushButton(testi.CONVERTI_APRI_LIBRO)
-        self.apri.setObjectName("testo")
+        self.apri.setObjectName("secondario")
         for b in (self.comprimi, self.apri):
             b.setCursor(Qt.PointingHandCursor)
             riga_fine.addWidget(b)

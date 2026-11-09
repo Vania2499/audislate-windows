@@ -129,7 +129,7 @@ class ProceduraGuidata(QWidget):
 
         nav = QHBoxLayout()
         self.indietro = QPushButton(testi.PASSO_INDIETRO)
-        self.indietro.setObjectName("testo")
+        self.indietro.setObjectName("secondario")
         self.avanti = QPushButton(testi.PASSO_AVANTI)
         self.avanti.setObjectName("principale")
         for b in (self.indietro, self.avanti):
@@ -300,7 +300,7 @@ class ProceduraGuidata(QWidget):
         """Con un documento già scelto il pulsante diventa «Cambia documento», secondario."""
         scelto = bool(self.documento)
         self.scegli.setText(testi.PASSO_DOCUMENTO_CAMBIA if scelto else testi.PASSO_DOCUMENTO_SCEGLI)
-        self.scegli.setObjectName("testo" if scelto else "principale")
+        self.scegli.setObjectName("secondario" if scelto else "principale")
         self.scegli.style().unpolish(self.scegli)
         self.scegli.style().polish(self.scegli)
 
