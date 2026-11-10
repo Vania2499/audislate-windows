@@ -1,12 +1,15 @@
 # PyInstaller, modalità cartella (Fase 8a). Si costruisce con:  .venv\Scripts\python.exe -m PyInstaller audislate.spec --noconfirm
 # Risultato: dist\Audislate\Audislate.exe (+ _internal). UPX spento di proposito (provoca falsi allarmi dell'antivirus).
-from PyInstaller.utils.hooks import collect_dynamic_libs, collect_submodules
+from PyInstaller.utils.hooks import collect_dynamic_libs, collect_submodules, copy_metadata
 
 # Pacchetti nostri: alcuni moduli si importano in modo indiretto (lavoratore, estrattori), li includo tutti.
 nascosti = []
 for pacchetto in ("extractors", "textprep", "engines", "audio", "project", "ui"):
     nascosti += collect_submodules(pacchetto)
 nascosti += ["extractor", "gui", "percorsi"]
+# keyring (Fase 9b) trova i backend con importlib.metadata: servono i moduli e i metadati (entry point).
+nascosti += collect_submodules("keyring") + collect_submodules("win32ctypes")
+dati_extra = copy_metadata("keyring")
 
 binari = collect_dynamic_libs("sherpa_onnx")
 
@@ -18,7 +21,7 @@ esclusi = [
     "PySide6.QtOpenGL", "PySide6.QtDesigner", "PySide6.QtTest",
 ]
 
-a = Analysis(["main.py"], pathex=["."], binaries=binari, datas=[("ui/risorse/logo.png", "ui/risorse")],
+a = Analysis(["main.py"], pathex=["."], binaries=binari, datas=[("ui/risorse/logo.png", "ui/risorse")] + dati_extra,
              hiddenimports=nascosti, excludes=esclusi, noarchive=False)
 pyz = PYZ(a.pure)
 exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name="Audislate", console=False, upx=False,
