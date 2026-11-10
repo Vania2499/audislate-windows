@@ -71,6 +71,8 @@ QPushButton#secondario {{ background: transparent; border: 2px solid {VIOLA}; bo
 QPushButton#secondario:hover {{ background: {SUPERFICIE_ALTA}; }}
 QPushButton#secondario:focus {{ border-color: {VIOLA_ACCENTO}; }}
 QPushButton#secondario:disabled {{ border-color: {DISATTIVO}; color: {TESTO_SPENTO}; background: transparent; }}
+QLabel#stato_ok {{ color: {VERDE}; font-weight: 600; }}
+QLabel#stato_no {{ color: {TESTO_SPENTO}; }}
 QLabel#striscia {{ background: {SUPERFICIE_ALTA}; border-radius: {RAGGIO}px; padding: 10px 14px; color: {VIOLA_CHIARO}; }}
 QListWidget#griglia {{ background: transparent; border: none; outline: none; }}
 QListWidget#griglia::item {{ border-radius: {RAGGIO}px; padding: 6px; color: {TESTO}; }}

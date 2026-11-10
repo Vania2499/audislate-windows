@@ -49,7 +49,8 @@ def guidata(tmp_path, modelli, banco=None, ffmpeg=lambda: object(), attesa="0.05
         return Conversione(cartella, fabbrica=FABBRICA, ambiente={**banco.ambiente, "AUDISLATE_PROVA_ATTESA_S": attesa})
 
     chiamate = {"apri": 0}
-    pr = Procedura(radice=tmp_path / "lib", modelli=modelli, cerca_ffmpeg=ffmpeg, fabbrica=fabbrica)
+    pr = Procedura(radice=tmp_path / "lib", modelli=modelli, cerca_ffmpeg=ffmpeg, fabbrica=fabbrica,
+                   ha_chiave=lambda: False)  # mai la chiave vera del Credential Manager
     originale = pr.apri_documento
 
     def conta(percorso):
@@ -296,3 +297,21 @@ def test_quota_nascosta_con_voce_locale(app, tmp_path, modelli, documento):
     g.voci[VOCE].setChecked(True)
     porta_al_passo_3(g, documento)
     assert g.quota.isHidden()
+
+
+def test_voci_google_si_aggiornano_tornando_alla_pagina(app, tmp_path, modelli):
+    stato = {"chiave": False}
+    pr = Procedura(radice=tmp_path / "lib", modelli=modelli, cerca_ffmpeg=lambda: object(),
+                   ha_chiave=lambda: stato["chiave"])
+    g = ProceduraGuidata(lambda: pr, scegli_file=lambda: "")
+    g.show()
+    assert all(r.isHidden() for r in g.voci_google)
+    g.hide()
+    stato["chiave"] = True  # la chiave viene salvata nelle Impostazioni
+    g.show()
+    assert all(not r.isHidden() for r in g.voci_google)
+
+
+def test_voci_in_area_scorrevole(app, tmp_path, modelli):
+    g, _ = con_google(tmp_path, modelli, chiave=True)
+    assert g.area_voci.widget().isAncestorOf(g.voci[GOOGLE_VOCE])

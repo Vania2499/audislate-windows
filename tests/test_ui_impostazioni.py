@@ -343,7 +343,7 @@ def test_google_salva_chiave_e_svuota_il_campo(app, banco):
 def test_google_chiave_vuota_mostra_errore(app, banco):
     p = pagina_google(banco, DepositoFinto())
     p.salva_chiave_btn.click()
-    assert not p.messaggio.isHidden() and "vuota" in p.messaggio.text()
+    assert not p.esito_chiave.isHidden() and "vuota" in p.esito_chiave.text()
 
 
 def test_google_deposito_non_disponibile_non_ripiega(app, banco):
@@ -353,7 +353,7 @@ def test_google_deposito_non_disponibile_non_ripiega(app, banco):
     p = pagina_google(banco, d, salva_chiave=non_disponibile)
     p.campo_chiave.setText("x")
     p.salva_chiave_btn.click()
-    assert "deposito" in p.messaggio.text() and d.chiave is None
+    assert "deposito" in p.esito_chiave.text() and d.chiave is None
 
 
 def test_google_elimina_chiave_con_conferma(app, banco):
@@ -394,3 +394,15 @@ def test_google_aggiorna_quote_rilegge(app, banco):
     stato["n"] = 500_000
     p.aggiorna_quote()
     assert p.quote_righe["chirp"][1].value() == 500
+
+
+def test_google_conferma_visibile_dopo_il_salvataggio(app, banco):
+    d = DepositoFinto()
+    p = pagina_google(banco, d)
+    assert p.esito_chiave.isHidden()
+    p.campo_chiave.setText("AIza-x")
+    p.salva_chiave_btn.click()
+    assert not p.esito_chiave.isHidden() and p.esito_chiave.text() == testi.IMPOSTAZIONI_GOOGLE_CHIAVE_CONFERMA
+    assert p.campo_chiave.placeholderText() == testi.IMPOSTAZIONI_GOOGLE_CHIAVE_SEGNAPOSTO_SALVATA
+    assert p.stato_chiave.objectName() == "stato_ok"
+    assert "AIza" not in p.esito_chiave.text()

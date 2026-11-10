@@ -7,7 +7,7 @@ from typing import Callable
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QFileDialog, QFrame, QHBoxLayout, QLabel, QListWidget, QListWidgetItem,
-                               QPushButton, QRadioButton, QStackedWidget, QVBoxLayout, QWidget)
+                               QPushButton, QRadioButton, QScrollArea, QStackedWidget, QVBoxLayout, QWidget)
 
 from audio.errori import FfmpegMancante
 from engines.modelli import CATALOGO, VOCI_GOOGLE
@@ -82,6 +82,16 @@ class ProceduraGuidata(QWidget):
         l1 = QVBoxLayout(p1)
         l1.setContentsMargins(18, 16, 18, 16)
         l1.addWidget(QLabel(testi.PASSO_VOCE_NOTA))
+        # le voci stanno in un'area scorrevole: con le voci Google sono tante e il riquadro le schiacciava
+        self.area_voci = QScrollArea()
+        self.area_voci.setWidgetResizable(True)
+        self.area_voci.setFrameShape(QFrame.NoFrame)
+        corpo_voci = QWidget()
+        corpo_voci.setObjectName("pagina")
+        lv = QVBoxLayout(corpo_voci)
+        lv.setContentsMargins(0, 0, 8, 0)
+        self.area_voci.setWidget(corpo_voci)
+        l1.addWidget(self.area_voci, 1)
         self.gruppo_voci = QButtonGroup(self)
         self.voci: dict[str, QRadioButton] = {}
         for m in CATALOGO:
@@ -91,7 +101,7 @@ class ProceduraGuidata(QWidget):
                 r.setProperty("etichetta", testi.IMPOSTAZIONI_VOCE_ETICHETTA.format(nome=voce.nome, motore=m.motore.capitalize()))
                 self.gruppo_voci.addButton(r)
                 self.voci[voce.id] = r
-                l1.addWidget(r)
+                lv.addWidget(r)
         # voci Google: visibili solo con la chiave salvata (decisione del 2026-11-10)
         self.voci_google: list[QRadioButton] = []
         for voce in VOCI_GOOGLE:
@@ -102,11 +112,11 @@ class ProceduraGuidata(QWidget):
             self.gruppo_voci.addButton(r)
             self.voci[voce.id] = r
             self.voci_google.append(r)
-            l1.addWidget(r)
+            lv.addWidget(r)
         self.avviso_google = QLabel(testi.PASSO_VOCE_GOOGLE_AVVISO)
         self.avviso_google.setWordWrap(True)
-        l1.addWidget(self.avviso_google)
-        l1.addStretch(1)
+        lv.addWidget(self.avviso_google)
+        lv.addStretch(1)
         self.passi.addWidget(p1)
 
         # 2. Documento
@@ -188,6 +198,12 @@ class ProceduraGuidata(QWidget):
     @property
     def passo(self) -> int:
         return self.passi.currentIndex()
+
+    def showEvent(self, evento) -> None:
+        # tornando alla pagina (dalla navigazione) la chiave Google può essere cambiata: si rileggono le voci
+        super().showEvent(evento)
+        if self.passo == 0:
+            self._aggiorna_voci()
 
     def vai_al_passo(self, n: int) -> None:
         self.passi.setCurrentIndex(n)

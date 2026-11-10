@@ -179,6 +179,11 @@ class PaginaImpostazioni(QWidget):
         riga.addWidget(self.salva_chiave_btn)
         riga.addWidget(self.elimina_chiave_btn)
         v.addLayout(riga)
+        self.esito_chiave = QLabel()  # conferma accanto al campo: la striscia in alto sparisce dalla vista scorrendo
+        self.esito_chiave.setObjectName("striscia")
+        self.esito_chiave.setWordWrap(True)
+        self.esito_chiave.setVisible(False)
+        v.addWidget(self.esito_chiave)
         self.titolo_quote = QLabel()
         v.addWidget(self.titolo_quote)
         self.quote_righe: dict[str, tuple[QLabel, QProgressBar]] = {}
@@ -338,6 +343,11 @@ class PaginaImpostazioni(QWidget):
             self._mostra([str(e)])
         self.stato_chiave.setText(testi.IMPOSTAZIONI_GOOGLE_CHIAVE_SALVATA if presente
                                   else testi.IMPOSTAZIONI_GOOGLE_CHIAVE_ASSENTE)
+        self.stato_chiave.setObjectName("stato_ok" if presente else "stato_no")
+        self.stato_chiave.style().unpolish(self.stato_chiave)
+        self.stato_chiave.style().polish(self.stato_chiave)
+        self.campo_chiave.setPlaceholderText(testi.IMPOSTAZIONI_GOOGLE_CHIAVE_SEGNAPOSTO_SALVATA if presente
+                                             else testi.IMPOSTAZIONI_GOOGLE_CHIAVE_SEGNAPOSTO)
         self.elimina_chiave_btn.setVisible(presente)
         try:
             uso = self._leggi_uso()
@@ -361,11 +371,12 @@ class PaginaImpostazioni(QWidget):
         try:
             self._salva_chiave(self.campo_chiave.text())
         except ErroreChiave as e:
-            self._mostra([str(e)])
+            self._esito_chiave(str(e))
             return
         self.campo_chiave.clear()
         self._mostra([])
         self._aggiorna_google()
+        self._esito_chiave(testi.IMPOSTAZIONI_GOOGLE_CHIAVE_CONFERMA)
 
     def _elimina_chiave_google(self) -> None:
         if not self._conferma_chiave():
@@ -373,10 +384,15 @@ class PaginaImpostazioni(QWidget):
         try:
             self._elimina_chiave()
         except ErroreChiave as e:
-            self._mostra([str(e)])
+            self._esito_chiave(str(e))
             return
         self._mostra([])
         self._aggiorna_google()
+        self._esito_chiave(testi.IMPOSTAZIONI_GOOGLE_CHIAVE_ELIMINATA)
+
+    def _esito_chiave(self, testo: str) -> None:
+        self.esito_chiave.setText(testo)
+        self.esito_chiave.setVisible(bool(testo))
 
     def _chiedi_conferma_chiave(self) -> bool:
         scatola = QMessageBox(QMessageBox.Question, testi.IMPOSTAZIONI_GOOGLE_ELIMINA_TITOLO,
