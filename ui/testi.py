@@ -30,6 +30,21 @@ IMPOSTAZIONI_ANNULLA = "Annulla"
 IMPOSTAZIONI_FASI = {"scarico": "Scarico…", "verifica": "Verifica…", "estrazione": "Estrazione…"}
 IMPOSTAZIONI_SCARICO_ANNULLATO = "Scarico annullato. Puoi riprenderlo."
 IMPOSTAZIONI_SCARICO_ERRORE = "Lo scarico non è riuscito."
+IMPOSTAZIONI_GOOGLE = "Google TTS"
+IMPOSTAZIONI_GOOGLE_AVVISO = "Con Google, il testo del libro viene inviato a Google per essere letto."
+IMPOSTAZIONI_GOOGLE_CHIAVE_SALVATA = "Chiave salvata"
+IMPOSTAZIONI_GOOGLE_CHIAVE_ASSENTE = "Nessuna chiave"
+IMPOSTAZIONI_GOOGLE_CHIAVE_SEGNAPOSTO = "Incolla la chiave API"
+IMPOSTAZIONI_GOOGLE_SALVA = "Salva chiave"
+IMPOSTAZIONI_GOOGLE_ELIMINA = "Elimina chiave"
+IMPOSTAZIONI_GOOGLE_ELIMINA_TITOLO = "Elimina la chiave"
+IMPOSTAZIONI_GOOGLE_ELIMINA_CONFERMA = "Eliminare la chiave Google da questo PC?"
+IMPOSTAZIONI_GOOGLE_QUOTE = "Quote del mese ({mese})"
+IMPOSTAZIONI_GOOGLE_FAMIGLIE = {"neural": "Neural2, WaveNet, Journey, Polyglot", "chirp": "Chirp",
+                                "standard": "Standard", "studio": "Studio"}
+IMPOSTAZIONI_GOOGLE_USO = "{usati} / {limite} · restano {residuo}"
+IMPOSTAZIONI_GOOGLE_QUOTE_NOTA = ("Il conteggio è solo di questo PC: il limite gratuito di Google vale per tutto "
+                                  "il tuo progetto.")
 IMPOSTAZIONI_AUDIO = "Audio"
 IMPOSTAZIONI_FORMATI = {"m4a": "M4A (AAC, compatibile con l'app Android)", "opus": "Opus (file più piccoli)"}
 IMPOSTAZIONI_NORMALIZZA = "Uniforma il volume"

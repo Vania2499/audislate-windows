@@ -8,8 +8,8 @@ from types import SimpleNamespace
 from typing import Callable
 
 from PySide6.QtCore import QObject, Qt, QThread, Signal
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QFrame, QHBoxLayout, QLabel, QProgressBar, QPushButton,
-                               QScrollArea, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit, QMessageBox,
+                               QProgressBar, QPushButton, QScrollArea, QVBoxLayout, QWidget)
 
 from audio.errori import ErroreAudio
 from audio.ffmpeg import FFMPEG_9_0_2, scarica_ffmpeg, trova_ffmpeg
@@ -18,6 +18,8 @@ from engines.errori import ErroreMotore, ScaricoAnnullato
 from engines.scarico import cartella_dati, modello_presente, scarica_modello
 from project import cartella_progetti
 from project.azioni import mostra_in_esplora
+from project import chiave_google, quote
+from project.chiave_google import ErroreChiave
 from project.errori import ErroreProgetto
 from project.impostazioni import FORMATI, Impostazioni, leggi, salva
 
@@ -84,13 +86,19 @@ class PaginaImpostazioni(QWidget):
 
     def __init__(self, percorso: str | Path | None = None, *, catalogo=CATALOGO, scarica: Callable = scarica_modello,
                  esplora: Callable = mostra_in_esplora, scarica_ffmpeg: Callable = scarica_ffmpeg,
-                 trova_ffmpeg: Callable = trova_ffmpeg, url_scarico: Callable[[object], str | None] | None = None) -> None:
+                 trova_ffmpeg: Callable = trova_ffmpeg, url_scarico: Callable[[object], str | None] | None = None,
+                 ha_chiave: Callable = chiave_google.ha_chiave, salva_chiave: Callable = chiave_google.salva_chiave,
+                 elimina_chiave: Callable = chiave_google.elimina_chiave, leggi_uso: Callable = quote.leggi_uso,
+                 conferma_chiave: Callable[[], bool] | None = None) -> None:
         super().__init__()
         self.setObjectName("pagina")
         self._percorso = Path(percorso) if percorso else None
         self._catalogo, self._scarica, self._esplora = catalogo, scarica, esplora
         self._scarica_ffmpeg, self._trova_ffmpeg = scarica_ffmpeg, trova_ffmpeg
         self._url_scarico = url_scarico or (lambda d: None)  # solo per i test (server locale)
+        self._ha_chiave, self._salva_chiave, self._elimina_chiave = ha_chiave, salva_chiave, elimina_chiave
+        self._leggi_uso = leggi_uso
+        self._conferma_chiave = conferma_chiave or self._chiedi_conferma_chiave
         self._thread: QThread | None = None
         self._lavoratore: _LavoratoreScarico | None = None
         self._in_scarico: str | None = None
@@ -147,6 +155,54 @@ class PaginaImpostazioni(QWidget):
         v.addWidget(nota)
         self._ffmpeg_presente = False
 
+        # Google TTS
+        v.addWidget(self._sezione(testi.IMPOSTAZIONI_GOOGLE))
+        self.avviso_google = QLabel(testi.IMPOSTAZIONI_GOOGLE_AVVISO)
+        self.avviso_google.setObjectName("striscia")
+        self.avviso_google.setWordWrap(True)
+        v.addWidget(self.avviso_google)
+        riga = QHBoxLayout()
+        self.stato_chiave = QLabel()
+        self.campo_chiave = QLineEdit()
+        self.campo_chiave.setEchoMode(QLineEdit.Password)
+        self.campo_chiave.setPlaceholderText(testi.IMPOSTAZIONI_GOOGLE_CHIAVE_SEGNAPOSTO)
+        self.salva_chiave_btn = QPushButton(testi.IMPOSTAZIONI_GOOGLE_SALVA)
+        self.elimina_chiave_btn = QPushButton(testi.IMPOSTAZIONI_GOOGLE_ELIMINA)
+        for b in (self.salva_chiave_btn, self.elimina_chiave_btn):
+            b.setObjectName("testo")
+            b.setCursor(Qt.PointingHandCursor)
+        self.salva_chiave_btn.clicked.connect(self._salva_chiave_google)
+        self.campo_chiave.returnPressed.connect(self._salva_chiave_google)
+        self.elimina_chiave_btn.clicked.connect(self._elimina_chiave_google)
+        riga.addWidget(self.stato_chiave)
+        riga.addWidget(self.campo_chiave, 1)
+        riga.addWidget(self.salva_chiave_btn)
+        riga.addWidget(self.elimina_chiave_btn)
+        v.addLayout(riga)
+        self.titolo_quote = QLabel()
+        v.addWidget(self.titolo_quote)
+        self.quote_righe: dict[str, tuple[QLabel, QProgressBar]] = {}
+        for f in quote.FAMIGLIE:
+            r = QHBoxLayout()
+            nome, uso = QLabel(testi.IMPOSTAZIONI_GOOGLE_FAMIGLIE[f]), QLabel()
+            uso.setObjectName("sottotitolo")
+            barra = QProgressBar()
+            barra.setRange(0, 1000)
+            barra.setTextVisible(False)
+            r.addWidget(nome, 1)
+            r.addWidget(uso)
+            v.addLayout(r)
+            v.addWidget(barra)
+            self.quote_righe[f] = (uso, barra)
+        self.errore_quote = QLabel()
+        self.errore_quote.setObjectName("striscia")
+        self.errore_quote.setWordWrap(True)
+        v.addWidget(self.errore_quote)
+        nota = QLabel(testi.IMPOSTAZIONI_GOOGLE_QUOTE_NOTA)
+        nota.setObjectName("sottotitolo")
+        nota.setWordWrap(True)
+        v.addWidget(nota)
+
         # Audio
         v.addWidget(self._sezione(testi.IMPOSTAZIONI_AUDIO))
         self.formato = QComboBox()
@@ -169,6 +225,7 @@ class PaginaImpostazioni(QWidget):
 
         self._controlla_ffmpeg()
         self._mostra_impostazioni()
+        self._aggiorna_google()
         self.voce.currentIndexChanged.connect(lambda _: self._cambia(voce=self.voce.currentData()))
         self.formato.currentIndexChanged.connect(lambda _: self._cambia(formato=self.formato.currentData()))
         self.normalizza.toggled.connect(lambda c: self._cambia(normalizza=c))
@@ -262,6 +319,76 @@ class PaginaImpostazioni(QWidget):
     def _mostra(self, righe: list[str]) -> None:
         self.messaggio.setText("\n".join(righe))
         self.messaggio.setVisible(bool(righe))
+
+    # ------------------------------------------------------------ Google TTS
+
+    @staticmethod
+    def _num(n: int) -> str:
+        return f"{n:,}".replace(",", ".")
+
+    def aggiorna_quote(self) -> None:
+        """Rilegge chiave e contatore (anche da fuori, dopo una conversione)."""
+        self._aggiorna_google()
+
+    def _aggiorna_google(self) -> None:
+        try:
+            presente = bool(self._ha_chiave())
+        except ErroreChiave as e:
+            presente = False
+            self._mostra([str(e)])
+        self.stato_chiave.setText(testi.IMPOSTAZIONI_GOOGLE_CHIAVE_SALVATA if presente
+                                  else testi.IMPOSTAZIONI_GOOGLE_CHIAVE_ASSENTE)
+        self.elimina_chiave_btn.setVisible(presente)
+        try:
+            uso = self._leggi_uso()
+        except ErroreProgetto as e:  # file rovinato: si dice, non si azzera
+            self.errore_quote.setText(str(e))
+            self.errore_quote.setVisible(True)
+            self.titolo_quote.setText(testi.IMPOSTAZIONI_GOOGLE_QUOTE.format(mese=quote.mese_corrente()))
+            for u, b in self.quote_righe.values():
+                u.setText("")
+                b.setValue(0)
+            return
+        self.errore_quote.setVisible(False)
+        self.titolo_quote.setText(testi.IMPOSTAZIONI_GOOGLE_QUOTE.format(mese=uso.mese))
+        for f, (u, b) in self.quote_righe.items():
+            u.setText(testi.IMPOSTAZIONI_GOOGLE_USO.format(usati=self._num(uso.usati_famiglia(f)),
+                                                           limite=self._num(quote.LIMITI_GRATUITI[f]),
+                                                           residuo=self._num(uso.residuo(f))))
+            b.setValue(round(1000 * uso.frazione_usata(f)))
+
+    def _salva_chiave_google(self) -> None:
+        try:
+            self._salva_chiave(self.campo_chiave.text())
+        except ErroreChiave as e:
+            self._mostra([str(e)])
+            return
+        self.campo_chiave.clear()
+        self._mostra([])
+        self._aggiorna_google()
+
+    def _elimina_chiave_google(self) -> None:
+        if not self._conferma_chiave():
+            return
+        try:
+            self._elimina_chiave()
+        except ErroreChiave as e:
+            self._mostra([str(e)])
+            return
+        self._mostra([])
+        self._aggiorna_google()
+
+    def _chiedi_conferma_chiave(self) -> bool:
+        scatola = QMessageBox(QMessageBox.Question, testi.IMPOSTAZIONI_GOOGLE_ELIMINA_TITOLO,
+                              testi.IMPOSTAZIONI_GOOGLE_ELIMINA_CONFERMA, parent=self)
+        si, no = QPushButton(testi.IMPOSTAZIONI_GOOGLE_ELIMINA), QPushButton(testi.LIBRERIA_ELIMINA_NO)
+        si.setObjectName("distruttivo")
+        no.setObjectName("annulla")
+        scatola.addButton(si, QMessageBox.AcceptRole)
+        scatola.addButton(no, QMessageBox.RejectRole)
+        scatola.setDefaultButton(no)
+        scatola.exec()
+        return scatola.clickedButton() is si
 
     # ------------------------------------------------------------ modelli
 

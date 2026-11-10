@@ -12,7 +12,9 @@ pytest.importorskip("PySide6")
 
 from gui import crea_applicazione  # noqa: E402
 from engines.scarico import modello_presente  # noqa: E402
+from project.chiave_google import ErroreChiave  # noqa: E402
 from project.errori import ErroreProgetto  # noqa: E402
+from project.quote import FAMIGLIE, ErroreQuota, UsoMese  # noqa: E402
 from project.impostazioni import Impostazioni, leggi  # noqa: E402
 from test_engines_scarico import crea_archivio, pubblica, server  # noqa: E402,F401
 from ui import testi  # noqa: E402
@@ -52,6 +54,8 @@ def pagina(banco, server=None, **kw):
     if server is not None:
         pubblica(server, archivio)
         url = server.url()
+    kw.setdefault("ha_chiave", lambda: False)  # mai il vero Credential Manager nei test
+    kw.setdefault("leggi_uso", lambda: UsoMese("2026-11", {f: 0 for f in FAMIGLIE}))
     return PaginaImpostazioni(file, catalogo=(d,), url_scarico=lambda _d: url, **kw)
 
 
@@ -285,3 +289,99 @@ def test_scarico_ffmpeg_fallito_in_italiano_senza_percorsi(app, banco):
     aspetta(app, lambda: not p.scarico_in_corso())
     assert p.messaggio.text() == "Questo FFmpeg non va bene: mancano i codificatori aac."
     assert p.riga_ffmpeg.pulsante.isEnabled()
+
+
+# ---------------------------------------------------------------- Google TTS (9d)
+
+class DepositoFinto:
+    def __init__(self, chiave=None):
+        self.chiave = chiave
+
+    def ha(self):
+        return bool(self.chiave)
+
+    def salva(self, c):
+        if not c.strip():
+            raise ErroreChiave("La chiave è vuota.")
+        self.chiave = c.strip()
+
+    def elimina(self):
+        self.chiave = None
+
+
+def pagina_google(banco, deposito, **kw):
+    kw.setdefault("salva_chiave", deposito.salva)
+    return pagina(banco, ha_chiave=deposito.ha, elimina_chiave=deposito.elimina, **kw)
+
+
+def test_google_avviso_privacy_sempre_visibile(app, banco):
+    p = pagina(banco)
+    assert not p.avviso_google.isHidden() and "inviato a Google" in p.avviso_google.text()
+
+
+def test_google_salva_chiave_e_svuota_il_campo(app, banco):
+    d = DepositoFinto()
+    p = pagina_google(banco, d)
+    assert p.stato_chiave.text() == testi.IMPOSTAZIONI_GOOGLE_CHIAVE_ASSENTE and p.elimina_chiave_btn.isHidden()
+    p.campo_chiave.setText("  AIza-segreta  ")
+    p.salva_chiave_btn.click()
+    assert d.chiave == "AIza-segreta" and p.campo_chiave.text() == ""
+    assert p.stato_chiave.text() == testi.IMPOSTAZIONI_GOOGLE_CHIAVE_SALVATA and not p.elimina_chiave_btn.isHidden()
+    assert "segreta" not in p.messaggio.text() and "segreta" not in p.stato_chiave.text()
+    assert "segreta" not in repr(leggi(banco[2]).impostazioni)
+
+
+def test_google_chiave_vuota_mostra_errore(app, banco):
+    p = pagina_google(banco, DepositoFinto())
+    p.salva_chiave_btn.click()
+    assert not p.messaggio.isHidden() and "vuota" in p.messaggio.text()
+
+
+def test_google_deposito_non_disponibile_non_ripiega(app, banco):
+    def non_disponibile(_c):
+        raise ErroreChiave("Il deposito delle credenziali di Windows non è disponibile: la chiave non può essere salvata.")
+    d = DepositoFinto()
+    p = pagina_google(banco, d, salva_chiave=non_disponibile)
+    p.campo_chiave.setText("x")
+    p.salva_chiave_btn.click()
+    assert "deposito" in p.messaggio.text() and d.chiave is None
+
+
+def test_google_elimina_chiave_con_conferma(app, banco):
+    d = DepositoFinto("k")
+    p = pagina_google(banco, d, conferma_chiave=lambda: False)
+    assert p.stato_chiave.text() == testi.IMPOSTAZIONI_GOOGLE_CHIAVE_SALVATA
+    p.elimina_chiave_btn.click()
+    assert d.chiave == "k"
+    p._conferma_chiave = lambda: True
+    p.elimina_chiave_btn.click()
+    assert d.chiave is None and p.stato_chiave.text() == testi.IMPOSTAZIONI_GOOGLE_CHIAVE_ASSENTE
+    assert p.elimina_chiave_btn.isHidden()
+
+
+def test_google_quote_con_barre_e_residuo(app, banco):
+    uso = UsoMese("2026-11", {"neural": 250_000, "chirp": 0, "standard": 5_000_000, "studio": 100_000})
+    p = pagina(banco, leggi_uso=lambda: uso)
+    assert "2026-11" in p.titolo_quote.text()
+    u, b = p.quote_righe["neural"]
+    assert u.text() == "250.000 / 1.000.000 · restano 750.000" and b.value() == 250
+    u, b = p.quote_righe["standard"]
+    assert "restano 0" in u.text() and b.value() == 1000
+    assert p.quote_righe["studio"][1].value() == 1000 and p.errore_quote.isHidden()
+
+
+def test_google_file_quote_rovinato_si_dice(app, banco):
+    def rotto():
+        raise ErroreQuota("Il file delle quote Google non è leggibile.")
+    p = pagina(banco, leggi_uso=rotto)
+    assert not p.errore_quote.isHidden() and "non è leggibile" in p.errore_quote.text()
+    assert all(b.value() == 0 for _u, b in p.quote_righe.values())
+
+
+def test_google_aggiorna_quote_rilegge(app, banco):
+    stato = {"n": 0}
+    p = pagina(banco, leggi_uso=lambda: UsoMese("2026-11", {**{f: 0 for f in FAMIGLIE}, "chirp": stato["n"]}))
+    assert p.quote_righe["chirp"][1].value() == 0
+    stato["n"] = 500_000
+    p.aggiorna_quote()
+    assert p.quote_righe["chirp"][1].value() == 500
