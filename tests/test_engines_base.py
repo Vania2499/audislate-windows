@@ -201,3 +201,9 @@ def test_context_manager_chiude_anche_con_errore(tmp_path):
         with m:
             m.sintetizza(TESTO_LUNGO)
     assert not m.caricato and m.chiusure == 1
+
+
+def test_trova_voce_conosce_anche_google_ma_non_il_catalogo():
+    m, v = trova_voce("it-IT-Neural2-A")
+    assert m.motore == "google" and v.nome == "Neural2 A"
+    assert all(mm.motore != "google" for mm in CATALOGO)  # niente da scaricare

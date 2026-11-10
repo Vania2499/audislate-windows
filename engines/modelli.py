@@ -80,6 +80,26 @@ PIPER_PAOLA = DefinizioneModello(
 
 CATALOGO: tuple[DefinizioneModello, ...] = (KOKORO_MULTILINGUA, PIPER_PAOLA)
 
+# Google Cloud TTS (Fase 9c/9e): voci fisse dall'app Android (generi dalla memoria della documentazione: NON verificati).
+# Non è in CATALOGO (niente da scaricare né da elencare nei modelli); `trova_voce` però lo conosce, perché un progetto
+# può usare una voce Google.
+GOOGLE = "google"
+VOCI_GOOGLE = (
+    DefinizioneVoce("it-IT-Chirp3-HD-Aoede", "Chirp 3 HD Aoede", "femminile", 0),
+    DefinizioneVoce("it-IT-Chirp3-HD-Fenrir", "Chirp 3 HD Fenrir", "maschile", 0),
+    DefinizioneVoce("it-IT-Journey-D", "Journey D", "maschile", 0),
+    DefinizioneVoce("it-IT-Neural2-A", "Neural2 A", "femminile", 0),
+    DefinizioneVoce("it-IT-Neural2-C", "Neural2 C", "maschile", 0),
+    DefinizioneVoce("it-IT-Wavenet-A", "WaveNet A", "femminile", 0),
+    DefinizioneVoce("it-IT-Wavenet-C", "WaveNet C", "maschile", 0),
+    DefinizioneVoce("it-IT-Standard-A", "Standard A", "femminile", 0),
+    DefinizioneVoce("it-IT-Studio-B", "Studio B", "maschile", 0),
+)
+GOOGLE_CLOUD = DefinizioneModello(
+    id="google_cloud_tts", nome="Google Cloud TTS", motore=GOOGLE, cartella="", file_modello="", file_attesi=(),
+    sha256_archivio="", byte_archivio=0, byte_estratti=0, voci=VOCI_GOOGLE,
+    note="Il testo viene inviato a Google.")
+
 
 def trova_modello(id_modello: str) -> DefinizioneModello:
     for m in CATALOGO:
@@ -89,7 +109,7 @@ def trova_modello(id_modello: str) -> DefinizioneModello:
 
 
 def trova_voce(id_voce: str) -> tuple[DefinizioneModello, DefinizioneVoce]:
-    for m in CATALOGO:
+    for m in (*CATALOGO, GOOGLE_CLOUD):
         for v in m.voci:
             if v.id == id_voce:
                 return m, v

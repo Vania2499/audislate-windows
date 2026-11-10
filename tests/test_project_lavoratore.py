@@ -322,3 +322,15 @@ def test_un_processo_senza_battito_si_riconosce(prova):
     p.aggiorna_lavoro(i, "in_corso", pid=999999)                            # nessun thread di battito dietro
     time.sleep(0.15)
     assert p.interrompi_orfani(0.1) == [i] and p.lavoro(i).stato == "interrotto"
+
+
+def test_crea_motore_google_senza_modelli(tmp_path):
+    from engines.google import GoogleEngine
+    from project import Configurazione, Progetto
+    from project.lavoratore import crea_motore
+    from test_project_db import orologio
+    from test_project_sintesi import libro_preparato
+    with Progetto.crea(tmp_path / "g", libro_preparato(2), Configurazione("it-IT-Neural2-A"), ora=orologio()) as p:
+        assert p.libro().motore == "google"
+        m = crea_motore(p.libro(), str(tmp_path / "nessun_modello"))
+        assert isinstance(m, GoogleEngine) and not m.caricato

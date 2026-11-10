@@ -16,9 +16,9 @@ import math
 import statistics
 from dataclasses import dataclass
 
-from engines.modelli import KOKORO, PIPER
+from engines.modelli import GOOGLE, KOKORO, PIPER, trova_voce
 
-from . import energia
+from . import energia, quote
 from .db import Progetto, RigaCapitolo
 from .errori import ImpostazioneProgettoNonValida
 
@@ -32,7 +32,11 @@ MIN_CAMPIONI = 5  # spezzoni misurati per passare da «iniziale» a «misurata»
 # per 0,05 e 0,0525 s di audio per carattere, un solo capitolo): sottostimavano di circa il 17-19%. Valgono per UN solo
 # libro e UN solo computer: con un testo molto diverso o un'altra CPU possono sbagliare ancora. I secondi di audio per
 # carattere (solo parlato) sono quelli osservati in Fase 3 e NON sono stati ricalibrati né verificati nel 4e.
-INIZIALE = {PIPER: (0.0043, 0.05), KOKORO: (0.0360, 0.0525)}  # motore: (lavoro, audio) per carattere
+INIZIALE = {PIPER: (0.0043, 0.05), KOKORO: (0.0360, 0.0525),
+            # Google (9e-1): valori PROVVISORI, mai misurati (nessuna chiamata vera ancora): il lavoro è un ordine di
+            # grandezza per la rete (una richiesta ogni spezzone), l'audio è quello di Piper (stessa lingua). La stima
+            # «iniziale» lo dice già; dopo 5 spezzoni si passa alla misura vera.
+            GOOGLE: (0.005, 0.05)}  # motore: (lavoro, audio) per carattere
 FATTORE_BATTERIA = 2.0  # a batteria i tempi raddoppiano (misurato in Fase 2g, circa)
 
 NESSUNA, INIZIALE_LIVELLO, MISURATA = "nessuna", "iniziale", "misurata"
@@ -74,6 +78,34 @@ def calcola_stima(progetto: Progetto, capitoli: list[int] | None = None, *, alim
         lavoro *= FATTORE_BATTERIA
     return Stima(INIZIALE_LIVELLO, n_cap, spezzoni, caratteri, caratteri * lavoro, caratteri * audio + pausa,
                  len(campioni), lavoro, a_batteria=batteria)
+
+
+@dataclass(frozen=True)
+class EsitoQuota:
+    """Confronto tra i caratteri da inviare a Google e la quota gratuita residua del mese (contatore locale)."""
+    famiglia: str
+    caratteri: int  # da inviare
+    residuo: int  # caratteri gratuiti rimasti prima di questa conversione
+    limite: int
+    eccedenza: int  # caratteri oltre la soglia gratuita (0 se bastano)
+
+    @property
+    def basta(self) -> bool:
+        return self.eccedenza == 0
+
+
+def controlla_quota(caratteri: int, id_voce: str, uso: quote.UsoMese | None = None) -> EsitoQuota:
+    """Quanti dei `caratteri` stanno nella quota gratuita della famiglia della voce Google. Di sola lettura: non conta e
+    non blocca (oltre la soglia Google potrebbe addebitare: lo dice l'interfaccia). Voce non Google o famiglia non
+    riconosciuta: ErroreQuota."""
+    if isinstance(caratteri, bool) or not isinstance(caratteri, int) or caratteri < 0:
+        raise ValueError("Il numero di caratteri non è valido.")
+    if trova_voce(id_voce)[0].motore != GOOGLE:
+        raise quote.ErroreQuota("La quota riguarda solo le voci Google.")
+    famiglia = quote.famiglia_da_voce(id_voce)
+    uso = uso or quote.leggi_uso()
+    residuo = uso.residuo(famiglia)
+    return EsitoQuota(famiglia, caratteri, residuo, quote.LIMITI_GRATUITI[famiglia], max(0, caratteri - residuo))
 
 
 def piano_prossimi(progetto: Progetto, n: int | None, *, alimentazione: str | None = None) -> PianoConversione:

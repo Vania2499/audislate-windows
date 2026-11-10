@@ -30,31 +30,15 @@ from project.chiave_google import ErroreChiave, leggi_chiave
 
 from .base import Audio, Impostazioni, TtsEngine, Voce
 from .errori import CaricamentoFallito, ProviderNonDisponibile, SintesiFallita
-from .modelli import DefinizioneModello, DefinizioneVoce
+from .modelli import GOOGLE, GOOGLE_CLOUD, VOCI_GOOGLE  # noqa: F401  (ri-esportati: li usano i test)
 
 URL = "https://texttospeech.googleapis.com/v1/text:synthesize"
-GOOGLE = "google"
 TENTATIVI = 4
 ATTESE_S = (2.0, 4.0, 8.0)  # tra un tentativo e il successivo
 TIMEOUT_S = 60
 
-VOCI_GOOGLE = (
-    DefinizioneVoce("it-IT-Chirp3-HD-Aoede", "Chirp 3 HD Aoede", "femminile", 0),
-    DefinizioneVoce("it-IT-Chirp3-HD-Fenrir", "Chirp 3 HD Fenrir", "maschile", 0),
-    DefinizioneVoce("it-IT-Journey-D", "Journey D", "maschile", 0),
-    DefinizioneVoce("it-IT-Neural2-A", "Neural2 A", "femminile", 0),
-    DefinizioneVoce("it-IT-Neural2-C", "Neural2 C", "maschile", 0),
-    DefinizioneVoce("it-IT-Wavenet-A", "WaveNet A", "femminile", 0),
-    DefinizioneVoce("it-IT-Wavenet-C", "WaveNet C", "maschile", 0),
-    DefinizioneVoce("it-IT-Standard-A", "Standard A", "femminile", 0),
-    DefinizioneVoce("it-IT-Studio-B", "Studio B", "maschile", 0),
-)
-
-# Non è in CATALOGO: niente da scaricare.
-GOOGLE_CLOUD = DefinizioneModello(
-    id="google_cloud_tts", nome="Google Cloud TTS", motore=GOOGLE, cartella="", file_modello="", file_attesi=(),
-    sha256_archivio="", byte_archivio=0, byte_estratti=0, voci=VOCI_GOOGLE,
-    note="Il testo viene inviato a Google.")
+# Le voci e la definizione del modello stanno in engines/modelli.py (GOOGLE, VOCI_GOOGLE, GOOGLE_CLOUD): qui si
+# importano soltanto. Non è in CATALOGO: niente da scaricare.
 
 
 def _http_vero(url: str, corpo: bytes, intestazioni: dict, timeout: float) -> tuple[int, bytes]:

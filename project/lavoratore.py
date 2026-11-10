@@ -30,7 +30,7 @@ from typing import Callable
 from engines.base import TtsEngine
 from engines.capitolo import AvanzamentoSintesi
 from engines.errori import ErroreMotore, SintesiAnnullata
-from engines.modelli import KOKORO, PIPER, trova_voce
+from engines.modelli import GOOGLE, KOKORO, PIPER, trova_voce
 from engines.scarico import cartella_modello
 
 from . import energia
@@ -242,6 +242,9 @@ def crea_motore(libro: RigaLibro, radice_modelli: str | None) -> TtsEngine:
 
     c = libro.configurazione
     definizione, _ = trova_voce(c.voce)
+    if definizione.motore == GOOGLE:  # in rete: niente modelli; la chiave la legge carica() dal Credential Manager
+        from engines.google import GoogleEngine
+        return GoogleEngine(Impostazioni(thread=c.thread, provider=c.provider))
     classe = {PIPER: PiperEngine, KOKORO: KokoroEngine}[definizione.motore]
     return classe(cartella_modello(definizione, radice_modelli), Impostazioni(thread=c.thread, provider=c.provider))
 

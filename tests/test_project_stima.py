@@ -209,3 +209,32 @@ def test_piano_prossimi_salta_completati_ed_esclusi_e_non_cambia_niente(p):
     assert [(c.ordine, c.stato) for c in p.capitoli()] == prima and p.lavoro_attivo() is None
     segna(p, 2, 0)
     assert [c.ordine for c in piano_prossimi(p, 1).capitoli] == [2]    # un capitolo in corso è il primo da fare
+
+
+# ---------- Google (9e-1) ----------
+
+def test_stima_iniziale_con_voce_google(tmp_path):
+    with nuovo(tmp_path, voce="it-IT-Neural2-A") as p:
+        s = calcola_stima(p, alimentazione="rete")
+        assert s.livello == "iniziale" and s.secondi_per_carattere == INIZIALE["google"][0]
+
+
+def test_controlla_quota_basta_e_non_basta(tmp_path):
+    from project import quote
+    from project.stima import controlla_quota
+    percorso = tmp_path / "q.json"
+    uso = quote.aggiungi_caratteri(quote.NEURAL, 900_000, "2026-11", percorso)
+    e = controlla_quota(50_000, "it-IT-Neural2-A", uso)
+    assert (e.famiglia, e.residuo, e.limite, e.eccedenza, e.basta) == ("neural", 100_000, 1_000_000, 0, True)
+    e = controlla_quota(130_000, "it-IT-Wavenet-C", uso)
+    assert (e.residuo, e.eccedenza, e.basta) == (100_000, 30_000, False)
+    assert controlla_quota(1, "it-IT-Studio-B", uso).residuo == quote.LIMITI_GRATUITI[quote.STUDIO]  # un'altra famiglia
+
+
+def test_controlla_quota_rifiuta_voci_non_google_e_numeri_non_validi():
+    from project import quote
+    from project.stima import controlla_quota
+    with pytest.raises(quote.ErroreQuota):
+        controlla_quota(10, "kokoro_if_sara")
+    with pytest.raises(ValueError):
+        controlla_quota(-1, "it-IT-Neural2-A")

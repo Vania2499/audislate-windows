@@ -19,7 +19,7 @@ from dataclasses import replace
 
 from textprep.modelli import Spezzone
 
-from .modelli import KOKORO, PIPER
+from .modelli import GOOGLE, KOKORO, PIPER
 
 REGOLE = ("spazi_virgolette", "puntini")
 
@@ -28,8 +28,9 @@ _CHIUSURA = re.compile(r"(?<=\S)»")
 
 
 def adatta_testo(testo: str, motore: str, disattive: frozenset[str] = frozenset()) -> str:
-    """`motore` è PIPER o KOKORO (engines.modelli). Un motore sconosciuto non si adatta in silenzio: errore."""
-    if motore not in (PIPER, KOKORO):
+    """`motore` è PIPER, KOKORO o GOOGLE (engines.modelli). Un motore sconosciuto non si adatta in silenzio: errore.
+    Google non ha adattamenti: nessuna regola ascoltata per le sue voci, il testo passa com'è."""
+    if motore not in (PIPER, KOKORO, GOOGLE):
         raise ValueError(f"Motore sconosciuto per l'adattamento: «{motore}».")
     if motore == KOKORO and "spazi_virgolette" not in disattive:
         testo = _CHIUSURA.sub(" »", _APERTURA.sub("« ", testo))

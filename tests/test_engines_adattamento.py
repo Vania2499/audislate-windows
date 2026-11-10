@@ -128,3 +128,8 @@ def test_piper_sintetizza_il_testo_adattato(cartella_piper):
     assert "..." in testo and "…" not in testo
     with PiperEngine(cartella_piper) as m:
         assert m.sintetizza(testo).durata > 1.5
+
+
+def test_google_non_adatta_il_testo():
+    t = "«Ciao»… disse."
+    assert adatta_testo(t, "google") == t
