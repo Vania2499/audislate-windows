@@ -72,6 +72,7 @@ class TtsEngine(ABC):
     # Parametri che cambiano l'audio (entrano nell'impronta degli spezzoni salvati, Fase 4b): le sottoclassi li dichiarano.
     PARAMETRI_AUDIO: dict = {}
     THREAD_PREDEFINITI: int = 2  # le sottoclassi mettono il valore misurato (Fase 0 e 3g)
+    RICHIEDE_MODELLO: bool = True  # False per i motori in rete (Google): niente cartella del modello da controllare
 
     def __init__(self, cartella_modello: str | Path, impostazioni: Impostazioni | None = None):
         self.cartella_modello = Path(cartella_modello)
@@ -124,6 +125,8 @@ class TtsEngine(ABC):
         raise ImpostazioneNonValida(f"La voce «{id_voce}» non appartiene al modello «{self.MODELLO.nome}».")
 
     def _controlla_modello(self) -> None:
+        if not self.RICHIEDE_MODELLO:
+            return
         if not self.cartella_modello.is_dir():
             raise ModelloMancante(self.MODELLO.nome)
         mancanti = [f for f in self.MODELLO.file_attesi if not (self.cartella_modello / f).exists()]
