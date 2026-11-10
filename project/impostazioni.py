@@ -15,6 +15,7 @@ from pathlib import Path
 from audio.normalizzazione import Normalizzazione
 from engines.errori import ImpostazioneNonValida
 from engines.modelli import trova_voce
+from percorsi import radice_dati
 
 from .compressione import OpzioniCompressione
 from .db import Configurazione
@@ -27,9 +28,8 @@ THREAD_PREDEFINITI = 4  # per entrambi i motori (Fase 3g)
 
 
 def cartella_impostazioni() -> Path:
-    """%LOCALAPPDATA%\\Audislate (nessun percorso personale nel codice)."""
-    base = os.environ.get("LOCALAPPDATA")
-    return (Path(base) if base else Path.home() / "AppData" / "Local") / "Audislate"
+    """La radice dei dati (%LOCALAPPDATA%\\Audislate o, se portable, `dati` accanto all'exe)."""
+    return radice_dati()
 
 
 def percorso_impostazioni() -> Path:

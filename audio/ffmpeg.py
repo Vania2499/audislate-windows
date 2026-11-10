@@ -14,7 +14,6 @@ e una codifica di prova di mezzo secondo di silenzio per ciascuno.
 """
 from __future__ import annotations
 
-import os
 import re
 import shutil
 import subprocess
@@ -24,6 +23,7 @@ from pathlib import Path
 from typing import Callable
 
 from engines.scarico import FunzioneAnnulla, FunzioneAvanzamento, scarica_archivio
+from percorsi import radice_dati
 
 from .errori import FfmpegMancante, FfmpegNonAdatto, FfmpegNonParte
 
@@ -81,9 +81,8 @@ class Ffmpeg:
 
 
 def cartella_strumenti() -> Path:
-    """%LOCALAPPDATA%\\Audislate\\strumenti (nessun percorso personale nel codice)."""
-    base = os.environ.get("LOCALAPPDATA")
-    return (Path(base) if base else Path.home() / "AppData" / "Local") / "Audislate" / "strumenti"
+    """<radice dati>\\strumenti: %LOCALAPPDATA%\\Audislate o, in modalità portable, `dati` accanto all'exe."""
+    return radice_dati() / "strumenti"
 
 
 Esecutore = Callable[[list[str], float], tuple[int, str, str]]

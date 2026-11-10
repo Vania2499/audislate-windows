@@ -42,3 +42,7 @@ strumenti/
 # PyInstaller (Fase 8)
 build/
 dist/
+
+# Modalità portable (Fase 8g): marcatore e dati accanto all'exe, mai in git
+portable.txt
+dati/

@@ -40,6 +40,7 @@ from audio.ffmpeg import Ffmpeg
 from engines.capitolo import PAUSA_PARAGRAFO_S, PAUSA_SPEZZONE_S, PAUSA_TITOLO_S
 from engines.errori import ImpostazioneNonValida
 from engines.modelli import trova_voce
+from percorsi import radice_dati
 from textprep.modelli import PreparedBook
 
 from .importazione import MAX_BYTE_TOTALI, LibroDaImportare, copia_audio, durata_ms_file
@@ -305,9 +306,8 @@ def _riga_lavoro(r: tuple) -> RigaLavoro:
 
 
 def cartella_progetti() -> Path:
-    """%LOCALAPPDATA%\\Audislate\\progetti (nessun percorso personale nel codice)."""
-    base = os.environ.get("LOCALAPPDATA")
-    return (Path(base) if base else Path.home() / "AppData" / "Local") / "Audislate" / "progetti"
+    """<radice dati>\\progetti (%LOCALAPPDATA%\\Audislate o, se portable, `dati` accanto all'exe)."""
+    return radice_dati() / "progetti"
 
 
 def percorso_spezzone(capitolo: int, indice: int) -> str:

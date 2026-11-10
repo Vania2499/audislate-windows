@@ -28,6 +28,8 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Callable, Protocol
 
+from percorsi import radice_dati
+
 from .errori import ErroreScarico, ModelloCorrotto, ScaricoAnnullato, StrumentoCorrotto
 from .modelli import DefinizioneModello
 
@@ -70,9 +72,8 @@ def _corrotto(d: Archivio, dettaglio: str) -> ModelloCorrotto:
 
 
 def cartella_dati() -> Path:
-    """Cartella dei modelli: %LOCALAPPDATA%\\Audislate\\modelli (nessun percorso personale nel codice)."""
-    base = os.environ.get("LOCALAPPDATA")
-    return (Path(base) if base else Path.home() / "AppData" / "Local") / "Audislate" / "modelli"
+    """Cartella dei modelli: <radice dati>\\modelli (%LOCALAPPDATA%\\Audislate o, se portable, `dati` accanto all'exe)."""
+    return radice_dati() / "modelli"
 
 
 def cartella_modello(definizione: Archivio, radice: str | Path | None = None) -> Path:

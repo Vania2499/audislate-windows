@@ -12,6 +12,8 @@ import sys
 import traceback
 from pathlib import Path
 
+from percorsi import radice_dati
+
 NOME_LOGGER = "audislate"
 NOME_FILE = "audislate.log"
 DIMENSIONE_MAX = 500_000
@@ -20,11 +22,8 @@ _FORMATO = "%(asctime)s %(levelname)s %(name)s: %(message)s"
 
 
 def cartella_registri() -> Path:
-    """%LOCALAPPDATA%\\Audislate\\registri (nessun percorso personale nel codice)."""
-    base = os.environ.get("LOCALAPPDATA")
-    if not base:
-        raise RuntimeError("LOCALAPPDATA non è impostata.")
-    return Path(base) / "Audislate" / "registri"
+    """<radice dati>\\registri (%LOCALAPPDATA%\\Audislate o, se portable, `dati` accanto all'exe)."""
+    return radice_dati() / "registri"
 
 
 def riassunto_eccezione(tipo: type, tb) -> str:

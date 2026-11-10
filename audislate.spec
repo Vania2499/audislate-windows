@@ -6,7 +6,7 @@ from PyInstaller.utils.hooks import collect_dynamic_libs, collect_submodules
 nascosti = []
 for pacchetto in ("extractors", "textprep", "engines", "audio", "project", "ui"):
     nascosti += collect_submodules(pacchetto)
-nascosti += ["extractor", "gui"]
+nascosti += ["extractor", "gui", "percorsi"]
 
 binari = collect_dynamic_libs("sherpa_onnx")
 
