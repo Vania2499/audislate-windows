@@ -10,7 +10,7 @@ from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QFileDialog, QFrame, QHB
                                QPushButton, QRadioButton, QStackedWidget, QVBoxLayout, QWidget)
 
 from audio.errori import FfmpegMancante
-from engines.modelli import CATALOGO
+from engines.modelli import CATALOGO, VOCI_GOOGLE
 from engines.scarico import modello_presente
 from project.errori import ErroreProgetto, LavoroGiaAttivo
 from project.impostazioni import leggi as leggi_impostazioni
@@ -28,6 +28,10 @@ def _riquadro() -> QFrame:
     f = QFrame()
     f.setObjectName("riquadro_viola")
     return f
+
+
+def _num(n: int) -> str:
+    return f"{n:,}".replace(",", ".")
 
 
 def _procedura_dalle_impostazioni() -> Procedura:
@@ -88,6 +92,20 @@ class ProceduraGuidata(QWidget):
                 self.gruppo_voci.addButton(r)
                 self.voci[voce.id] = r
                 l1.addWidget(r)
+        # voci Google: visibili solo con la chiave salvata (decisione del 2026-11-10)
+        self.voci_google: list[QRadioButton] = []
+        for voce in VOCI_GOOGLE:
+            r = QRadioButton()
+            r.setObjectName("voce")
+            r.setProperty("etichetta", testi.IMPOSTAZIONI_VOCE_ETICHETTA.format(nome=voce.nome, motore="Google"))
+            r.setText(r.property("etichetta"))
+            self.gruppo_voci.addButton(r)
+            self.voci[voce.id] = r
+            self.voci_google.append(r)
+            l1.addWidget(r)
+        self.avviso_google = QLabel(testi.PASSO_VOCE_GOOGLE_AVVISO)
+        self.avviso_google.setWordWrap(True)
+        l1.addWidget(self.avviso_google)
         l1.addStretch(1)
         self.passi.addWidget(p1)
 
@@ -128,6 +146,10 @@ class ProceduraGuidata(QWidget):
         self.elenco = QListWidget()
         self.elenco.setSelectionMode(QListWidget.NoSelection)
         l3.addWidget(self.elenco, 1)
+        self.quota = QLabel()
+        self.quota.setWordWrap(True)
+        self.quota.hide()
+        l3.addWidget(self.quota)
         self.passi.addWidget(p3)
 
         # 4. Conversione (avanzamento e compressione automatica)
@@ -152,6 +174,7 @@ class ProceduraGuidata(QWidget):
         self.scegli.clicked.connect(self._scegli_documento)
         self.tutti.clicked.connect(lambda: self._imposta_caselle(Qt.Checked))
         self.nessuno.clicked.connect(lambda: self._imposta_caselle(Qt.Unchecked))
+        self.elenco.itemChanged.connect(lambda _: self._aggiorna_quota())
         self.indietro.clicked.connect(self._indietro)
         self.avanti.clicked.connect(self._avanti)
         self.gruppo_voci.buttonClicked.connect(lambda _: self._invalida_progetto())
@@ -259,6 +282,12 @@ class ProceduraGuidata(QWidget):
                 r.setText(etichetta if presente else testi.PASSO_VOCE_NON_SCARICATA.format(voce=etichetta))
                 r.setEnabled(presente)
                 disponibili += presente
+        google = self.procedura.chiave_google_salvata()
+        for r in self.voci_google:
+            r.setVisible(google)
+            r.setEnabled(google)
+        self.avviso_google.setVisible(google)
+        disponibili += len(self.voci_google) if google else 0
         if scelta is None or not self.voci[scelta].isEnabled():
             for r in self.voci.values():
                 if r.isEnabled():
@@ -355,6 +384,7 @@ class ProceduraGuidata(QWidget):
             voce.setCheckState(Qt.Checked)
             self.elenco.addItem(voce)
         self.vai_al_passo(2)
+        self._aggiorna_quota()
 
     # ------------------------------------------------------------ 3. Testo e capitoli
 
@@ -365,6 +395,23 @@ class ProceduraGuidata(QWidget):
     def selezionati(self) -> list[int]:
         return [self.elenco.item(i).data(RUOLO_ORDINE) for i in range(self.elenco.count())
                 if self.elenco.item(i).checkState() == Qt.Checked]
+
+    def _aggiorna_quota(self) -> None:
+        """Solo con una voce Google: caratteri dei capitoli scelti contro la quota gratuita residua. Non blocca."""
+        try:
+            esito = self.procedura.quota_prevista(self.selezionati())
+        except ErroreProgetto:
+            self.quota.setText(testi.PASSO_QUOTA_ILLEGGIBILE)
+            self.quota.show()
+            return
+        if esito is None:
+            self.quota.hide()
+            return
+        testo = testi.PASSO_QUOTA.format(caratteri=_num(esito.caratteri), residuo=_num(esito.residuo))
+        if not esito.basta:
+            testo += "\n" + testi.PASSO_QUOTA_ECCEDE.format(eccedenza=_num(esito.eccedenza))
+        self.quota.setText(testo)
+        self.quota.show()
 
     def _passo_capitoli(self) -> None:
         try:

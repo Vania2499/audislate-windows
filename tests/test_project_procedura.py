@@ -184,3 +184,54 @@ def test_riprendi_salta_voce_e_documento_e_controlla_ffmpeg(tmp_path, modelli):
     assert len(chiamate) == 2  # senza FFmpeg non parte nessuna conversione
     with pytest.raises(ErroreProgetto):
         nuova(tmp_path, modelli, fabbrica=Finta).riprendi(tmp_path / "libro", [])
+
+
+# ---------------------------------------------------------------- voci Google (9e-2)
+GOOGLE_VOCE = "it-IT-Neural2-A"
+
+
+def test_voce_google_senza_chiave_da_errore_e_non_cambia_voce(tmp_path, modelli):
+    pr = nuova(tmp_path, modelli, ha_chiave=lambda: False)
+    with pytest.raises(ErroreProgetto, match="Manca la chiave Google"):
+        pr.scegli_voce(GOOGLE_VOCE)
+    assert pr.voce is None
+
+
+def test_voce_google_con_chiave_non_chiede_modello_scaricato(tmp_path):
+    pr = Procedura(modelli=tmp_path / "vuota", ha_chiave=lambda: True)
+    pr.scegli_voce(GOOGLE_VOCE)
+    assert pr.voce == GOOGLE_VOCE
+
+
+def test_deposito_chiavi_che_non_risponde_vale_nessuna_chiave(tmp_path):
+    from project.chiave_google import ErroreChiave
+
+    def guasto():
+        raise ErroreChiave("x")
+    pr = Procedura(modelli=tmp_path / "vuota", ha_chiave=guasto)
+    assert pr.chiave_google_salvata() is False
+    with pytest.raises(ErroreProgetto, match="Manca la chiave Google"):
+        pr.scegli_voce(GOOGLE_VOCE)
+
+
+def test_quota_prevista_conta_i_caratteri_dei_capitoli_scelti(tmp_path, modelli):
+    from project import quote
+    from project.db import Progetto
+    pr = nuova(tmp_path, modelli, ha_chiave=lambda: True,
+               leggi_uso=lambda: quote.UsoMese("2026-11", {quote.NEURAL: 999_990}))
+    pr.scegli_voce(GOOGLE_VOCE)
+    pr.apri_documento(documento(tmp_path))
+    ordini = [c.ordine for c in pr.capitoli()]
+    with Progetto.apri(pr.cartella) as p:
+        attesi = p.da_fare(ordini)[2]
+    e = pr.quota_prevista(ordini)
+    assert e.caratteri == attesi > 10 and e.residuo == 10
+    assert e.eccedenza == attesi - 10 and not e.basta
+    assert pr.quota_prevista([]).caratteri == 0 and pr.quota_prevista([]).basta
+
+
+def test_quota_prevista_e_none_per_voce_locale(tmp_path, modelli):
+    pr = nuova(tmp_path, modelli)
+    pr.scegli_voce(VOCE)
+    pr.apri_documento(documento(tmp_path))
+    assert pr.quota_prevista([1]) is None

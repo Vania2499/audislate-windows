@@ -13,13 +13,16 @@ from typing import Callable
 
 from audio.errori import ErroreAudio
 from audio.ffmpeg import Ffmpeg, trova_ffmpeg
-from engines.modelli import trova_voce
+from engines.modelli import GOOGLE, trova_voce
 from engines.scarico import modello_presente
 
+from . import chiave_google, quote
 from .azioni import EsitoCompressione, LibroImportato, comprimi_libro_azione, crea_libri_da_testo
+from .chiave_google import ErroreChiave
 from .controllore import Conversione
 from .db import Configurazione, Progetto, RigaCapitolo
 from .errori import ErroreProgetto
+from .stima import EsitoQuota, controlla_quota
 
 
 @dataclass(frozen=True)
@@ -32,21 +35,37 @@ class EsitoProcedura:
 class Procedura:
     def __init__(self, *, radice: str | Path | None = None, modelli: str | Path | None = None,
                  cerca_ffmpeg: Callable[[], Ffmpeg] = trova_ffmpeg,
-                 fabbrica: Callable[..., Conversione] = Conversione) -> None:
+                 fabbrica: Callable[..., Conversione] = Conversione,
+                 ha_chiave: Callable[[], bool] = chiave_google.ha_chiave,
+                 leggi_uso: Callable[[], quote.UsoMese] = quote.leggi_uso) -> None:
         self._radice = Path(radice) if radice is not None else None
         self._modelli = Path(modelli) if modelli is not None else None
         self._cerca_ffmpeg = cerca_ffmpeg
         self._fabbrica = fabbrica
+        self._ha_chiave = ha_chiave
+        self._leggi_uso = leggi_uso
         self.voce: str | None = None
         self.m4b = False
         self.cartella: Path | None = None
         self.conversione: Conversione | None = None
 
     # 1. Voce
+    def chiave_google_salvata(self) -> bool:
+        """Le voci Google si offrono solo con la chiave salvata. Se il deposito non risponde vale «no» (la ragione
+        compare in Impostazioni)."""
+        try:
+            return bool(self._ha_chiave())
+        except ErroreChiave:
+            return False
+
     def scegli_voce(self, id_voce: str) -> None:
-        """Salva la voce. Il modello deve essere già scaricato: mai passare in silenzio a un'altra voce."""
+        """Salva la voce. Il modello deve essere già scaricato (per Google serve la chiave salvata): mai passare in
+        silenzio a un'altra voce."""
         modello, _ = trova_voce(id_voce)
-        if not modello_presente(modello, self._modelli):
+        if modello.motore == GOOGLE:
+            if not self.chiave_google_salvata():
+                raise ErroreProgetto("Manca la chiave Google: salvala da Impostazioni prima di continuare.")
+        elif not modello_presente(modello, self._modelli):
             raise ErroreProgetto("Il modello di questa voce non è ancora scaricato: scaricalo prima di continuare.")
         self.voce = id_voce
 
@@ -70,6 +89,17 @@ class Procedura:
             raise ErroreProgetto("Scegli prima il documento.")
         with Progetto.apri(self.cartella) as p:
             return p.capitoli()
+
+    def quota_prevista(self, ordini: list[int]) -> EsitoQuota | None:
+        """Caratteri da inviare a Google per i capitoli scelti contro la quota gratuita residua del mese. None se la
+        voce non è Google. Di sola lettura: non conta e non blocca."""
+        if self.voce is None or trova_voce(self.voce)[0].motore != GOOGLE:
+            return None
+        if self.cartella is None:
+            raise ErroreProgetto("Scegli prima il documento.")
+        with Progetto.apri(self.cartella) as p:
+            caratteri = p.da_fare(list(ordini))[2]
+        return controlla_quota(caratteri, self.voce, self._leggi_uso())
 
     # 4. Conversione, poi compressione automatica
     def avvia(self, ordini: list[int]) -> Conversione:

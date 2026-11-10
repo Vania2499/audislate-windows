@@ -250,3 +250,49 @@ def test_passi_in_riquadri_viola(app, tmp_path, modelli):
     nomi = [g.passi.widget(i).objectName() for i in range(3)]
     assert nomi == ["riquadro_viola"] * 3 and all(isinstance(g.passi.widget(i), QFrame) for i in range(3))
     assert all(r.objectName() == "voce" for r in g.voci.values())
+
+
+# ---------------------------------------------------------------- voci Google (9e-2)
+GOOGLE_VOCE = "it-IT-Neural2-A"
+
+
+def con_google(tmp_path, modelli, chiave, usati=0):
+    from project import quote
+    uso = quote.UsoMese("2026-11", {quote.NEURAL: usati})
+    pr = Procedura(radice=tmp_path / "lib", modelli=modelli, cerca_ffmpeg=lambda: object(),
+                   ha_chiave=lambda: chiave, leggi_uso=lambda: uso)
+    return ProceduraGuidata(lambda: pr, scegli_file=lambda: ""), pr
+
+
+def test_voci_google_nascoste_senza_chiave(app, tmp_path, modelli):
+    g, _ = con_google(tmp_path, modelli, chiave=False)
+    assert all(r.isHidden() for r in g.voci_google) and g.avviso_google.isHidden()
+
+
+def test_voci_google_con_chiave_e_avviso(app, tmp_path, modelli):
+    g, _ = con_google(tmp_path, modelli, chiave=True)
+    assert all(not r.isHidden() and r.isEnabled() for r in g.voci_google)
+    assert not g.avviso_google.isHidden() and "Google" in g.avviso_google.text()
+
+
+def test_senza_modelli_ma_con_chiave_google_c_e_una_voce(app, tmp_path):
+    g, _ = con_google(tmp_path, tmp_path / "vuota", chiave=True)
+    assert g.voce_scelta() is not None and not g.errore.isVisible()
+
+
+def test_quota_nel_passo_capitoli_con_voce_google(app, tmp_path, modelli, documento):
+    g, pr = con_google(tmp_path, modelli, chiave=True, usati=999_990)
+    g.voci[GOOGLE_VOCE].setChecked(True)
+    porta_al_passo_3(g, documento)
+    assert not g.quota.isHidden() and "Google" in g.quota.text()
+    assert testi.PASSO_QUOTA_ECCEDE.split("{")[0] in g.quota.text()
+    assert SEGRETO not in g.quota.text()
+    g.nessuno.click()
+    assert "0 caratteri" in g.quota.text() and testi.PASSO_QUOTA_ECCEDE.split("{")[0] not in g.quota.text()
+
+
+def test_quota_nascosta_con_voce_locale(app, tmp_path, modelli, documento):
+    g, _ = con_google(tmp_path, modelli, chiave=True)
+    g.voci[VOCE].setChecked(True)
+    porta_al_passo_3(g, documento)
+    assert g.quota.isHidden()
