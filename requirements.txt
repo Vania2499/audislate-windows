@@ -10,3 +10,4 @@ sherpa-onnx==1.13.8
 numpy==2.4.6
 psutil==7.2.2
 PySide6==6.12.0
+keyring==25.7.0
