@@ -197,6 +197,15 @@ def test_la_finestra_ha_la_pagina_impostazioni(app, tmp_path, monkeypatch):
     assert isinstance(f.impostazioni, PaginaImpostazioni) and f.pagine.widget(2) is f.impostazioni
 
 
+def test_fine_conversione_rilegge_le_quote(app, tmp_path, monkeypatch):
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    f = FinestraPrincipale()
+    chiamate = []
+    monkeypatch.setattr(f.impostazioni, "aggiorna_quote", lambda: chiamate.append(1))
+    f.converti.finita.emit("errore")  # vale per ogni stato finale
+    assert chiamate == [1]
+
+
 # ---------------------------------------------------------------- 7g-2: riga «Strumenti» (FFmpeg)
 
 def _ffmpeg_mancante(*a, **kw):

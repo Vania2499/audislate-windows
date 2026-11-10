@@ -108,6 +108,8 @@ class FinestraPrincipale(QMainWindow):
         self.libreria.converti_richiesto.connect(self._riprendi)
         self.libreria.documento_richiesto.connect(self._documento)
         self.converti.apri_libro_richiesto.connect(self._apri_libro)
+        # il contatore delle quote lo scrive il lavoratore: a fine conversione (anche in errore) si rilegge
+        self.converti.finita.connect(lambda _stato: self.impostazioni.aggiorna_quote())
 
         riga.addWidget(barra)
         riga.addWidget(self.pagine, 1)
