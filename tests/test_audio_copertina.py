@@ -120,7 +120,7 @@ def immagine(ff, tmp_path, nome, larghezza, altezza, estensione="jpg", qualita="
 @pytest.mark.parametrize("larghezza, altezza", [(2000, 3000), (3000, 2000), (801, 533), (1200, 801)])
 def test_grande_si_riduce_a_800_px_mantenendo_le_proporzioni(ff, tmp_path, larghezza, altezza):
     dati = immagine(ff, tmp_path, "g", larghezza, altezza)
-    info = normalizza_copertina(ff, dati, tmp_path / "usc" / "copertina.jpg")
+    info = normalizza_copertina(ff, dati, tmp_path / "usc" / "copertina.jpg", quadrata=False)
     scritto = (tmp_path / "usc" / "copertina.jpg").read_bytes()
     assert valida_copertina(scritto) == info and info.tipo == "jpeg" and max(info.larghezza, info.altezza) == 800
     assert abs(info.larghezza / info.altezza - larghezza / altezza) < 0.01 and len(scritto) < len(dati)
@@ -137,8 +137,23 @@ def test_dimensione_tipica_del_jpeg_ridotto(ff, tmp_path):
 @pytest.mark.ffmpeg
 def test_piccola_non_si_ingrandisce_ma_si_normalizza(ff, tmp_path):
     dati = immagine(ff, tmp_path, "p", 120, 80)
-    info = normalizza_copertina(ff, dati, tmp_path / "c.jpg")
+    info = normalizza_copertina(ff, dati, tmp_path / "c.jpg", quadrata=False)
     assert (info.larghezza, info.altezza) == (120, 80)
+    info = normalizza_copertina(ff, dati, tmp_path / "q.jpg")
+    assert (info.larghezza, info.altezza) == (120, 120)
+
+
+@pytest.mark.ffmpeg
+@pytest.mark.parametrize("larghezza, altezza", [(2000, 3000), (3000, 2000), (387, 599), (1000, 1000)])
+def test_quadrata_di_predefinito_con_immagine_intera_e_bordi_neri(ff, tmp_path, larghezza, altezza):
+    dati = immagine(ff, tmp_path, "g", larghezza, altezza)
+    info = normalizza_copertina(ff, dati, tmp_path / "c.jpg")
+    assert info.tipo == "jpeg" and info.larghezza == info.altezza and info.larghezza <= 800
+    if larghezza != altezza:
+        # un pixel d'angolo cade nella banda: nero (tolleranza della compressione JPEG)
+        r = subprocess.run([str(ff.ffmpeg), "-v", "error", "-i", str(tmp_path / "c.jpg"), "-vf", "crop=2:2:0:0,format=gray",
+                            "-frames:v", "1", "-f", "rawvideo", "-"], capture_output=True, check=True)
+        assert max(r.stdout) <= 24  # nero (0 in JPEG a pieno intervallo, 16 nel limitato)
 
 
 @pytest.mark.ffmpeg

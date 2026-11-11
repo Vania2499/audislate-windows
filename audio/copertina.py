@@ -97,9 +97,11 @@ def valida_copertina(dati: bytes) -> InfoCopertina:
 
 
 def normalizza_copertina(ffmpeg: Ffmpeg, dati: bytes, destinazione: str | Path, *, lato_max: int = LATO_RIDOTTO,
-                         qualita: int = QUALITA_JPEG, timeout_s: float = TIMEOUT_S) -> InfoCopertina:
-    """Scrive in `destinazione` un JPEG standard (4:2:0) di al massimo `lato_max` px per lato. Se `destinazione` esiste già non
-    si tocca in caso di errore. Restituisce le informazioni del file prodotto."""
+                         qualita: int = QUALITA_JPEG, timeout_s: float = TIMEOUT_S, quadrata: bool = True) -> InfoCopertina:
+    """Scrive in `destinazione` un JPEG standard (4:2:0) di al massimo `lato_max` px per lato. Con `quadrata` (predefinito)
+    l'immagine intera è centrata su un quadrato nero (lato = il maggiore dei due): nella cornice quadrata dell'app Android
+    (ContentScale.Crop) così non si taglia niente. Se `destinazione` esiste già non si tocca in caso di errore. Restituisce le
+    informazioni del file prodotto."""
     sorgente = valida_copertina(dati)
     destinazione = Path(destinazione)
     ingresso = destinazione.with_name(destinazione.name + ".in" + sorgente.estensione + ".parziale")
@@ -107,7 +109,10 @@ def normalizza_copertina(ffmpeg: Ffmpeg, dati: bytes, destinazione: str | Path, 
     try:
         destinazione.parent.mkdir(parents=True, exist_ok=True)
         ingresso.write_bytes(dati)
-        filtro = (f"scale='min({lato_max},iw)':'min({lato_max},ih)':force_original_aspect_ratio=decrease,format=yuvj420p")
+        filtro = (f"scale='min({lato_max},iw)':'min({lato_max},ih)':force_original_aspect_ratio=decrease")
+        if quadrata:
+            filtro += ",pad=w='max(iw,ih)':h='max(iw,ih)':x='(ow-iw)/2':y='(oh-ih)/2':color=black"
+        filtro += ",format=yuvj420p"
         comando = [str(ffmpeg.ffmpeg), "-hide_banner", "-nostdin", "-loglevel", "error", "-nostats", "-y", "-i", str(ingresso),
                    "-vf", filtro, "-frames:v", "1", "-c:v", "mjpeg", "-q:v", str(qualita), "-f", "mjpeg", str(uscita)]
         with tempfile.TemporaryFile() as err:

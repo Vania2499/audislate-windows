@@ -164,15 +164,17 @@ def _impronta_m4b(progetto: Progetto, bitrate: int, normalizza: Normalizzazione 
 # ---------------------------------------------------------------- copertina
 
 def prepara_copertina(progetto: Progetto, ffmpeg: Ffmpeg) -> Path | None:
-    """Riduce la copertina originale a un JPEG di al massimo 800 px, UNA volta per libro (`copertina_800.jpg`; si riusa se è
-    più recente dell'originale e valida). Senza copertina, o con una che non si riesce a ridurre: None."""
+    """Riduce la copertina originale a un JPEG quadrato di al massimo 800 px (immagine intera su fondo nero), UNA volta per
+    libro (`copertina_800.jpg`; si riusa se è più recente dell'originale, valida e quadrata). Senza copertina, o con una che non si riesce a ridurre: None."""
     originale = progetto.copertina()
     if originale is None:
         return None
     uscita = progetto.cartella / FILE_COPERTINA_RIDOTTA
     try:
         if uscita.is_file() and uscita.stat().st_mtime >= originale.stat().st_mtime:
-            if valida_copertina(uscita.read_bytes()).tipo == "jpeg":
+            vecchia = valida_copertina(uscita.read_bytes())
+            # una ridotta non quadrata è della versione precedente: si rifà (la cornice dell'Android è quadrata)
+            if vecchia.tipo == "jpeg" and vecchia.larghezza == vecchia.altezza:
                 return uscita
     except (OSError, CopertinaNonValida):
         pass
