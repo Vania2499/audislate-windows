@@ -5,6 +5,23 @@ Audislate utilizza software di terze parti. Questo file elenca i componenti
 distribuiti con licenze open source e spiega i diritti che ne derivano.
 
 
+0. Licenza di Audislate
+-----------------------
+
+Audislate è software libero: puoi ridistribuirlo e/o modificarlo secondo i
+termini della GNU General Public License, versione 3 (GPLv3) o, a tua scelta,
+di una versione successiva. Il motivo è che l'applicazione include sherpa-onnx
+con eSpeak-ng (GPL v3 o successiva): vedi la sezione 2.
+
+Audislate è distribuita SENZA ALCUNA GARANZIA. Il testo completo della licenza
+è in _internal\licenses\GPL-3.0.txt (e in LICENSE nel codice sorgente) ed è
+disponibile all'indirizzo https://www.gnu.org/licenses/gpl-3.0.html
+
+Il codice sorgente di Audislate viene fornito con la stessa licenza. L'indirizzo
+pubblico da cui scaricarlo sarà indicato in questo file prima della
+distribuzione.
+
+
 1. PySide6 / Qt for Python e Qt
 -------------------------------
 
@@ -19,9 +36,9 @@ rilasciate con la GNU Lesser General Public License, versione 3 (LGPLv3).
   Progetto:      https://doc.qt.io/qtforpython/
   Licenze Qt:    https://www.qt.io/licensing/
 
-Audislate in sé NON è coperta dalla LGPL. È un'opera separata che utilizza le
-librerie sopra indicate, le quali sono collegate dinamicamente e distribuite
-come file separati insieme all'applicazione.
+Audislate in sé NON è coperta dalla LGPL (è sotto GPLv3, vedi la sezione 0). Le
+librerie sopra indicate sono collegate dinamicamente e distribuite come file
+separati insieme all'applicazione.
 
 Una copia completa della LGPLv3 (e della GPLv3, a cui essa rinvia) è inclusa
 con questa applicazione nei file:
@@ -81,8 +98,10 @@ Ogni progetto mantiene il proprio avviso di copyright; i testi completi si
 trovano nei file di licenza dei rispettivi pacchetti (cartelle *.dist-info in
 _internal, quando presenti) e nei siti dei progetti.
 
-  sherpa-onnx 1.13.8 (motori Piper e Kokoro) ........ Apache-2.0
+  sherpa-onnx 1.13.8 (motori Piper e Kokoro) ........ Apache-2.0 (come dichiarato nei suoi metadati)
       https://github.com/k2-fsa/sherpa-onnx
+  eSpeak-ng (incluso in sherpa-onnx 1.13.8) ......... GPL v3 o successiva
+      https://github.com/espeak-ng/espeak-ng
   ONNX Runtime (incluso in sherpa-onnx) .............. MIT
       https://github.com/microsoft/onnxruntime
   numpy 2.4.6 ........................................ BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0
@@ -113,9 +132,11 @@ Non inclusi nell'installatore, scaricati dall'utente al primo uso:
   - FFmpeg (build statica LGPL di BtbN, https://github.com/BtbN/FFmpeg-Builds),
     scaricato nella cartella dati dell'utente.
 
-Nota su eSpeak-ng: le librerie di sherpa-onnx incluse contengono riferimenti
-a eSpeak-ng (licenza GPL) per la fonetica di Kokoro. Quali obblighi ne
-derivino per la distribuzione NON è stato verificato.
+Nota su eSpeak-ng: la versione di sherpa-onnx inclusa (1.13.8) contiene
+eSpeak-ng, usato per la fonetica di Kokoro. I metadati di sherpa-onnx
+dichiarano solo la licenza Apache-2.0 e non nominano eSpeak-ng: l'inclusione
+risulta dalle stringhe nelle DLL e dalle informazioni dell'autore di
+Audislate. Per questo Audislate è distribuita sotto GPLv3 (sezione 0).
 
 
 Questo file ha scopo informativo e non modifica i termini delle licenze elencate.
