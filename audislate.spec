@@ -21,7 +21,8 @@ esclusi = [
     "PySide6.QtOpenGL", "PySide6.QtDesigner", "PySide6.QtTest",
 ]
 
-a = Analysis(["main.py"], pathex=["."], binaries=binari, datas=[("ui/risorse/logo.png", "ui/risorse")] + dati_extra,
+a = Analysis(["main.py"], pathex=["."], binaries=binari, datas=[("ui/risorse/logo.png", "ui/risorse"), ("LICENZE_TERZE_PARTI.txt", "."),
+                                           ("licenses/LGPL-3.0.txt", "licenses"), ("licenses/GPL-3.0.txt", "licenses")] + dati_extra,
              hiddenimports=nascosti, excludes=esclusi, noarchive=False)
 pyz = PYZ(a.pure)
 exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name="Audislate", console=False, upx=False,

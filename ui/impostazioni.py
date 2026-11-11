@@ -7,10 +7,12 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Callable
 
-from PySide6.QtCore import QObject, Qt, QThread, Signal
+from PySide6.QtCore import QObject, Qt, QThread, QUrl, Signal
+from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit, QMessageBox,
                                QProgressBar, QPushButton, QScrollArea, QVBoxLayout, QWidget)
 
+from percorsi import file_licenze
 from audio.errori import ErroreAudio
 from audio.ffmpeg import FFMPEG_9_0_2, scarica_ffmpeg, trova_ffmpeg
 from engines import CATALOGO
@@ -226,6 +228,14 @@ class PaginaImpostazioni(QWidget):
         nota = QLabel(testi.IMPOSTAZIONI_CARTELLE_NOTA)
         nota.setObjectName("sottotitolo")
         v.addWidget(nota)
+
+        # Licenze
+        v.addWidget(self._sezione(testi.IMPOSTAZIONI_LICENZE))
+        self.licenze_btn = QPushButton(testi.IMPOSTAZIONI_LICENZE_APRI)
+        self.licenze_btn.setObjectName("testo")
+        self.licenze_btn.setCursor(Qt.PointingHandCursor)
+        self.licenze_btn.clicked.connect(self._apri_licenze)
+        v.addWidget(self.licenze_btn, 0, Qt.AlignLeft)
         v.addStretch(1)
 
         self._controlla_ffmpeg()
@@ -243,6 +253,11 @@ class PaginaImpostazioni(QWidget):
         s = QLabel(testo)
         s.setObjectName("sezione")
         return s
+
+    def _apri_licenze(self) -> None:
+        percorso = file_licenze()
+        if not percorso.is_file() or not QDesktopServices.openUrl(QUrl.fromLocalFile(str(percorso))):
+            self._mostra([testi.IMPOSTAZIONI_LICENZE_MANCA])
 
     def _riga_cartella(self, campo: str, nome: str) -> QHBoxLayout:
         riga = QHBoxLayout()

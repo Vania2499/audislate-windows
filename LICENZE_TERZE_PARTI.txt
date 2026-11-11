@@ -1,0 +1,121 @@
+LICENZE DI TERZE PARTI
+======================
+
+Audislate utilizza software di terze parti. Questo file elenca i componenti
+distribuiti con licenze open source e spiega i diritti che ne derivano.
+
+
+1. PySide6 / Qt for Python e Qt
+-------------------------------
+
+Questa applicazione utilizza PySide6 (Qt for Python) e le librerie Qt, che sono
+rilasciate con la GNU Lesser General Public License, versione 3 (LGPLv3).
+
+  Componente:    PySide6 (Qt for Python), shiboken6, Qt
+  Versione:      6.12.0
+  Moduli usati:  QtCore, QtGui, QtWidgets
+  Copyright:     (C) The Qt Company Ltd. e altri collaboratori
+  Licenza:       GNU Lesser General Public License v3.0 (LGPL-3.0)
+  Progetto:      https://doc.qt.io/qtforpython/
+  Licenze Qt:    https://www.qt.io/licensing/
+
+Audislate in sé NON è coperta dalla LGPL. È un'opera separata che utilizza le
+librerie sopra indicate, le quali sono collegate dinamicamente e distribuite
+come file separati insieme all'applicazione.
+
+Una copia completa della LGPLv3 (e della GPLv3, a cui essa rinvia) è inclusa
+con questa applicazione nei file:
+
+  _internal\licenses\LGPL-3.0.txt
+  _internal\licenses\GPL-3.0.txt
+
+(percorsi relativi alla cartella di installazione di Audislate) ed è
+disponibile all'indirizzo https://www.gnu.org/licenses/lgpl-3.0.html
+
+
+Codice sorgente
+---------------
+
+Il codice sorgente delle librerie LGPL utilizzate da questa applicazione
+(PySide6 e Qt), nella versione distribuita con essa, è disponibile ai
+seguenti indirizzi pubblici:
+
+  PySide6 / Qt for Python: https://code.qt.io/cgit/pyside/pyside-setup.git/
+  Qt:                      https://download.qt.io/official_releases/qt/
+  Versione distribuita:    PySide6 6.12.0 (e la versione di Qt 6 inclusa in
+                           quella versione)
+
+Non abbiamo modificato queste librerie.
+
+
+Il tuo diritto di sostituire le librerie
+-----------------------------------------
+
+In base alla LGPLv3 puoi modificare le librerie Qt/PySide6 e utilizzare la tua
+versione modificata con questa applicazione. Per farlo:
+
+  1. Ottieni o compila una versione compatibile di PySide6/Qt (stessa versione
+     major.minor, cioè 6.12) dai sorgenti indicati sopra.
+  2. Nella cartella di installazione di Audislate (di predefinito
+     %LOCALAPPDATA%\Programs\Audislate; nella versione portable, la cartella
+     in cui hai estratto lo zip), sostituisci i file delle librerie presenti in:
+
+       _internal\PySide6\        (moduli PySide6 e DLL di Qt)
+       _internal\shiboken6\      (runtime di shiboken6)
+
+     con la tua versione, mantenendo gli stessi nomi di file.
+  3. Avvia normalmente Audislate. L'applicazione caricherà le librerie
+     sostituite.
+
+Il reverse engineering dell'applicazione è consentito nella misura necessaria
+per il debug di tali modifiche, come previsto dalla LGPLv3.
+
+Nessuna disposizione dei termini di licenza di Audislate limita questi diritti.
+
+
+2. Altri componenti di terze parti
+----------------------------------
+
+Le licenze sono quelle dichiarate nei metadati dei pacchetti Python inclusi.
+Ogni progetto mantiene il proprio avviso di copyright; i testi completi si
+trovano nei file di licenza dei rispettivi pacchetti (cartelle *.dist-info in
+_internal, quando presenti) e nei siti dei progetti.
+
+  sherpa-onnx 1.13.8 (motori Piper e Kokoro) ........ Apache-2.0
+      https://github.com/k2-fsa/sherpa-onnx
+  ONNX Runtime (incluso in sherpa-onnx) .............. MIT
+      https://github.com/microsoft/onnxruntime
+  numpy 2.4.6 ........................................ BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0
+  psutil 7.2.2 ....................................... BSD-3-Clause
+  lxml 6.1.3 ......................................... BSD-3-Clause
+  beautifulsoup4 4.15.0 / soupsieve 4.0.1 ............ MIT
+  python-docx 1.2.0 .................................. MIT
+  pdfminer.six 20260107 .............................. MIT
+  pypdf 6.21.4 ....................................... BSD-3-Clause
+  cryptography 50.0.2 ................................ Apache-2.0 OR BSD-3-Clause
+  cffi 2.1.1 ......................................... MIT-0
+  pycparser 3.12 ..................................... BSD-3-Clause
+  charset-normalizer 3.5.2 ........................... MIT
+  markdown-it-py 4.2.0 / mdurl 0.1.2 ................. MIT
+  keyring 25.7.0 ..................................... MIT
+  pywin32-ctypes 0.2.3 ............................... BSD-3-Clause
+  importlib_metadata 10.2.0 .......................... Apache-2.0
+  zipp 4.1.2, more-itertools 11.2.1,
+  jaraco.classes 3.4.0, jaraco.context 6.1.2,
+  jaraco.functools 4.6.0 ............................. MIT
+  Python 3.11 (interprete incluso) ................... Python Software Foundation License
+      https://docs.python.org/3/license.html
+
+Non inclusi nell'installatore, scaricati dall'utente al primo uso:
+
+  - Modelli vocali Kokoro (Apache-2.0) e Piper / voce Paola (dataset CC0 1.0;
+    la licenza esatta della voce non è stata verificata).
+  - FFmpeg (build statica LGPL di BtbN, https://github.com/BtbN/FFmpeg-Builds),
+    scaricato nella cartella dati dell'utente.
+
+Nota su eSpeak-ng: le librerie di sherpa-onnx incluse contengono riferimenti
+a eSpeak-ng (licenza GPL) per la fonetica di Kokoro. Quali obblighi ne
+derivino per la distribuzione NON è stato verificato.
+
+
+Questo file ha scopo informativo e non modifica i termini delle licenze elencate.

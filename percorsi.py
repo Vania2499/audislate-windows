@@ -13,6 +13,12 @@ def cartella_app() -> Path:
     return Path(__file__).resolve().parent
 
 
+def file_licenze() -> Path:
+    """File delle licenze di terze parti: in _internal nel pacchetto, nella radice del progetto altrimenti."""
+    base = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
+    return base / "LICENZE_TERZE_PARTI.txt"
+
+
 def e_portable(cartella: Path | None = None) -> bool:
     return ((cartella or cartella_app()) / NOME_MARCATORE).is_file()
 

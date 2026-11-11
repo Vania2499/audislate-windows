@@ -53,3 +53,14 @@ def test_le_cinque_cartelle_seguono_la_radice(monkeypatch, tmp_path):
 
 def test_nel_repository_non_c_il_marcatore():
     assert not percorsi.e_portable(), "portable.txt nella cartella del progetto: i test userebbero dati/"
+
+
+def test_file_licenze_esiste_e_cita_qt():
+    from percorsi import file_licenze
+    p = file_licenze()
+    assert p.is_file()
+    testo = p.read_text(encoding="utf-8")
+    assert "LGPL" in testo and "6.12.0" in testo
+    assert "@" not in testo  # nessuna e-mail
+    for nome in ("LGPL-3.0.txt", "GPL-3.0.txt"):
+        assert (p.parent / "licenses" / nome).is_file()
