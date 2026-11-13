@@ -61,6 +61,7 @@ def test_file_licenze_esiste_e_cita_qt():
     assert p.is_file()
     testo = p.read_text(encoding="utf-8")
     assert "LGPL" in testo and "6.12.0" in testo
-    assert "@" not in testo  # nessuna e-mail
+    # solo l'indirizzo noreply di GitHub è ammesso (decisione del 2026-11-13)
+    assert testo.replace("@users.noreply.github.com", "").count("@") == 0
     for nome in ("LGPL-3.0.txt", "GPL-3.0.txt"):
         assert (p.parent / "licenses" / nome).is_file()
