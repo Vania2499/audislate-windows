@@ -1,3 +1,5 @@
+# Audislate - Copyright (C) 2026 Vania2499 <172030025+Vania2499@users.noreply.github.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Motore Kokoro (voci Sara e Nicola, italiano) con sherpa-onnx 1.13.8.
 
 Configurazione come nell'app Android (LocalOnnxTtsEngine.kt) e come provata in Fase 0 e 2g: modello multilingua,

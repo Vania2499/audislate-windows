@@ -1,3 +1,5 @@
+# Audislate - Copyright (C) 2026 Vania2499 <172030025+Vania2499@users.noreply.github.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Regola `ordinali`: «1°» «1º» «1ª» con il genere, «20esimo/20esima/20esimi/20esime», «n° 5» → «numero 5».
 
 Anche i gradi: «30° nord», «a 45° di latitudine» → «trenta gradi» (il segno ° davanti a una direzione non è un ordinale).

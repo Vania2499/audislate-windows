@@ -1,3 +1,5 @@
+# Audislate - Copyright (C) 2026 Vania2499 <172030025+Vania2499@users.noreply.github.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
 """COPIA IN PYTHON delle regole di importazione dell'app Android, per i test della Fase 6.
 
 Riproduce `BookSharingManager.importBookZip` (C:\\Audislate\\epubaudiocast\\...\\utils\\BookSharingManager.kt) com'è stato letto. NON è

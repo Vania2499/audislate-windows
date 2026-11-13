@@ -1,3 +1,5 @@
+# Audislate - Copyright (C) 2026 Vania2499 <172030025+Vania2499@users.noreply.github.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Fase 3: motori vocali (Piper, Kokoro). Se uno spezzone non viene sintetizzato si solleva un errore chiaro: mai
 un'altra voce al suo posto."""
 from .base import Audio, Impostazioni, TtsEngine, Voce

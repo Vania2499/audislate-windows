@@ -1,3 +1,5 @@
+# Audislate - Copyright (C) 2026 Vania2499 <172030025+Vania2499@users.noreply.github.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Fase 5f-2: dal WAV dei capitoli ai file compressi (M4A, Opus) e al M4B del libro, dentro il progetto.
 
 I file stanno in `audio/` con il nome che usa l'app Android, `NN_titolo.ext`, dove NN è l'ordine del capitolo nel progetto

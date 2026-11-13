@@ -1,3 +1,5 @@
+# Audislate - Copyright (C) 2026 Vania2499 <172030025+Vania2499@users.noreply.github.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Motore finto per i test dei motori e, più avanti, dell'interfaccia: nessun modello, nessun sherpa-onnx.
 
 Produce audio di silenzio con una durata decisa dal test (predefinita 0,05 s per carattere, sopra la soglia di

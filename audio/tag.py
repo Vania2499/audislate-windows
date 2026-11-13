@@ -1,3 +1,5 @@
+# Audislate - Copyright (C) 2026 Vania2499 <172030025+Vania2499@users.noreply.github.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Fase 5c: tag dei capitoli (titolo, album, autore, traccia, genere, lingua) per M4A e per Opus.
 
 M4A: i tag si passano a FFmpeg come argomenti `-metadata` (title, album, artist, album_artist, track «n/N», genre) più la lingua

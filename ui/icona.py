@@ -1,3 +1,5 @@
+# Audislate - Copyright (C) 2026 Vania2499 <172030025+Vania2499@users.noreply.github.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Icona dell'app: il logo dell'app Android (ui/risorse/logo.png); se manca, una nota bianca su quadrato viola disegnata nel codice."""
 from pathlib import Path
 

@@ -1,3 +1,5 @@
+# Audislate - Copyright (C) 2026 Vania2499 <172030025+Vania2499@users.noreply.github.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Fase 6d: funzioni per l'interfaccia (la Fase 7 le collega al trascinamento e ai pulsanti). Nessuna dipendenza da PySide6.
 
 - `importa_percorsi`: importa come libri «solo audio» ciò che l'utente trascina o sceglie. Ogni cartella e ogni zip è un libro; tutti i

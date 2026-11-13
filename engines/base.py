@@ -1,3 +1,5 @@
+# Audislate - Copyright (C) 2026 Vania2499 <172030025+Vania2499@users.noreply.github.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Classe base dei motori vocali: carica, elenca le voci, sintetizza uno spezzone, chiude.
 
 Regole comuni (le fanno rispettare qui, non le singole implementazioni):

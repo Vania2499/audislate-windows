@@ -1,3 +1,5 @@
+# Audislate - Copyright (C) 2026 Vania2499 <172030025+Vania2499@users.noreply.github.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Fase 7f-2a: crea_libri_da_testo e importa_libri. I libri si generano nel test; nessun testo vero nei messaggi."""
 from pathlib import Path
 

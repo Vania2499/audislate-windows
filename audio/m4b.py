@@ -1,3 +1,5 @@
+# Audislate - Copyright (C) 2026 Vania2499 <172030025+Vania2499@users.noreply.github.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Fase 5d: tutto il libro in un solo file M4B con i capitoli (AAC-LC).
 
 `crea_m4b(ffmpeg, capitoli, destinazione, tag, copertina)` unisce i WAV dei capitoli con il demuxer `concat` e li codifica UNA volta

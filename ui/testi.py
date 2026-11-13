@@ -1,3 +1,5 @@
+# Audislate - Copyright (C) 2026 Vania2499 <172030025+Vania2499@users.noreply.github.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Tutti i testi dell'interfaccia, in italiano, in un solo file. Etichette brevi, nessun pulsante doppio.
 Nessun nome si ripete (lo controlla tests/test_ui_base.py)."""
 

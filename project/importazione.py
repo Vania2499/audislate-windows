@@ -1,3 +1,5 @@
+# Audislate - Copyright (C) 2026 Vania2499 <172030025+Vania2499@users.noreply.github.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Fase 6c-1: lettura e validazione di una sorgente da importare come libro «solo audio». Non scrive nulla nei progetti.
 
 La sorgente è uno zip, una cartella o uno o più file audio sciolti. Le regole sono quelle dell'importatore dell'app Android

@@ -1,4 +1,6 @@
-﻿"""Genera ui/risorse/audislate.ico (piÃ¹ misure, voci PNG) da ui/risorse/logo.png. Si lancia a mano quando cambia il logo."""
+﻿# Audislate - Copyright (C) 2026 Vania2499 <172030025+Vania2499@users.noreply.github.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Genera ui/risorse/audislate.ico (piÃ¹ misure, voci PNG) da ui/risorse/logo.png. Si lancia a mano quando cambia il logo."""
 import struct
 import sys
 from pathlib import Path

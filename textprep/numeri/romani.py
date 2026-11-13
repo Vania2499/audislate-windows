@@ -1,3 +1,5 @@
+# Audislate - Copyright (C) 2026 Vania2499 <172030025+Vania2499@users.noreply.github.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Regola `romani`: numeri romani solo ben formati e in contesto esplicito.
 
 Contesti: dopo «capitolo», «parte», «libro», «volume», «secolo»...; prima di «secolo», «millennio»; «II guerra mondiale»;

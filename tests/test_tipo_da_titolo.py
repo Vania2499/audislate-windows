@@ -1,3 +1,5 @@
+# Audislate - Copyright (C) 2026 Vania2499 <172030025+Vania2499@users.noreply.github.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Il tipo del capitolo dedotto dal titolo («Indice dei Capitoli», «Note»...) per MD, TXT e DOCX, come per EPUB e PDF."""
 import pytest
 from docx import Document

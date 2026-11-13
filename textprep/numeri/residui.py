@@ -1,3 +1,5 @@
+# Audislate - Copyright (C) 2026 Vania2499 <172030025+Vania2499@users.noreply.github.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Regola `residui`: ultima passata. Ogni cifra rimasta (codici, sigle, formule, indirizzi, numeri non leggibili) si legge
 cifra per cifra, mai si salta in silenzio: ogni gruppo di cifre è contato (`num_cifre_a_una_a_una`) e la parola che lo
 contiene va in `Rapporto.da_rivedere`, con la categoria nel nome della regola (`codice`, `indirizzo`, `altro`).

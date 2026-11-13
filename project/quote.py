@@ -1,3 +1,5 @@
+# Audislate - Copyright (C) 2026 Vania2499 <172030025+Vania2499@users.noreply.github.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Fase 9a (Google Cloud TTS): contatore mensile dei caratteri inviati a Google, per famiglia di voci. Senza Qt.
 
 Google non dice quanto resta: è un contatore LOCALE, come nell'app Android (che però salva in un suo file: qui il file è

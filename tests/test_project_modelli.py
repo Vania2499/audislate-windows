@@ -1,3 +1,5 @@
+# Audislate - Copyright (C) 2026 Vania2499 <172030025+Vania2499@users.noreply.github.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Test del passo 4e (parte A): il criterio della Fase 4 con i motori veri, nel processo di conversione separato.
 
 Chiudendo l'app a metà capitolo, la conversione riparte senza rifare i capitoli completati né gli spezzoni già salvati.

@@ -1,3 +1,5 @@
+# Audislate - Copyright (C) 2026 Vania2499 <172030025+Vania2499@users.noreply.github.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Prova di mutazione del passo 5f-2: toglie un controllo alla volta da project/compressione.py e lancia i test.
 Uso: .venv\\Scripts\\python.exe fase5\\mutazione_5f2.py [da] [a]   (indici dei mutanti, per spezzare la prova)
 Ripristina sempre il file originale. Stampa solo il nome del mutante e se i test lo hanno preso."""

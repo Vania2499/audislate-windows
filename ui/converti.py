@@ -1,3 +1,5 @@
+# Audislate - Copyright (C) 2026 Vania2499 <172030025+Vania2499@users.noreply.github.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Pagina Converti (7d-2): avanzamento della conversione in corso, Pausa/Riprendi e Annulla. Nessun testo del libro."""
 from __future__ import annotations
 

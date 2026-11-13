@@ -1,3 +1,5 @@
+# Audislate - Copyright (C) 2026 Vania2499 <172030025+Vania2499@users.noreply.github.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Regola `intervalli`: «10-20» → «dieci a venti»; «tra 10-20» → «tra dieci e venti»; «da 10-20» → «da dieci a venti».
 
 Solo se entrambi i lati sono numeri veri e il secondo è maggiore del primo e non ha più di una cifra in più

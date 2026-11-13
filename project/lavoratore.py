@@ -1,3 +1,5 @@
+# Audislate - Copyright (C) 2026 Vania2499 <172030025+Vania2499@users.noreply.github.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Fase 4c-1: il ciclo di conversione di un lavoro (nel processo che lo esegue).
 
 `esegui_lavoro(progetto, motore, id_lavoro, comandi)` converte i capitoli del lavoro uno dopo l'altro con

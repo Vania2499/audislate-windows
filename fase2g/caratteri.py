@@ -1,3 +1,5 @@
+# Audislate - Copyright (C) 2026 Vania2499 <172030025+Vania2499@users.noreply.github.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Fase 2g, punto 2: come Piper e Kokoro (eSpeak-ng) trattano i caratteri dubbi che compaiono nei libri reali.
 Strumento di prova, non prodotto. Le frasi sono sintetiche (nessun testo di libri).
 

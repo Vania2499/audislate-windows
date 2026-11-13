@@ -1,3 +1,5 @@
+# Audislate - Copyright (C) 2026 Vania2499 <172030025+Vania2499@users.noreply.github.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Fase 7h-1: procedura guidata (Voce → Documento → Testo e capitoli → Conversione + compressione automatica).
 FFmpeg e il processo di conversione sono finti; il testo si genera nel test e non compare mai nei messaggi."""
 from pathlib import Path

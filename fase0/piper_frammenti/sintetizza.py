@@ -1,3 +1,5 @@
+# Audislate - Copyright (C) 2026 Vania2499 <172030025+Vania2499@users.noreply.github.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Piper Paola: una sintesi = un processo = un WAV. 2 thread, CPU, senza debug.
 
 Uso: python -I sintetizza.py <int8|fp32> <lunghi|corti> <noise_scale> <noise_scale_w> <length_scale> <nome>

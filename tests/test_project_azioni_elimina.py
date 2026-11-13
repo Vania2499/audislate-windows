@@ -1,3 +1,5 @@
+# Audislate - Copyright (C) 2026 Vania2499 <172030025+Vania2499@users.noreply.github.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Fase 7i-C: `elimina_libro` (solo la cartella del progetto, solo sotto la radice, mai con una conversione attiva)."""
 import pytest
 

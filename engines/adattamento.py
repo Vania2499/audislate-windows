@@ -1,3 +1,5 @@
+# Audislate - Copyright (C) 2026 Vania2499 <172030025+Vania2499@users.noreply.github.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Passo 3e: adattamento del testo preparato al motore, applicato a ogni spezzone subito prima della sintesi.
 
 `textprep` resta neutro (forma tipografica: «…», « » senza spazi interni). Le preferenze dei motori, emerse

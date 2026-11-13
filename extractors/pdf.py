@@ -1,3 +1,5 @@
+# Audislate - Copyright (C) 2026 Vania2499 <172030025+Vania2499@users.noreply.github.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Estrattore PDF: pdfminer.six (MIT) per il testo con la sua posizione, pypdf (BSD-3) per metadati e cifratura.
 
 Solo estrazione: nessuna pulizia del testo (Fase 2). Dentro un paragrafo gli a capo restano «\\n» e il

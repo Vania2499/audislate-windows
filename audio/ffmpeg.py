@@ -1,3 +1,5 @@
+# Audislate - Copyright (C) 2026 Vania2499 <172030025+Vania2499@users.noreply.github.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Fase 5a: FFmpeg. Trovarlo, controllare che vada bene e, se manca, scaricarlo con controllo SHA-256.
 
 Perché una build precisa: FFmpeg è un programma esterno che lanciamo come processo a parte. Si usa una build LGPL

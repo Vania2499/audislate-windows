@@ -1,3 +1,5 @@
+# Audislate - Copyright (C) 2026 Vania2499 <172030025+Vania2499@users.noreply.github.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Fase 5b: un capitolo WAV compresso in M4A (AAC-LC) oppure Opus con FFmpeg.
 
 `comprimi_wav(ffmpeg, wav, destinazione, opzioni)` controlla il WAV, lancia FFmpeg (senza finestra, senza input da tastiera,

@@ -1,3 +1,5 @@
+# Audislate - Copyright (C) 2026 Vania2499 <172030025+Vania2499@users.noreply.github.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Catalogo dei modelli vocali: cosa scaricare, come verificarlo, quali voci contiene.
 
 I dati vengono dall'app Android (LocalTtsModel.kt: URL, cartelle, id delle voci) e da Fase 0 (SHA-256). Android non

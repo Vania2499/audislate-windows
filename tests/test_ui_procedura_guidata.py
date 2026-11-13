@@ -1,3 +1,5 @@
+# Audislate - Copyright (C) 2026 Vania2499 <172030025+Vania2499@users.noreply.github.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Fase 7h-2: procedura guidata a 4 passi (Qt «offscreen»; FFmpeg e compressione finti, conversione con il motore di prova)."""
 import os
 

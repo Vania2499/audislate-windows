@@ -1,3 +1,5 @@
+# Audislate - Copyright (C) 2026 Vania2499 <172030025+Vania2499@users.noreply.github.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Fase 4c: alimentazione del computer e sistema tenuto sveglio durante la conversione (solo libreria standard).
 
 A batteria Windows rallenta la CPU e i tempi raddoppiano (misurato in Fase 2g: Kokoro circa 1,2 contro 0,6 minuti di

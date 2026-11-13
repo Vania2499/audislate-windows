@@ -1,3 +1,5 @@
+# Audislate - Copyright (C) 2026 Vania2499 <172030025+Vania2499@users.noreply.github.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Fase 7b: pagina Libreria (senza schermo: Qt «offscreen»; importazione ed Esplora file sono funzioni finte)."""
 import os
 from pathlib import Path

@@ -1,3 +1,5 @@
+# Audislate - Copyright (C) 2026 Vania2499 <172030025+Vania2499@users.noreply.github.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Prova di mutazione di 6c-2 (copia_audio, durata_ms_file, Progetto.crea_importato): ogni mutazione deve far fallire almeno un test.
 Ripristina sempre i file (byte per byte)."""
 import subprocess

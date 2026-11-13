@@ -1,3 +1,5 @@
+# Audislate - Copyright (C) 2026 Vania2499 <172030025+Vania2499@users.noreply.github.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Regola `orari`: «10:30» → «dieci e trenta»; «10:00» → «dieci»; «alle 10.30», «ore 8.05» (il punto vale solo dopo
 «ore», «alle», «dalle», «fino alle», «verso le»). Un rapporto come «3:2» (minuti a una cifra) non è un orario.
 """

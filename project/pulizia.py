@@ -1,3 +1,5 @@
+# Audislate - Copyright (C) 2026 Vania2499 <172030025+Vania2499@users.noreply.github.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Fase 4c: pulizia dopo un annullamento. Sta a parte perché la usano sia il processo di conversione (annullamento
 cooperativo) sia il controllore (annullamento con processo terminato) e perché è sicura da ripetere."""
 from __future__ import annotations

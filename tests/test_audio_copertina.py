@@ -1,3 +1,5 @@
+# Audislate - Copyright (C) 2026 Vania2499 <172030025+Vania2499@users.noreply.github.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Test del passo 5c: copertina (controllo senza decodificare, riduzione a JPEG piccolo, blocco immagine di Opus)."""
 import base64
 import struct

@@ -1,3 +1,5 @@
+# Audislate - Copyright (C) 2026 Vania2499 <172030025+Vania2499@users.noreply.github.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Estrattore EPUB (solo zipfile + lxml + beautifulsoup4, niente ebooklib: è AGPL).
 
 Solo estrazione: nessuna pulizia del testo (Fase 2). Nulla viene eliminato: copertine, indici

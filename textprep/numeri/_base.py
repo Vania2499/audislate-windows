@@ -1,3 +1,5 @@
+# Audislate - Copyright (C) 2026 Vania2499 <172030025+Vania2499@users.noreply.github.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Contesto condiviso dalle regole sui numeri: registrazione delle modifiche nel rapporto."""
 from __future__ import annotations
 

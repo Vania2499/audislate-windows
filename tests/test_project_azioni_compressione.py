@@ -1,3 +1,5 @@
+# Audislate - Copyright (C) 2026 Vania2499 <172030025+Vania2499@users.noreply.github.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Fase 7g-1: comprimi_libro_azione e esporta_libro_azione (senza GUI). FFmpeg vero per la compressione, file finti per l'esportazione."""
 import zipfile
 

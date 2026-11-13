@@ -1,3 +1,5 @@
+# Audislate - Copyright (C) 2026 Vania2499 <172030025+Vania2499@users.noreply.github.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Passo 2a, omoglifi: lettere cirilliche identiche a vista a una latina dentro una parola latina.
 
 Perché: Piper e Kokoro (eSpeak-ng) spellano le lettere cirilliche (prova di fase2g/caratteri.py: una «о» cirillica

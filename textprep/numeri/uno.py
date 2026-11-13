@@ -1,3 +1,5 @@
+# Audislate - Copyright (C) 2026 Vania2499 <172030025+Vania2499@users.noreply.github.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Regola `uno`: il «1» davanti a una parola prende «un», «una», «un'» solo dove il contesto è chiaro.
 
 Chiaro: un sostantivo di genere noto (elenco corto: «un anno», «una volta», «un'ora»), una parola che non è un

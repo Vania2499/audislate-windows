@@ -1,3 +1,5 @@
+# Audislate - Copyright (C) 2026 Vania2499 <172030025+Vania2499@users.noreply.github.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Regola `ordinali` (passo 2d): «1°», «1ª», «20esimo», «n° 5», gradi."""
 import pytest
 

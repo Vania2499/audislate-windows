@@ -1,3 +1,5 @@
+# Audislate - Copyright (C) 2026 Vania2499 <172030025+Vania2499@users.noreply.github.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Errori del pacchetto audio: sempre in italiano e mai con testo del libro né percorsi personali. Un errore grezzo di FFmpeg
 non si mostra mai: contiene percorsi e titoli. Lo scarico di FFmpeg usa gli errori di engines.errori (ErroreScarico,
 StrumentoCorrotto, ScaricoAnnullato)."""

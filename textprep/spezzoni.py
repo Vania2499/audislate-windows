@@ -1,3 +1,5 @@
+# Audislate - Copyright (C) 2026 Vania2499 <172030025+Vania2499@users.noreply.github.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Passo 2f: spezzoni. Il testo preparato (paragrafi) si divide in pezzi da dare al motore vocale, uno alla volta.
 
 Principi:

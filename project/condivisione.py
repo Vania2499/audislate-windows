@@ -1,3 +1,5 @@
+# Audislate - Copyright (C) 2026 Vania2499 <172030025+Vania2499@users.noreply.github.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Fase 6b: esportazione di un libro (zip, cartella, M4B) nel formato dell'app Android.
 
 Il formato è quello letto da BookSharingManager.kt (e confrontato con uno zip vero esportato dall'app): tutte le voci alla

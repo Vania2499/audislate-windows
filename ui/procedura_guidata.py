@@ -1,3 +1,5 @@
+# Audislate - Copyright (C) 2026 Vania2499 <172030025+Vania2499@users.noreply.github.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Procedura guidata (7h-2): Voce → Documento → Testo e capitoli → Conversione. Un'azione sola per passo; nessun testo del
 libro nei messaggi. La logica sta in `project/procedura.py` (senza Qt)."""
 from __future__ import annotations

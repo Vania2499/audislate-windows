@@ -1,3 +1,5 @@
+# Audislate - Copyright (C) 2026 Vania2499 <172030025+Vania2499@users.noreply.github.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Regola `cardinali`: interi (anche anni), migliaia con il punto, decimali con la virgola, percentuali, versioni.
 
 «1.000» → «mille»; «3,5» → «tre virgola cinque»; «50%» → «cinquanta per cento»; «3.6» → «tre punto sei»; «1,2,3» →

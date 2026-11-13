@@ -1,3 +1,5 @@
+# Audislate - Copyright (C) 2026 Vania2499 <172030025+Vania2499@users.noreply.github.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Fase 4d: stima del tempo restante e piano di «Converti i prossimi N capitoli».
 
 La stima si basa sulla velocità MISURATA su questo computer: i secondi di lavoro per carattere sono la mediana degli

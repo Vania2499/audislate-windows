@@ -1,3 +1,5 @@
+# Audislate - Copyright (C) 2026 Vania2499 <172030025+Vania2499@users.noreply.github.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Fase 5e: normalizzazione opzionale del volume (EBU R128) con il filtro `loudnorm` di FFmpeg in due passate.
 
 Passata 1: `loudnorm` misura (volume integrato, picco reale, intervallo, soglia) senza scrivere niente. Passata 2: lo stesso filtro con i

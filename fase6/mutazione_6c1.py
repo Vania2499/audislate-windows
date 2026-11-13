@@ -1,3 +1,5 @@
+# Audislate - Copyright (C) 2026 Vania2499 <172030025+Vania2499@users.noreply.github.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Prova di mutazione di project/importazione.py (6c-1): ogni mutazione deve far fallire almeno un test. Ripristina sempre il file."""
 import subprocess
 import sys

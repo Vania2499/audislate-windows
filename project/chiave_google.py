@@ -1,3 +1,5 @@
+# Audislate - Copyright (C) 2026 Vania2499 <172030025+Vania2499@users.noreply.github.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Fase 9b (Google Cloud TTS): la chiave API sta nel Credential Manager di Windows (libreria `keyring`). Senza Qt.
 
 La chiave non finisce mai in un file del progetto, nelle impostazioni, nei registri né nei messaggi d'errore. Se il

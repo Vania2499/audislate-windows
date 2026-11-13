@@ -1,3 +1,5 @@
+# Audislate - Copyright (C) 2026 Vania2499 <172030025+Vania2499@users.noreply.github.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Passo 3b: scarico dei modelli nella cartella dati dell'utente, con controllo SHA-256, ripresa ed estrazione sicura.
 Dal passo 5a vale anche per gli strumenti (FFmpeg): l'archivio può essere `tar.bz2` (modelli) o `zip` (strumenti), e una
 definizione con `tipo = "strumento"` dà errori con il testo giusto.

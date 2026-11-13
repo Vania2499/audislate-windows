@@ -1,3 +1,5 @@
+# Audislate - Copyright (C) 2026 Vania2499 <172030025+Vania2499@users.noreply.github.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Fixture comuni. I modelli vocali veri si cercano nella cartella dati dell'utente e, se non ci sono, in quella di
 Fase 0 (fase0/modelli, ignorata da git). Se non si trovano, le prove che li usano si saltano."""
 from pathlib import Path

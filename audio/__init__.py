@@ -1,3 +1,5 @@
+# Audislate - Copyright (C) 2026 Vania2499 <172030025+Vania2499@users.noreply.github.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Fase 5: audio. Compressione dei capitoli (AAC, Opus), tag e copertina, M4B con capitoli, normalizzazione. Si appoggia a FFmpeg
 (programma esterno lanciato come processo)."""
 from .codifica import FORMATI, Opzioni, RisultatoCodifica, comprimi_wav

@@ -1,3 +1,5 @@
+# Audislate - Copyright (C) 2026 Vania2499 <172030025+Vania2499@users.noreply.github.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Regola `valute`: «€5», «5 €», «$5», «£5», «5,50 €» → «cinque euro», «cinque euro e cinquanta».
 
 Singolare per 1 («un euro», «un dollaro», «una sterlina»); i centesimi dopo l'euro («e cinquanta»); se l'intero è zero

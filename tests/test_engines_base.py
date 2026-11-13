@@ -1,3 +1,5 @@
+# Audislate - Copyright (C) 2026 Vania2499 <172030025+Vania2499@users.noreply.github.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Test del passo 3a: errori, catalogo dei modelli e classe base dei motori (con il motore finto, senza modelli)."""
 import numpy as np
 import pytest

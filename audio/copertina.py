@@ -1,3 +1,5 @@
+# Audislate - Copyright (C) 2026 Vania2499 <172030025+Vania2499@users.noreply.github.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Fase 5c: la copertina del libro. Controllo, riduzione a un JPEG piccolo e blocco immagine per Opus.
 
 La copertina arriva da un EPUB (file non fidato). Prima di ogni altra cosa si controlla con codice nostro, senza decodificarla:

@@ -1,3 +1,5 @@
+# Audislate - Copyright (C) 2026 Vania2499 <172030025+Vania2499@users.noreply.github.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Passo 2b: rimozioni prudenti. Si toglie solo ciò che è chiaramente estraneo al racconto (colophon, indici
 puntinati, separatori, bibliografie), e solo con indizi forti: blocchi brevi, parole inequivocabili, liste di più voci.
 Ogni rimozione è registrata con il testo tolto (`Rapporto.rimossi`). Un paragrafo lungo non si cancella mai per

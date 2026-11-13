@@ -1,3 +1,5 @@
+# Audislate - Copyright (C) 2026 Vania2499 <172030025+Vania2499@users.noreply.github.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Motore Google Cloud Text-to-Speech (Fase 9c): voci in italiano, sintesi via REST con chiave API.
 
 ATTENZIONE: questo motore MANDA IL TESTO DEL LIBRO A GOOGLE (a differenza di Piper e Kokoro, che lavorano sul PC).

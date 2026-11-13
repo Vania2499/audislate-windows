@@ -1,3 +1,5 @@
+# Audislate - Copyright (C) 2026 Vania2499 <172030025+Vania2499@users.noreply.github.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Pagina Impostazioni (7e-2): voce per i libri nuovi, modelli (scarico), formato audio, cartelle. Ogni modifica si salva
 subito. Nessun testo del libro."""
 from __future__ import annotations

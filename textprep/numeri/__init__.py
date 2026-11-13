@@ -1,3 +1,5 @@
+# Audislate - Copyright (C) 2026 Vania2499 <172030025+Vania2499@users.noreply.github.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Passo 2d: numeri letti in lettere. Un modulo per regola, ognuno disattivabile (`Opzioni.regole_disattive`) e con le
 sue voci nel rapporto (`num_<nome>`). Ordine di applicazione: romani, date, ordinali, orari, valute, intervalli,
 cardinali (con `uno`), residui.

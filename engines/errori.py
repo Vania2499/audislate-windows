@@ -1,3 +1,5 @@
+# Audislate - Copyright (C) 2026 Vania2499 <172030025+Vania2499@users.noreply.github.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Errori dei motori vocali. Messaggi sempre in italiano, brevi, mai con il testo del libro.
 
 Regola di progetto: se un pezzo di testo non viene sintetizzato si solleva un errore chiaro. Mai un'altra voce, mai

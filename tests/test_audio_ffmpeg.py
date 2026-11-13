@@ -1,3 +1,5 @@
+# Audislate - Copyright (C) 2026 Vania2499 <172030025+Vania2499@users.noreply.github.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Test del passo 5a: FFmpeg (trovarlo, controllarlo, scaricarlo) e scarico di archivi zip. Le prove con il programma vero si saltano
 se non c'è."""
 import hashlib

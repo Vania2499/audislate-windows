@@ -1,3 +1,5 @@
+# Audislate - Copyright (C) 2026 Vania2499 <172030025+Vania2499@users.noreply.github.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Paola in una versione (int8/fp16/fp32), 2 thread, senza debug, con parametri VITS dati.
 Un processo per esecuzione: la memoria massima è quella del solo processo.
 

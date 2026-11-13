@@ -1,3 +1,5 @@
+# Audislate - Copyright (C) 2026 Vania2499 <172030025+Vania2499@users.noreply.github.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Fase 4b: un capitolo del progetto convertito spezzone per spezzone, con ogni spezzone salvato su disco.
 
 `sintetizza_capitolo_su_disco(progetto, motore, ordine)` legge gli spezzoni dal database (non serve il file sorgente),

@@ -1,3 +1,5 @@
+# Audislate - Copyright (C) 2026 Vania2499 <172030025+Vania2499@users.noreply.github.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Preparazione del testo: 2a quali capitoli leggere, pulizia di base e omoglifi, 2b rimozioni prudenti, 2c abbreviazioni, 2d numeri,
 2e punteggiatura (anche punto mancante e titolo parlato), 2f spezzoni.
 

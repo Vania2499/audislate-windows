@@ -1,3 +1,5 @@
+# Audislate - Copyright (C) 2026 Vania2499 <172030025+Vania2499@users.noreply.github.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Motore Piper (voce Paola, italiano) con sherpa-onnx.
 
 Parametri scelti in Fase 0 e confermati all'ascolto: modello float32 (non l'int8 di Android: circa 4 volte più

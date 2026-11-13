@@ -1,3 +1,5 @@
+# Audislate - Copyright (C) 2026 Vania2499 <172030025+Vania2499@users.noreply.github.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Fase 5f, punto 4: genera i file da provare a mano (lettore di Windows, VLC, app Android). Strumento di prova, non prodotto.
 
 Uso (dal .venv del progetto, dalla cartella del progetto):

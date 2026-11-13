@@ -1,3 +1,5 @@
+# Audislate - Copyright (C) 2026 Vania2499 <172030025+Vania2499@users.noreply.github.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Fase 8c: registro dell'applicazione (non del lavoratore, che scrive nel registro del progetto).
 
 File: %LOCALAPPDATA%\\Audislate\\registri\\audislate.log, a rotazione (500 KB, 3 copie). Contiene solo conteggi, tempi e tipi di
