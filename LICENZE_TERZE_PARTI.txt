@@ -99,6 +99,9 @@ Nessuna disposizione dei termini di licenza di Audislate limita questi diritti.
 ----------------------------------
 
 Le licenze sono quelle dichiarate nei metadati dei pacchetti Python inclusi.
+I testi delle licenze di sherpa-onnx (Apache-2.0) e di ONNX Runtime (MIT) sono in
+_internal\licenses\Apache-2.0-sherpa-onnx.txt e _internal\licenses\MIT-onnxruntime.txt.
+
 Ogni progetto mantiene il proprio avviso di copyright; i testi completi si
 trovano nei file di licenza dei rispettivi pacchetti (cartelle *.dist-info in
 _internal, quando presenti) e nei siti dei progetti.
