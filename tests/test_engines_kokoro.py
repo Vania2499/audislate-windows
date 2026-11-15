@@ -25,8 +25,11 @@ LUNGA = (FRASE + " Camminava lungo il fiume pensando a ciò che era accaduto pi�
 def test_parametri_e_voci():
     assert KokoroEngine.THREAD_PREDEFINITI == 4 and KokoroEngine.MODELLO is KOKORO_MULTILINGUA
     voci = KokoroEngine("x").voci()
-    assert [(v.id, v.nome, v.speaker_id) for v in voci] == [("kokoro_if_sara", "Sara", 35),
-                                                            ("kokoro_im_nicola", "Nicola", 36)]
+    assert [(v.id, v.nome, v.speaker_id) for v in voci] == [
+        ("kokoro_if_sara", "Sara", 35), ("kokoro_im_nicola", "Nicola", 36), ("kokoro_af_heart", "Heart", 3),
+        ("kokoro_ff_siwis", "Siwis", 30), ("kokoro_ef_dora", "Dora", 28)]
+    assert [KOKORO_MULTILINGUA.voci[0].id, KOKORO_MULTILINGUA.voci[1].id] == ["kokoro_if_sara", "kokoro_im_nicola"]
+    assert len(KOKORO_MULTILINGUA.voci) == 2  # le voci di altre lingue non stanno nella lista che mostra l'interfaccia
 
 
 def test_modello_mancante(tmp_path):
@@ -141,3 +144,24 @@ def test_modello_illeggibile_da_caricamento_fallito(cartella_kokoro, tmp_path):
     with pytest.raises((CaricamentoFallito,)) as e:
         KokoroEngine(copia).carica()
     assert "Kokoro" in str(e.value)
+
+
+# ---------- altre lingue (L6b-2) ----------
+
+FRASI = {
+    "kokoro_af_heart": "It was a quiet evening in autumn, and the city had already fallen asleep, but he could not rest.",
+    "kokoro_ff_siwis": "C'était un soir d'automne tranquille, et la ville dormait déjà, mais lui ne trouvait pas le sommeil.",
+    "kokoro_ef_dora": "Era una tarde tranquila de otoño, y la ciudad ya dormía, pero él no conseguía conciliar el sueño.",
+}
+
+
+@pytest.mark.modelli
+def test_voci_di_altre_lingue_e_ritorno_all_italiano(cartella_kokoro):
+    with KokoroEngine(cartella_kokoro) as m:
+        for voce, frase in FRASI.items():
+            a = m.sintetizza(frase, voce)
+            assert 0.03 < a.durata / len(frase) < 0.09, f"{voce}: {a.durata / len(frase):.3f} s/car"
+            assert float(abs(a.campioni).max()) > 0.01
+        assert m._lang == "es"
+        it = m.sintetizza(FRASE)  # si torna all'italiano ricreando il modello con lang="it"
+        assert m._lang == "it" and 0.04 < it.durata / len(FRASE) < 0.08

@@ -22,7 +22,7 @@ import numpy as np
 
 from .base import Audio, TtsEngine, Voce
 from .errori import CaricamentoFallito
-from .modelli import KOKORO_MULTILINGUA
+from .modelli import KOKORO_MULTILINGUA, VOCI_KOKORO_ALTRE_LINGUE
 
 
 class KokoroEngine(TtsEngine):
@@ -31,23 +31,36 @@ class KokoroEngine(TtsEngine):
     # CPU a interfaccia e FFmpeg (non misurato).
     PARAMETRI_AUDIO = {"lang": "it", "speed": 1.0}
     THREAD_PREDEFINITI = 4
+    LANG_PREDEFINITA = "it"
+
+    _lang = LANG_PREDEFINITA  # `lang` di eSpeak con cui è caricato il modello: sherpa-onnx lo fissa alla creazione
+
+    def _definizioni_voci(self):
+        return (*self.MODELLO.voci, *VOCI_KOKORO_ALTRE_LINGUE)
 
     def _carica(self) -> None:
+        self._crea(self.LANG_PREDEFINITA)
+
+    def _crea(self, lang: str) -> None:
         import sherpa_onnx as so
 
         d = self.cartella_modello
         kokoro = so.OfflineTtsKokoroModelConfig(
             model=str(d / self.MODELLO.file_modello), voices=str(d / "voices.bin"), tokens=str(d / "tokens.txt"),
             data_dir=str(d / "espeak-ng-data"), dict_dir=str(d / "dict"),
-            lexicon=f"{d / 'lexicon-us-en.txt'},{d / 'lexicon-zh.txt'}", lang="it")
+            lexicon=f"{d / 'lexicon-us-en.txt'},{d / 'lexicon-zh.txt'}", lang=lang)
         modello = so.OfflineTtsModelConfig(kokoro=kokoro, num_threads=self.thread, debug=False,
                                            provider=self.impostazioni.provider)
         config = so.OfflineTtsConfig(model=modello)
         if not config.validate():
             raise CaricamentoFallito(self.MODELLO.nome, "configurazione non valida")
         self._tts = so.OfflineTts(config)
+        self._lang = lang
 
     def _sintetizza(self, testo: str, voce: Voce) -> Audio:
+        if voce.lang_espeak != self._lang:  # voce di un'altra lingua: si ricrea il modello con la lingua giusta
+            self._tts = None
+            self._crea(voce.lang_espeak)
         risultato = self._tts.generate(testo, sid=voce.speaker_id, speed=1.0)
         return Audio(np.asarray(risultato.samples, dtype=np.float32), int(self._tts.sample_rate))
 

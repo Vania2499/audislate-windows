@@ -23,6 +23,8 @@ class DefinizioneVoce:
     nome: str
     genere: str  # "femminile" o "maschile"
     speaker_id: int
+    lingua: str = "it"  # codice del pacchetto lingua (textprep/lingue): it, en, fr, es, de
+    lang_espeak: str = "it"  # `lang` di eSpeak-ng per Kokoro (it, en-us, fr, es)
 
 
 @dataclass(frozen=True)
@@ -80,7 +82,34 @@ PIPER_PAOLA = DefinizioneModello(
     note="Float32 con frammenti corti. Licenza della voce non verificata (dataset CC0).",
 )
 
+# Tedesco (L6b-3): solo Piper, voce Thorsten (dataset CC0 secondo la MODEL_CARD dell'archivio; nessuna voce Kokoro tedesca).
+# SHA-256 e dimensioni calcolati il 2026-11-15 su un download vero dall'URL qui sotto (estrazione riuscita).
+PIPER_THORSTEN = DefinizioneModello(
+    id="piper_thorsten_medium",
+    nome="Piper (Thorsten, tedesco)",
+    motore=PIPER,
+    cartella="vits-piper-de_DE-thorsten-medium",
+    file_modello="de_DE-thorsten-medium.onnx",
+    file_attesi=("de_DE-thorsten-medium.onnx", "tokens.txt", "espeak-ng-data"),
+    sha256_archivio="50487d9c95fdf2191f31d2588569381063ba1591dcd4c7d4bdd30f12b2191714",
+    byte_archivio=67_214_254,
+    byte_estratti=81_146_852,
+    voci=(DefinizioneVoce("piper_thorsten", "Thorsten", "maschile", 0, "de", "de"),),
+    note="Preparazione del testo tedesco sperimentale. Il genere della voce non è verificato qui.",
+)
+
+# Voci Kokoro di altre lingue (L6b): stesso modello multilingua di Sara e Nicola, `speaker_id` verificati nel voices.bin.
+# Non stanno in KOKORO_MULTILINGUA.voci né in CATALOGO: l'interfaccia (L6c) non le mostra ancora.
+VOCI_KOKORO_ALTRE_LINGUE = (
+    DefinizioneVoce("kokoro_af_heart", "Heart", "femminile", 3, "en", "en-us"),
+    DefinizioneVoce("kokoro_ff_siwis", "Siwis", "femminile", 30, "fr", "fr"),
+    DefinizioneVoce("kokoro_ef_dora", "Dora", "femminile", 28, "es", "es"),
+)
+
+# Quello che l'interfaccia mostra oggi (italiano).
 CATALOGO: tuple[DefinizioneModello, ...] = (KOKORO_MULTILINGUA, PIPER_PAOLA)
+# Modelli di altre lingue, scaricabili ma non ancora nell'interfaccia (L6c).
+CATALOGO_ALTRE_LINGUE: tuple[DefinizioneModello, ...] = (PIPER_THORSTEN,)
 
 # Google Cloud TTS (Fase 9c/9e): voci fisse dall'app Android (generi dalla memoria della documentazione: NON verificati).
 # Non è in CATALOGO (niente da scaricare né da elencare nei modelli); `trova_voce` però lo conosce, perché un progetto
@@ -104,15 +133,20 @@ GOOGLE_CLOUD = DefinizioneModello(
 
 
 def trova_modello(id_modello: str) -> DefinizioneModello:
-    for m in CATALOGO:
+    for m in (*CATALOGO, *CATALOGO_ALTRE_LINGUE):
         if m.id == id_modello:
             return m
     raise ImpostazioneNonValida(f"Modello sconosciuto: «{id_modello}».")
 
 
 def trova_voce(id_voce: str) -> tuple[DefinizioneModello, DefinizioneVoce]:
-    for m in (*CATALOGO, GOOGLE_CLOUD):
-        for v in m.voci:
+    for m in (*CATALOGO, *CATALOGO_ALTRE_LINGUE, GOOGLE_CLOUD):
+        for v in (*m.voci, *(VOCI_KOKORO_ALTRE_LINGUE if m is KOKORO_MULTILINGUA else ())):
             if v.id == id_voce:
                 return m, v
     raise ImpostazioneNonValida(f"Voce sconosciuta: «{id_voce}».")
+
+
+def lingua_della_voce(id_voce: str) -> str:
+    """Codice del pacchetto lingua della voce (it, en, fr, es, de). Le voci Google sono italiane."""
+    return trova_voce(id_voce)[1].lingua

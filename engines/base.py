@@ -55,6 +55,8 @@ class Voce:
     genere: str
     modello_id: str
     speaker_id: int
+    lingua: str = "it"
+    lang_espeak: str = "it"
 
 
 @dataclass(frozen=True)
@@ -76,7 +78,10 @@ class TtsEngine(ABC):
     THREAD_PREDEFINITI: int = 2  # le sottoclassi mettono il valore misurato (Fase 0 e 3g)
     RICHIEDE_MODELLO: bool = True  # False per i motori in rete (Google): niente cartella del modello da controllare
 
-    def __init__(self, cartella_modello: str | Path, impostazioni: Impostazioni | None = None):
+    def __init__(self, cartella_modello: str | Path, impostazioni: Impostazioni | None = None,
+                 modello: DefinizioneModello | None = None):
+        if modello is not None:  # stesso motore, altro modello (es. Piper tedesco)
+            self.MODELLO = modello
         self.cartella_modello = Path(cartella_modello)
         self.impostazioni = impostazioni or Impostazioni()
         self._caricato = False
@@ -115,7 +120,10 @@ class TtsEngine(ABC):
 
     def voci(self) -> tuple[Voce, ...]:
         m = self.MODELLO
-        return tuple(Voce(v.id, v.nome, v.genere, m.id, v.speaker_id) for v in m.voci)
+        return tuple(Voce(v.id, v.nome, v.genere, m.id, v.speaker_id, v.lingua, v.lang_espeak) for v in self._definizioni_voci())
+
+    def _definizioni_voci(self):
+        return self.MODELLO.voci
 
     def _voce(self, id_voce: str | None) -> Voce:
         elenco = self.voci()

@@ -8,10 +8,12 @@ from .errori import (CapitoloNonLetto, CaricamentoFallito, ErroreMotore, ErroreS
 from .google import GoogleEngine
 from .kokoro import KokoroEngine
 from .piper import PiperEngine
-from .modelli import CATALOGO, KOKORO_MULTILINGUA, PIPER_PAOLA, DefinizioneModello, DefinizioneVoce, trova_modello, trova_voce
+from .modelli import (CATALOGO, CATALOGO_ALTRE_LINGUE, KOKORO_MULTILINGUA, PIPER_PAOLA, PIPER_THORSTEN, VOCI_KOKORO_ALTRE_LINGUE,
+                      DefinizioneModello, DefinizioneVoce, lingua_della_voce, trova_modello, trova_voce)
 
 __all__ = [
     "CapitoloNonLetto", "SintesiAnnullata", "Audio", "Impostazioni", "TtsEngine", "Voce", "GoogleEngine", "KokoroEngine", "PiperEngine", "CaricamentoFallito", "ErroreMotore", "ErroreScarico", "ScaricoAnnullato", "ImpostazioneNonValida", "ModelloCorrotto",
     "ModelloMancante", "ProviderNonDisponibile", "SintesiFallita", "CATALOGO", "KOKORO_MULTILINGUA", "PIPER_PAOLA",
-    "DefinizioneModello", "DefinizioneVoce", "trova_modello", "trova_voce",
+    "DefinizioneModello", "DefinizioneVoce", "trova_modello", "trova_voce", "lingua_della_voce", "CATALOGO_ALTRE_LINGUE",
+    "PIPER_THORSTEN", "VOCI_KOKORO_ALTRE_LINGUE",
 ]

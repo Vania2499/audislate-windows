@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from engines import KOKORO_MULTILINGUA, PIPER_PAOLA
+from engines import KOKORO_MULTILINGUA, PIPER_PAOLA, PIPER_THORSTEN
 from engines.scarico import cartella_modello, modello_presente
 
 RADICE = Path(__file__).resolve().parent.parent
@@ -21,8 +21,10 @@ def trova_cartella_modello(definizione):
     """Cartella con il modello già pronto, o None."""
     if modello_presente(definizione):
         return cartella_modello(definizione)
-    radice = CARTELLE_FASE0[definizione.id]
-    return radice / definizione.cartella if modello_presente(definizione, radice) else None
+    radice = CARTELLE_FASE0.get(definizione.id)
+    if radice is not None and modello_presente(definizione, radice):
+        return radice / definizione.cartella
+    return None
 
 
 def _fixture_modello(definizione):
@@ -40,3 +42,8 @@ def cartella_piper():
 @pytest.fixture(scope="session")
 def cartella_kokoro():
     return _fixture_modello(KOKORO_MULTILINGUA)
+
+
+@pytest.fixture(scope="session")
+def cartella_thorsten():
+    return _fixture_modello(PIPER_THORSTEN)

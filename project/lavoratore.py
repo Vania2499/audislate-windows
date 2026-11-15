@@ -248,7 +248,8 @@ def crea_motore(libro: RigaLibro, radice_modelli: str | None) -> TtsEngine:
         from engines.google import GoogleEngine
         return GoogleEngine(Impostazioni(thread=c.thread, provider=c.provider))
     classe = {PIPER: PiperEngine, KOKORO: KokoroEngine}[definizione.motore]
-    return classe(cartella_modello(definizione, radice_modelli), Impostazioni(thread=c.thread, provider=c.provider))
+    return classe(cartella_modello(definizione, radice_modelli), Impostazioni(thread=c.thread, provider=c.provider),
+                  modello=definizione)
 
 
 def _carica_fabbrica(specifica: str):
