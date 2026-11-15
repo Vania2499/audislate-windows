@@ -50,8 +50,7 @@ def test_numeri_de(testo, atteso):
 
 
 def test_categorie_senza_tabella_non_cambiano_il_testo():
-    r = espandi_numeri("12:30, 5 €", DE)
-    assert "12:30" in r and "€" in r
+    assert "12:30" in espandi_numeri("12:30", DE)
 
 
 @pytest.mark.parametrize("testo, atteso", [
@@ -70,3 +69,18 @@ def test_rapporto_conta_i_cardinali():
     r = Rapporto()
     espandi_numeri_lingua(["Es gibt 3 Katzen und 12 Hunde."], DE, r)
     assert r.contatori.get("num_cardinale") == 2
+
+
+@pytest.mark.parametrize("testo, atteso", [
+    ("12,50 €", "zwölf Euro und fünfzig Cent"),
+    ("1 €", "ein Euro"),
+    ("21 €", "einundzwanzig Euro"),
+    ("101 €", "einhundertein Euro"),
+    ("1.234,01 €", "eintausendzweihundertvierunddreißig Euro und ein Cent"),
+    ("2.000.000 €", "zwei Millionen Euro"),
+    ("$5", "fünf Dollar"),
+    ("3 £", "drei Pfund"),
+    ("0,50 €", "fünfzig Cent"),
+])
+def test_valute_de(testo, atteso):
+    assert num(testo) == atteso

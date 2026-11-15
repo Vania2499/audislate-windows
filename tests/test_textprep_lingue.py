@@ -196,3 +196,18 @@ def test_incorporato_mancante_niente_sostituzione():
         carica_incorporato("xx")
     with pytest.raises(PacchettoLinguaError):
         carica_incorporato("it")
+
+
+@pytest.mark.parametrize("cambio", [
+    lambda v: v.update(finale_uno=[]),
+    lambda v: v.update(finale_uno=[["uno"]]),
+    lambda v: v.update(finale_uno="uno"),
+    lambda v: v["simboli"]["€"].update(dopo_scala=""),
+])
+def test_valute_chiavi_nuove_rifiutate_se_sbagliate(cambio):
+    import pathlib
+    import textprep.lingue as _l
+    dati = json.loads((pathlib.Path(_l.__file__).parent / "dati" / "es.json").read_text(encoding="utf-8"))
+    cambio(dati["numeri"]["valute"])
+    with pytest.raises(PacchettoLinguaError):
+        valida_pacchetto(dati)

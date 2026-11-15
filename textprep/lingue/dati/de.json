@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "lingua": "de",
-  "versione": "0.2.0",
+  "versione": "0.3.0",
   "stato": "sperimentale",
   "revisione": {"madrelingua": false, "ascolto": false},
   "motori": {"piper": {"lang": "de"}},
@@ -43,7 +43,16 @@
       ]
     },
     "decimali": {"punto": "Komma"},
-    "percento": {"parola": "Prozent"}
+    "percento": {"parola": "Prozent"},
+    "valute": {
+      "e": "und",
+      "finale_uno": [["eins", "ein"]],
+      "simboli": {
+        "€": {"s": "Euro",   "p": "Euro",   "sub_s": "Cent",  "sub_p": "Cent"},
+        "$": {"s": "Dollar", "p": "Dollar", "sub_s": "Cent",  "sub_p": "Cent"},
+        "£": {"s": "Pfund",  "p": "Pfund",  "sub_s": "Penny", "sub_p": "Pence"}
+      }
+    }
   },
   "romani": {
     "dopo": ["Kapitel", "Teil", "Buch", "Band", "Akt", "Szene", "Abschnitt", "Gesang"],

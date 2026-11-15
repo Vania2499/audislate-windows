@@ -294,11 +294,24 @@ def importo(testo: str, simbolo: str, pacchetto: PacchettoLingua) -> str:
         raise NumeroNonSupportatoError("Importo non riconosciuto: servono solo cifre e al massimo due decimali dopo il punto.")
     intera, frazione = int(m.group(1)), int((m.group(2) or "").ljust(2, "0") or 0)
     card = pacchetto.numeri["cardinali"]
+    coppie = t.get("finale_uno", [])
+
+    def davanti_nome(n: int) -> str:
+        # es «uno» → «un», de «eins» → «ein» davanti al nome della valuta
+        testo_n = cardinale(n, card)
+        for da, a in coppie:
+            if testo_n.endswith(da):
+                return testo_n[:-len(da)] + a
+        return testo_n
+
     parti: list[str] = []
     if intera or not frazione:
-        parti.append(f"{cardinale(intera, card)} {voce['s'] if intera == 1 else voce['p']}")
+        if intera and intera % 1_000_000 == 0 and "dopo_scala" in voce:  # fr «deux millions d'euros», es «dos millones de euros»
+            parti.append(f"{cardinale(intera, card)} {voce['dopo_scala']}")
+        else:
+            parti.append(f"{davanti_nome(intera)} {voce['s'] if intera == 1 else voce['p']}")
     if frazione:
-        parti.append(f"{cardinale(frazione, card)} {voce['sub_s'] if frazione == 1 else voce['sub_p']}")
+        parti.append(f"{davanti_nome(frazione)} {voce['sub_s'] if frazione == 1 else voce['sub_p']}")
     return f" {t['e']} ".join(parti)
 
 
@@ -414,7 +427,9 @@ def _compila_numeri(pacchetto: PacchettoLingua) -> tuple[re.Pattern, str, frozen
     simboli = n.get("valute", {}).get("simboli", {})
     if simboli:
         sim = "".join(re.escape(s) for s in simboli)
-        alt.append(rf"(?P<vs>[{sim}])(?P<vn>{num}(?:{dec_rx}\d+)?)(?:(?P<vsc>\s+(?:{scale}))\b|{fine})")
+        alt.append(rf"(?P<vs>[{sim}])(?P<vn>(?:{num})(?:{dec_rx}\d+)?)(?:(?P<vsc>\s+(?:{scale}))\b|{fine})")
+    if simboli:
+        alt.append(rf"{lim}(?P<vm>(?:{num})(?:{dec_rx}\d+)?)[   ]?(?P<vt>[{sim}])(?!\w)")
     alt.append(rf"{lim}(?P<tl>\d+(?:-\d+){{2,}})(?!\w)")
     if "orari" in n:
         alt.append(rf"{lim}(?P<oh>[01]?\d|2[0-3]):(?P<om>[0-5]\d)(?!\d|:|\s?[AaPp]\.?[Mm]\b)")
@@ -434,7 +449,7 @@ def _compila_numeri(pacchetto: PacchettoLingua) -> tuple[re.Pattern, str, frozen
     return re.compile("|".join(alt)), dec, frozenset(migl)
 
 
-_CATEGORIE = (("vs", "valuta"), ("oh", "orario"), ("pc", "percento"), ("on", "ordinale"), ("an", "anno"),
+_CATEGORIE = (("vs", "valuta"), ("vt", "valuta"), ("oh", "orario"), ("pc", "percento"), ("on", "ordinale"), ("an", "anno"),
               ("dc", "decimale"))
 
 
@@ -474,8 +489,10 @@ def espandi_numeri(testo: str, pacchetto: PacchettoLingua, rapporto: Rapporto | 
             voce = valute[g["vs"]]
             numero = pulito(g.get("vn"))
             if g.get("vsc"):
-                return f"{decimale(numero, pacchetto)} {g['vsc'].strip()} {voce['p']}"
+                return f"{decimale(numero, pacchetto)} {g['vsc'].strip()} {voce.get('dopo_scala', voce['p'])}"
             return importo(numero, g.get("vs"), pacchetto)
+        if g.get("vt"):
+            return importo(pulito(g.get("vm")), g.get("vt"), pacchetto)
         if g.get("tl"):
             return g.get("tl")
         if g.get("oh"):

@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "lingua": "fr",
-  "versione": "0.2.0",
+  "versione": "0.3.0",
   "stato": "sperimentale",
   "revisione": {"madrelingua": false, "ascolto": false},
   "motori": {"kokoro": {"lang": "fr"}, "piper": {"lang": "fr"}},
@@ -48,7 +48,15 @@
       ]
     },
     "decimali": {"punto": "virgule"},
-    "percento": {"parola": "pour cent"}
+    "percento": {"parola": "pour cent"},
+    "valute": {
+      "e": "et",
+      "simboli": {
+        "€": {"s": "euro",           "p": "euros",           "sub_s": "centime", "sub_p": "centimes", "dopo_scala": "d'euros"},
+        "$": {"s": "dollar",         "p": "dollars",         "sub_s": "cent",    "sub_p": "cents",    "dopo_scala": "de dollars"},
+        "£": {"s": "livre sterling", "p": "livres sterling", "sub_s": "penny",   "sub_p": "pence",    "dopo_scala": "de livres sterling"}
+      }
+    }
   },
   "romani": {
     "dopo": ["Chapitre", "Partie", "Livre", "Tome", "Acte", "Scène", "Volume", "Section", "Chant"],

@@ -82,13 +82,13 @@ def test_numeri_es(testo, atteso):
 
 
 @pytest.mark.parametrize("p, testo", [
-    (FR, "12:30, 3e, 1998, 5 €"),
-    (ES, "12:30, 3.º, 5 €"),
+    (FR, "12:30, 3e, 1998"),
+    (ES, "12:30, 3.º"),
 ])
 def test_categorie_senza_tabella_non_cambiano_il_testo(p, testo):
-    """Orari, ordinali, anni e valute non hanno ancora tabelle (L5d-2…L5d-5): restano com'erano, mai indovinati."""
+    """Orari, ordinali e anni non hanno ancora tabelle (L5d-3…L5d-5): restano com'erano, mai indovinati."""
     r = espandi_numeri(testo, p)
-    assert "12:30" in r and "€" in r
+    assert "12:30" in r
 
 
 @pytest.mark.parametrize("testo, atteso", [
@@ -120,3 +120,55 @@ def test_rapporto_conta_i_cardinali():
     r = Rapporto()
     espandi_numeri_lingua(["Il y a 3 chats et 12 chiens."], FR, r)
     assert r.contatori.get("num_cardinale") == 2
+
+
+@pytest.mark.parametrize("testo, atteso", [
+    ("12,50 €", "douze euros et cinquante centimes"),
+    ("1 €", "un euro"),
+    ("21 €", "vingt et un euros"),
+    ("200 €", "deux cents euros"),
+    ("1 234,05 €", "mille deux cent trente-quatre euros et cinq centimes"),
+    ("0,01 €", "un centime"),
+    ("2 000 000 €", "deux millions d'euros"),
+    ("€5", "cinq euros"),
+    ("$3,99", "trois dollars et quatre-vingt-dix-neuf cents"),
+    ("5 $", "cinq dollars"),
+    ("3 £", "trois livres sterling"),
+    ("5 euros", "cinq euros"),
+    ("en 5€ par mois", "en cinq euros par mois"),
+    ("il en a 5 € de moins", "il en a cinq euros de moins"),
+])
+def test_valute_fr(testo, atteso):
+    assert num(testo, FR) == atteso
+
+
+@pytest.mark.parametrize("testo, atteso", [
+    ("12,50 €", "doce euros con cincuenta céntimos"),
+    ("1 €", "un euro"),
+    ("21 €", "veintiún euros"),
+    ("31 €", "treinta y un euros"),
+    ("1,21 €", "un euro con veintiún céntimos"),
+    ("1.000,01 €", "mil euros con un céntimo"),
+    ("3.000.000 €", "tres millones de euros"),
+    ("$5", "cinco dólares"),
+    ("100 $", "cien dólares"),
+    ("101 €", "ciento un euros"),
+])
+def test_valute_es(testo, atteso):
+    assert num(testo, ES) == atteso
+
+
+def test_valute_es_libra_non_toccata():
+    assert "£" in num("5 £", ES)
+
+
+def test_valute_contate_nel_rapporto():
+    r = Rapporto()
+    espandi_numeri_lingua(["Costa 5 € e $3."], FR, r)
+    assert r.contatori.get("num_valuta") == 2
+
+
+def test_valuta_prima_con_migliaia_e_decimali():
+    """Correzione: il numero dopo il simbolo prendeva i decimali solo se senza migliaia."""
+    assert num("€1.234,05", ES) == "mil doscientos treinta y cuatro euros con cinco céntimos"
+    assert num("€1 234,05", FR) == "mille deux cent trente-quatre euros et cinq centimes"

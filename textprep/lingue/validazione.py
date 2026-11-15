@@ -267,8 +267,13 @@ def _valida_anni(a: Any, campo: str) -> None:
 
 def _valida_valute(v: Any, campo: str) -> None:
     v = _dizionario(v, campo)
-    _solo_chiavi(v, {"e", "simboli"}, campo)
+    _solo_chiavi(v, {"e", "simboli", "finale_uno"}, campo)
     _stringa(v.get("e"), f"{campo}.e")
+    if "finale_uno" in v:
+        coppie = v["finale_uno"]
+        if not isinstance(coppie, list) or not coppie or not all(
+                isinstance(c, list) and len(c) == 2 and all(isinstance(x, str) and x for x in c) for c in coppie):
+            raise _errore(f"{campo}.finale_uno", "deve essere un elenco non vuoto di coppie [da, a] di testi")
     simboli = _dizionario(v.get("simboli"), f"{campo}.simboli")
     if not simboli:
         raise _errore(f"{campo}.simboli", "non può essere vuoto")
@@ -276,9 +281,11 @@ def _valida_valute(v: Any, campo: str) -> None:
         if len(s) != 1 or s.isalnum():
             raise _errore(f"{campo}.simboli", "ha un simbolo che non è un solo carattere non alfanumerico")
         voce = _dizionario(voce, f"{campo}.simboli.{s}")
-        _solo_chiavi(voce, {"s", "p", "sub_s", "sub_p"}, f"{campo}.simboli.{s}")
+        _solo_chiavi(voce, {"s", "p", "sub_s", "sub_p", "dopo_scala"}, f"{campo}.simboli.{s}")
         for k in ("s", "p", "sub_s", "sub_p"):
             _stringa(voce.get(k), f"{campo}.simboli.{s}.{k}")
+        if "dopo_scala" in voce:
+            _stringa(voce["dopo_scala"], f"{campo}.simboli.{s}.dopo_scala")
 
 
 def _valida_orari(o: Any, campo: str) -> None:
