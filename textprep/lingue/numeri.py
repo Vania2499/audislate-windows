@@ -201,3 +201,38 @@ def cardinale_di_pacchetto(n: int, pacchetto: PacchettoLingua) -> str:
     if not tabelle:
         raise NumeroNonSupportatoError("Questo pacchetto lingua non ha le tabelle dei numeri.")
     return cardinale(n, tabelle)
+
+
+_ROMANO_1_99 = re.compile(r"(?=[IVXL])(XL|L?X{0,3})(IX|IV|V?I{0,3})")
+_VALORI_ROMANI = {"I": 1, "V": 5, "X": 10, "L": 50}
+
+
+def romano_a_intero(testo: str) -> int | None:
+    """Valore di un numero romano scritto in forma canonica da 1 a 99 (solo maiuscole); None se non lo è."""
+    if not _ROMANO_1_99.fullmatch(testo):
+        return None
+    totale = 0
+    for i, c in enumerate(testo):
+        v = _VALORI_ROMANI[c]
+        totale += -v if i + 1 < len(testo) and _VALORI_ROMANI[testo[i + 1]] > v else v
+    return totale
+
+
+def espandi_romani(testo: str, pacchetto: PacchettoLingua) -> str:
+    """Scrive in lettere i romani 1-99 che seguono una parola del pacchetto (`romani.dopo`, con l'iniziale maiuscola
+    o tutta maiuscola, es. «Chapter XIV»). Una «I» o una «C» altrove, o dopo una parola minuscola («the book I read»),
+    non si tocca."""
+    r = pacchetto.romani
+    if not r:
+        return testo
+    parole = sorted({v for w in r["dopo"] for v in (w, w.upper())}, key=len, reverse=True)
+    rx = re.compile(r"\b(" +"|".join(re.escape(w) for w in parole) + r")(\s+)([IVXL]+)(?![\w'’])")
+
+    def cambia(m: re.Match) -> str:
+        n = romano_a_intero(m[3])
+        if n is None:
+            return m.group()
+        lettere = ordinale(n, pacchetto) if r["come"] == "ordinale" else cardinale_di_pacchetto(n, pacchetto)
+        return m[1] + m[2] + lettere
+
+    return rx.sub(cambia, testo)

@@ -203,6 +203,21 @@ def _valida_orari(o: Any, campo: str) -> None:
             _stringa(o[k], f"{campo}.{k}")
 
 
+def _valida_romani(r: Any, campo: str) -> None:
+    r = _dizionario(r, campo)
+    _solo_chiavi(r, {"dopo", "come"}, campo)
+    if not r:
+        return
+    _elenco_di_testi(r.get("dopo"), f"{campo}.dopo")
+    if not r["dopo"]:
+        raise _errore(f"{campo}.dopo", "non può essere vuoto")
+    for i, parola in enumerate(r["dopo"]):
+        if not parola.strip() or not parola.replace(" ", "").isalpha() or not parola[0].isupper():
+            raise _errore(f"{campo}.dopo[{i}]", "deve essere una parola con l'iniziale maiuscola")
+    if r.get("come") not in ("cardinale", "ordinale"):
+        raise _errore(f"{campo}.come", "deve essere «cardinale» o «ordinale»")
+
+
 def valida_pacchetto(dati: Any) -> PacchettoLingua:
     """Controlla il dizionario letto dal JSON e restituisce il pacchetto, o solleva PacchettoLinguaError."""
     dati = _dizionario(dati, "(radice)")
@@ -268,6 +283,7 @@ def valida_pacchetto(dati: Any) -> PacchettoLingua:
     if "orari" in numeri:
         _valida_orari(numeri["orari"], "numeri.orari")
     romani = _dizionario(dati.get("romani", {}), "romani")
+    _valida_romani(romani, "romani")
     return PacchettoLingua(
         lingua=dati["lingua"], versione=dati["versione"], stato=dati["stato"], revisione=dict(rev), motori=dict(motori),
         separatori=dict(sep), abbreviazioni=tuple(abbr), numeri=dict(numeri), romani=dict(romani),

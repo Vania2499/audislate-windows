@@ -283,3 +283,65 @@ def test_valute_e_orari_non_validi_rifiutati():
         modifica(d["numeri"][blocco])
         with pytest.raises(PacchettoLinguaError, match=f"numeri.{blocco}|non è previsto"):
             valida_pacchetto(d)
+
+
+# --- L4d-1: romani ---
+from textprep.lingue.numeri import espandi_romani, romano_a_intero  # noqa: E402
+
+
+def test_romano_a_intero_tutti_da_1_a_99():
+    def a_romano(n):
+        out = ""
+        for v, s in ((90, "XC"), (50, "L"), (40, "XL"), (10, "X"), (9, "IX"), (5, "V"), (4, "IV"), (1, "I")):
+            while n >= v:
+                out += s
+                n -= v
+        return out
+    for n in range(1, 100):
+        r = a_romano(n)
+        if "C" in r:
+            assert romano_a_intero(r) is None  # XC non è nell'intervallo 1-99 gestito dalla tabella
+        else:
+            assert romano_a_intero(r) == n, r
+
+
+@pytest.mark.parametrize("brutto", ["", "IIII", "VX", "IC", "IL", "XXXX", "i", "xiv", "LL", "VV", "IIX"])
+def test_romani_non_canonici(brutto):
+    assert romano_a_intero(brutto) is None
+
+
+def test_romani_nel_testo():
+    assert espandi_romani("Chapter XIV begins.", EN) == "Chapter fourteen begins."
+    assert espandi_romani("CHAPTER IX", EN) == "CHAPTER nine"
+    assert espandi_romani("See Part I and Part II.", EN) == "See Part one and Part two."
+
+
+@pytest.mark.parametrize("testo", [
+    "I think so.", "Vitamin C is good.", "the book I read", "chapter I", "Chapter IIII", "Chapter Iron", "Chapter I'm here",
+    "Chapter 4", "Chapter XIVX",
+])
+def test_romani_da_non_toccare(testo):
+    assert espandi_romani(testo, EN) == testo
+
+
+def test_romani_senza_tabella_non_cambia_nulla():
+    dati = json.loads((CARTELLA_INCORPORATI / "en.json").read_text(encoding="utf8"))
+    del dati["romani"]
+    assert espandi_romani("Chapter XIV", valida_pacchetto(dati)) == "Chapter XIV"
+
+
+def test_romani_come_ordinale():
+    dati = json.loads((CARTELLA_INCORPORATI / "en.json").read_text(encoding="utf8"))
+    dati["romani"]["come"] = "ordinale"
+    assert espandi_romani("Chapter XXI", valida_pacchetto(dati)) == "Chapter twenty-first"
+
+
+@pytest.mark.parametrize("modifica", [
+    lambda r: r.update(come="altro"), lambda r: r.update(dopo=[]), lambda r: r.update(dopo=["chapter"]),
+    lambda r: r.update(dopo="Chapter"), lambda r: r.update(extra=1), lambda r: r.pop("come"),
+])
+def test_romani_validazione(modifica):
+    dati = json.loads((CARTELLA_INCORPORATI / "en.json").read_text(encoding="utf8"))
+    modifica(dati["romani"])
+    with pytest.raises(PacchettoLinguaError):
+        valida_pacchetto(dati)

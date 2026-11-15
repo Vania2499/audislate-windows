@@ -74,5 +74,9 @@
       "mezzanotte": "midnight",
       "mezzogiorno": "noon"
     }
+  },
+  "romani": {
+    "dopo": ["Chapter", "Part", "Book", "Act", "Scene", "Volume", "Section", "Canto"],
+    "come": "cardinale"
   }
 }
