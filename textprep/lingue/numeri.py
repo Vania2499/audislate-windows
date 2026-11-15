@@ -149,6 +149,53 @@ def percento(testo: str, pacchetto: PacchettoLingua) -> str:
     return f"{decimale(testo, pacchetto)} {t['parola']}"
 
 
+_IMPORTO = re.compile(r"^(\d+)(?:\.(\d{1,2}))?$")
+
+
+def importo(testo: str, simbolo: str, pacchetto: PacchettoLingua) -> str:
+    """Importo «12.99» con il simbolo di valuta («$»): 12.99 → twelve dollars and ninety-nine cents.
+
+    Solo cifre e un punto, al massimo due decimali (un decimale solo vale decine: «1.5» = 1.50). Sotto l'unità: solo la sottounità.
+    """
+    t = pacchetto.numeri.get("valute")
+    if not t:
+        raise NumeroNonSupportatoError("Questo pacchetto lingua non ha le tabelle delle valute.")
+    voce = t["simboli"].get(simbolo)
+    if voce is None:
+        raise NumeroNonSupportatoError("Simbolo di valuta non presente nel pacchetto lingua.")
+    m = _IMPORTO.match(testo) if isinstance(testo, str) else None
+    if not m:
+        raise NumeroNonSupportatoError("Importo non riconosciuto: servono solo cifre e al massimo due decimali dopo il punto.")
+    intera, frazione = int(m.group(1)), int((m.group(2) or "").ljust(2, "0") or 0)
+    card = pacchetto.numeri["cardinali"]
+    parti: list[str] = []
+    if intera or not frazione:
+        parti.append(f"{cardinale(intera, card)} {voce['s'] if intera == 1 else voce['p']}")
+    if frazione:
+        parti.append(f"{cardinale(frazione, card)} {voce['sub_s'] if frazione == 1 else voce['sub_p']}")
+    return f" {t['e']} ".join(parti)
+
+
+def orario(ore: int, minuti: int, pacchetto: PacchettoLingua) -> str:
+    """Orario a 24 ore (0-23, 0-59) in lettere secondo i modelli del pacchetto; 0:00 e 12:00 hanno parole proprie se presenti."""
+    if type(ore) is not int or type(minuti) is not int:
+        raise TypeError("orario() vuole due interi")
+    t = pacchetto.numeri.get("orari")
+    if not t:
+        raise NumeroNonSupportatoError("Questo pacchetto lingua non ha i modelli degli orari.")
+    if not (0 <= ore <= 23 and 0 <= minuti <= 59):
+        raise NumeroNonSupportatoError("Orario non valido: ore da 0 a 23, minuti da 0 a 59.")
+    card = pacchetto.numeri["cardinali"]
+    if minuti == 0:
+        if ore == 0 and t.get("mezzanotte"):
+            return t["mezzanotte"]
+        if ore == 12 and t.get("mezzogiorno"):
+            return t["mezzogiorno"]
+        return t["in_punto"].replace("{h}", cardinale(ore, card))
+    modello = t["minuti_sotto_10"] if minuti < 10 else t["minuti"]
+    return modello.replace("{h}", cardinale(ore, card)).replace("{m}", cardinale(minuti, card))
+
+
 def cardinale_di_pacchetto(n: int, pacchetto: PacchettoLingua) -> str:
     tabelle = pacchetto.numeri.get("cardinali")
     if not tabelle:

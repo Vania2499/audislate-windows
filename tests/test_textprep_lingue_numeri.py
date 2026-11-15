@@ -10,7 +10,7 @@ import pytest
 
 from textprep.lingue import PacchettoLinguaError, carica_incorporato, valida_pacchetto
 from textprep.lingue.caricatore import CARTELLA_INCORPORATI
-from textprep.lingue.numeri import NumeroNonSupportatoError, anno, cardinale, cardinale_di_pacchetto, decimale, ordinale, percento
+from textprep.lingue.numeri import NumeroNonSupportatoError, anno, cardinale, cardinale_di_pacchetto, decimale, importo, orario, ordinale, percento
 
 EN = carica_incorporato("en")
 
@@ -202,3 +202,84 @@ def test_blocchi_numeri_non_validi_rifiutati(blocco):
     d["numeri"][blocco] = {}
     with pytest.raises(PacchettoLinguaError, match=f"numeri.{blocco}"):
         valida_pacchetto(d)
+
+
+# --- L4c: valute e orari ---
+def test_importi_casi_di_riferimento():
+    assert importo("5", "$", EN) == "five dollars"
+    assert importo("1", "$", EN) == "one dollar"
+    assert importo("12.99", "$", EN) == "twelve dollars and ninety-nine cents"
+    assert importo("1.01", "£", EN) == "one pound and one penny"
+    assert importo("2.02", "£", EN) == "two pounds and two pence"
+    assert importo("0.50", "€", EN) == "fifty cents"
+    assert importo("0.01", "$", EN) == "one cent"
+    assert importo("0", "$", EN) == "zero dollars"
+    assert importo("1.5", "€", EN) == "one euro and fifty cents"
+    assert importo("1000.5", "€", EN) == "one thousand euros and fifty cents"
+    assert importo("3.00", "€", EN) == "three euros"
+
+
+def test_oracolo_num2words_importi_dollari():
+    num2words = pytest.importorskip("num2words").num2words
+    rnd = random.Random(3)
+    for _ in range(500):
+        intera, cent = rnd.randrange(1, 10 ** rnd.randrange(1, 9)), rnd.randrange(1, 100)
+        atteso = num2words(intera + cent / 100, lang="en", to="currency", currency="USD")
+        alto, basso = atteso.rsplit(", ", 1)
+        assert importo(f"{intera}.{cent:02d}", "$", EN) == f"{_normalizza(alto)} and {_normalizza(basso)}"
+
+
+@pytest.mark.parametrize("testo", ["", "1.", ".5", "1.234", "1,5", "abc", "-3"])
+def test_importo_non_riconosciuto(testo):
+    with pytest.raises(NumeroNonSupportatoError, match="Importo"):
+        importo(testo, "$", EN)
+
+
+def test_importo_simbolo_sconosciuto():
+    with pytest.raises(NumeroNonSupportatoError, match="Simbolo"):
+        importo("5", "¥", EN)
+
+
+def test_orari_casi_di_riferimento():
+    assert orario(3, 0, EN) == "three o'clock"
+    assert orario(0, 0, EN) == "midnight"
+    assert orario(12, 0, EN) == "noon"
+    assert orario(3, 5, EN) == "three oh five"
+    assert orario(3, 15, EN) == "three fifteen"
+    assert orario(13, 45, EN) == "thirteen forty-five"
+    assert orario(0, 30, EN) == "zero thirty"
+    assert orario(23, 59, EN) == "twenty-three fifty-nine"
+
+
+@pytest.mark.parametrize("ore,minuti", [(24, 0), (-1, 0), (3, 60), (3, -1)])
+def test_orario_non_valido(ore, minuti):
+    with pytest.raises(NumeroNonSupportatoError, match="Orario"):
+        orario(ore, minuti, EN)
+
+
+def test_orario_tipo():
+    with pytest.raises(TypeError):
+        orario("3", 0, EN)
+
+
+def test_orari_tutti_i_minuti_usano_i_cardinali():
+    for h in range(24):
+        for m in range(1, 60):
+            r = orario(h, m, EN)
+            assert r.startswith(en(h)) and r.endswith(en(m))
+
+
+def test_valute_e_orari_non_validi_rifiutati():
+    for blocco, modifica in [
+        ("valute", lambda b: b["simboli"]["$"].pop("sub_p")),
+        ("valute", lambda b: b.update(extra=1)),
+        ("valute", lambda b: b["simboli"].update({"ab": b["simboli"]["$"]})),
+        ("valute", lambda b: b["simboli"].clear()),
+        ("orari", lambda b: b.update(minuti="{h}")),
+        ("orari", lambda b: b.update(in_punto="o'clock")),
+        ("orari", lambda b: b.update(extra="x")),
+    ]:
+        d = copy.deepcopy(_dati_en())
+        modifica(d["numeri"][blocco])
+        with pytest.raises(PacchettoLinguaError, match=f"numeri.{blocco}|non è previsto"):
+            valida_pacchetto(d)

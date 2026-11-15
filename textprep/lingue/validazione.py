@@ -174,6 +174,35 @@ def _valida_parole(valore: Any, campo: str, chiave: str) -> None:
     _stringa(v.get(chiave), f"{campo}.{chiave}")
 
 
+def _valida_valute(v: Any, campo: str) -> None:
+    v = _dizionario(v, campo)
+    _solo_chiavi(v, {"e", "simboli"}, campo)
+    _stringa(v.get("e"), f"{campo}.e")
+    simboli = _dizionario(v.get("simboli"), f"{campo}.simboli")
+    if not simboli:
+        raise _errore(f"{campo}.simboli", "non può essere vuoto")
+    for s, voce in simboli.items():
+        if len(s) != 1 or s.isalnum():
+            raise _errore(f"{campo}.simboli", "ha un simbolo che non è un solo carattere non alfanumerico")
+        voce = _dizionario(voce, f"{campo}.simboli.{s}")
+        _solo_chiavi(voce, {"s", "p", "sub_s", "sub_p"}, f"{campo}.simboli.{s}")
+        for k in ("s", "p", "sub_s", "sub_p"):
+            _stringa(voce.get(k), f"{campo}.simboli.{s}.{k}")
+
+
+def _valida_orari(o: Any, campo: str) -> None:
+    o = _dizionario(o, campo)
+    _solo_chiavi(o, {"in_punto", "minuti_sotto_10", "minuti", "mezzanotte", "mezzogiorno"}, campo)
+    for k, segnaposto in (("in_punto", ("{h}",)), ("minuti_sotto_10", ("{h}", "{m}")), ("minuti", ("{h}", "{m}"))):
+        modello = _stringa(o.get(k), f"{campo}.{k}")
+        for sp in segnaposto:
+            if sp not in modello:
+                raise _errore(f"{campo}.{k}", f"deve contenere {sp}")
+    for k in ("mezzanotte", "mezzogiorno"):
+        if o.get(k) is not None:
+            _stringa(o[k], f"{campo}.{k}")
+
+
 def valida_pacchetto(dati: Any) -> PacchettoLingua:
     """Controlla il dizionario letto dal JSON e restituisce il pacchetto, o solleva PacchettoLinguaError."""
     dati = _dizionario(dati, "(radice)")
@@ -234,6 +263,10 @@ def valida_pacchetto(dati: Any) -> PacchettoLingua:
     for blocco, chiave in (("anni", "oh"), ("decimali", "punto"), ("percento", "parola")):
         if blocco in numeri:
             _valida_parole(numeri[blocco], f"numeri.{blocco}", chiave)
+    if "valute" in numeri:
+        _valida_valute(numeri["valute"], "numeri.valute")
+    if "orari" in numeri:
+        _valida_orari(numeri["orari"], "numeri.orari")
     romani = _dizionario(dati.get("romani", {}), "romani")
     return PacchettoLingua(
         lingua=dati["lingua"], versione=dati["versione"], stato=dati["stato"], revisione=dict(rev), motori=dict(motori),

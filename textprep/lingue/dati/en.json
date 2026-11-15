@@ -58,6 +58,21 @@
     },
     "anni": {"oh": "oh"},
     "decimali": {"punto": "point"},
-    "percento": {"parola": "percent"}
+    "percento": {"parola": "percent"},
+    "valute": {
+      "e": "and",
+      "simboli": {
+        "$": {"s": "dollar", "p": "dollars", "sub_s": "cent",  "sub_p": "cents"},
+        "£": {"s": "pound",  "p": "pounds",  "sub_s": "penny", "sub_p": "pence"},
+        "€": {"s": "euro",   "p": "euros",   "sub_s": "cent",  "sub_p": "cents"}
+      }
+    },
+    "orari": {
+      "in_punto": "{h} o'clock",
+      "minuti_sotto_10": "{h} oh {m}",
+      "minuti": "{h} {m}",
+      "mezzanotte": "midnight",
+      "mezzogiorno": "noon"
+    }
   }
 }
