@@ -74,7 +74,7 @@ def test_e_g_i_e_caso_a_parte():
 
 
 def test_non_tocca_iniziali_e_parole_simili():
-    for s in ("J. Austen wrote it.", "Mr Darcy", "the Drive and Dry", "S.p.A. and U.S. army", "tech. support", "He ate. Then"):
+    for s in ("J. Austen wrote it.", "Mr is here", "the Ms file", "the Drive and Dry", "S.p.A. and U.S. army", "tech. support", "He ate. Then"):
         assert en(s) == s
 
 
@@ -136,7 +136,7 @@ def test_punti_interni_solo_in_fissa():
 
 
 def test_pacchetto_en_non_mutato():
-    assert copy.deepcopy(EN.abbreviazioni) == EN.abbreviazioni and EN.versione == "0.2.0"
+    assert copy.deepcopy(EN.abbreviazioni) == EN.abbreviazioni and EN.versione == "0.2.1"
 
 
 # --- francese: sigle senza punto (Mme, Mlle, Dr) ---
@@ -173,3 +173,13 @@ def test_punto_facoltativo_valori_non_ammessi():
         pacchetto_con({**base, "punto": "sempre"})
     with pytest.raises(PacchettoLinguaError):
         pacchetto_con({"sigla": "etc", "tipo": "fissa", "espansione": "x", "punto": "facoltativo"})
+
+
+def test_en_sigle_senza_punto_davanti_a_un_nome():
+    assert en("Mr Darcy, Mrs Bennet, Ms Lucas and Dr Jones") == "Mister Darcy, Missus Bennet, Miss Lucas and Doctor Jones"
+    assert en("Mr. Darcy and Dr. Jones") == "Mister Darcy and Doctor Jones"
+
+
+def test_en_senza_punto_e_senza_nome_non_si_tocca():
+    assert en("the Dr is in") == "the Dr is in"
+    assert en("mr darcy, MS Word") == "mr darcy, MS Word"
