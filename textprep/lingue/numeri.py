@@ -1,6 +1,6 @@
 # Audislate - Copyright (C) 2026 Vania2499 <172030025+Vania2499@users.noreply.github.com>
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Numeri in lettere dai pacchetti lingua (Fase L4a: cardinali, famiglia «germanica»).
+"""Numeri in lettere dai pacchetti lingua (Fase L4a: cardinali «germanica»; L5a: cardinali «romanza»).
 
 Le tabelle sono nel pacchetto; qui c'è solo l'algoritmo. num2words non è una dipendenza: serve solo come oracolo nei test.
 """
@@ -11,7 +11,7 @@ import re
 from ..modelli import Rapporto
 from .validazione import PacchettoLingua
 
-FAMIGLIE_IMPLEMENTATE = ("germanica",)
+FAMIGLIE_IMPLEMENTATE = ("germanica", "romanza")
 
 
 class NumeroNonSupportatoError(ValueError):
@@ -46,6 +46,8 @@ def cardinale(n: int, tabelle: dict) -> str:
     famiglia = tabelle.get("famiglia")
     if famiglia not in FAMIGLIE_IMPLEMENTATE:
         raise NumeroNonSupportatoError("Numeri in lettere non ancora disponibili per questa famiglia di lingue.")
+    if famiglia == "romanza":
+        return _cardinale_romanza(n, tabelle)
     if n < 0:
         return f"{tabelle['meno']} {cardinale(-n, tabelle)}"
     if n < 20:
@@ -70,6 +72,68 @@ def cardinale(n: int, tabelle: dict) -> str:
             parti.append(_sotto_mille(gruppo, tabelle))
         else:
             parti.append(f"{_sotto_mille(gruppo, tabelle)} {scale[i - 1]}")
+    return " ".join(parti)
+
+
+def _sotto_cento_romanza(n: int, t: dict, plurale: bool) -> str:
+    """0 <= n <= 99. `plurale`: il numero è l'ultima parola prima di un nome (quatre-vingts)."""
+    unita = t["unita"]
+    if n < len(unita):
+        return unita[n]
+    decina, u = divmod(n, 10)
+    if t.get("vigesimale") and decina in (7, 9):
+        base = t["decine"][decina - 3]  # 70 = 60 + 10..19, 90 = 80 + 10..19
+        if decina == 7 and u == 1 and t.get("et"):
+            return f"{base} {t['et']} {unita[11]}"
+        return f"{base}{t['legame_decine']}{unita[10 + u]}"
+    nome = t["decine"][decina - 2]
+    if u == 0:
+        return t["plurale_ottanta"] if plurale and decina == 8 and t.get("plurale_ottanta") else nome
+    if u == 1 and t.get("et") and decina <= 6:
+        return f"{nome} {t['et']} {unita[1]}"
+    return f"{nome}{t['legame_decine']}{unita[u]}"
+
+
+def _sotto_mille_romanza(n: int, t: dict, plurale: bool) -> str:
+    """1 <= n <= 999."""
+    centinaia, resto = divmod(n, 100)
+    parti: list[str] = []
+    if centinaia:
+        if "centinaia" in t:
+            parti.append(t["cento_esatto"] if n == 100 and t.get("cento_esatto") else t["centinaia"][centinaia - 1])
+        elif centinaia == 1:
+            parti.append(t["cento"])
+        else:
+            cento = t["cento_plurale"] if plurale and resto == 0 and t.get("cento_plurale") else t["cento"]
+            parti.append(f"{t['unita'][centinaia]} {cento}")
+    if resto:
+        parti.append(_sotto_cento_romanza(resto, t, plurale))
+    return " ".join(parti)
+
+
+def _cardinale_romanza(n: int, t: dict, plurale: bool = True) -> str:
+    if n < 0:
+        return f"{t['meno']} {_cardinale_romanza(-n, t, plurale)}"
+    scale = t["scale"]
+    if n >= 10 ** (scale[-1]["e"] + 3):
+        raise NumeroNonSupportatoError("Numero troppo grande per essere letto in lettere.")
+    parti: list[str] = []
+    resto = n
+    for sc in reversed(scale):
+        q, resto = divmod(resto, 10 ** sc["e"])
+        if not q:
+            continue
+        pl = "p" in sc
+        if q == 1 and sc.get("uno_omesso"):
+            parti.append(sc["s"])
+            continue
+        testo = _cardinale_romanza(q, t, pl)
+        ultima = testo.rsplit(" ", 1)
+        if t.get("apocope") and ultima[-1] in t["apocope"]:
+            testo = " ".join(ultima[:-1] + [t["apocope"][ultima[-1]]])
+        parti.append(f"{testo} {sc['p'] if pl and q != 1 else sc['s']}")
+    if resto or not parti:
+        parti.append(t["unita"][0] if n == 0 else _sotto_mille_romanza(resto, t, plurale))
     return " ".join(parti)
 
 
@@ -222,6 +286,13 @@ def romano_a_intero(testo: str) -> int | None:
 _CACHE: dict[tuple[str, int], tuple[PacchettoLingua, object]] = {}
 
 
+def _parole_scala(card: dict) -> list[str]:
+    """Parole delle scale (thousand, million…): elenco di testi (germanica) o di voci {s, p} (romanza)."""
+    if card.get("famiglia") != "romanza":
+        return list(card["scale"])
+    return sorted({w for sc in card["scale"] for w in (sc["s"], sc.get("p")) if w}, key=len, reverse=True)
+
+
 def _in_cache(tipo: str, pacchetto: PacchettoLingua, crea):
     """Regex compilata una volta per pacchetto (il pacchetto non è hashable: si usa id, tenendo il riferimento)."""
     chiave = (tipo, id(pacchetto))
@@ -274,7 +345,7 @@ def _compila_numeri(pacchetto: PacchettoLingua) -> tuple[re.Pattern, str, frozen
     dec_rx = re.escape(dec)
     lim = rf"(?<![\w/:])(?<!\d[{cls}])"
     fine = rf"(?!\w|[/:]|[{cls}]\d)"
-    scale = "|".join(re.escape(s) for s in n["cardinali"]["scale"])
+    scale = "|".join(re.escape(s) for s in _parole_scala(n["cardinali"]))
     alt: list[str] = []
     simboli = n.get("valute", {}).get("simboli", {})
     if simboli:

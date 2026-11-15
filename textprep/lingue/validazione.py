@@ -134,13 +134,62 @@ def _elenco_di_testi(valore: Any, campo: str, lunghezza: int | None = None) -> N
         _stringa(v, f"{campo}[{i}]")
 
 
+def _valida_cardinali_romanza(c: dict, campo: str) -> None:
+    _solo_chiavi(c, {"famiglia", "meno", "unita", "decine", "legame_decine", "vigesimale", "et", "plurale_ottanta", "cento",
+                     "cento_plurale", "centinaia", "cento_esatto", "apocope", "scale"}, campo)
+    _stringa(c.get("meno"), f"{campo}.meno")
+    if not isinstance(c.get("legame_decine"), str):
+        raise _errore(f"{campo}.legame_decine", "deve essere un testo (anche vuoto)")
+    unita = c.get("unita")
+    _elenco_di_testi(unita, f"{campo}.unita")
+    if len(unita) not in (20, 30):
+        raise _errore(f"{campo}.unita", "deve avere 20 o 30 voci")
+    _elenco_di_testi(c.get("decine"), f"{campo}.decine", 8)
+    if "vigesimale" in c and not isinstance(c["vigesimale"], bool):
+        raise _errore(f"{campo}.vigesimale", "deve essere vero o falso")
+    for k in ("et", "plurale_ottanta", "cento", "cento_plurale", "cento_esatto"):
+        if k in c:
+            _stringa(c[k], f"{campo}.{k}")
+    if ("cento" in c) == ("centinaia" in c):
+        raise _errore(f"{campo}.cento", "serve «cento» oppure «centinaia», non entrambi")
+    if "centinaia" in c:
+        _elenco_di_testi(c["centinaia"], f"{campo}.centinaia", 9)
+    elif "cento_esatto" in c:
+        raise _errore(f"{campo}.cento_esatto", "si usa solo con «centinaia»")
+    if "apocope" in c:
+        a = _dizionario(c["apocope"], f"{campo}.apocope")
+        for k, v in a.items():
+            _stringa(k, f"{campo}.apocope")
+            _stringa(v, f"{campo}.apocope.{k}")
+    scale = c.get("scale")
+    if not isinstance(scale, list) or not scale:
+        raise _errore(f"{campo}.scale", "deve essere un elenco non vuoto")
+    ultimo = 0
+    for i, sc in enumerate(scale):
+        voce = f"{campo}.scale[{i}]"
+        sc = _dizionario(sc, voce)
+        _solo_chiavi(sc, {"e", "s", "p", "uno_omesso"}, voce)
+        e = sc.get("e")
+        if type(e) is not int or e < 3 or e % 3 or e <= ultimo:
+            raise _errore(f"{voce}.e", "deve essere un multiplo di 3, crescente, da 3 in su")
+        ultimo = e
+        _stringa(sc.get("s"), f"{voce}.s")
+        if "p" in sc:
+            _stringa(sc["p"], f"{voce}.p")
+        if "uno_omesso" in sc and not isinstance(sc["uno_omesso"], bool):
+            raise _errore(f"{voce}.uno_omesso", "deve essere vero o falso")
+
+
 def _valida_cardinali(c: Any, campo: str) -> None:
     c = _dizionario(c, campo)
     famiglia = c.get("famiglia")
     if famiglia not in FAMIGLIE_NUMERI:
         raise _errore(f"{campo}.famiglia", "ha un valore non ammesso")
+    if famiglia == "romanza":
+        _valida_cardinali_romanza(c, campo)
+        return
     if famiglia != "germanica":
-        return  # romanza e composta: tabelle definite con L5
+        return  # composta: tabelle definite con L5g
     _solo_chiavi(c, {"famiglia", "meno", "unita", "decine", "legame_decine", "cento", "e", "scale"}, campo)
     for k in ("meno", "cento"):
         _stringa(c.get(k), f"{campo}.{k}")

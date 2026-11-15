@@ -45,7 +45,7 @@ def test_senza_e_se_il_pacchetto_non_la_vuole():
 
 def test_famiglia_non_implementata_errore():
     with pytest.raises(NumeroNonSupportatoError):
-        cardinale(5, {"famiglia": "romanza"})
+        cardinale(5, {"famiglia": "composta"})
 
 
 def _normalizza(s):
