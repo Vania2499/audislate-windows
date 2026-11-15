@@ -419,7 +419,7 @@ def _compila_numeri(pacchetto: PacchettoLingua) -> tuple[re.Pattern, str, frozen
     if "orari" in n:
         alt.append(rf"{lim}(?P<oh>[01]?\d|2[0-3]):(?P<om>[0-5]\d)(?!\d|:|\s?[AaPp]\.?[Mm]\b)")
     if "percento" in n:
-        alt.append(rf"{lim}(?P<pc>\d+(?:{dec_rx}\d+)?)\s?%")
+        alt.append(rf"{lim}(?P<pc>(?:{num})(?:{dec_rx}\d+)?)\s?%")
     suffissi = n.get("ordinali", {}).get("suffissi")
     if suffissi:
         alt.append(rf"{lim}(?P<on>\d+)(?i:{'|'.join(re.escape(s) for s in suffissi)})(?!\w)")
@@ -429,7 +429,7 @@ def _compila_numeri(pacchetto: PacchettoLingua) -> tuple[re.Pattern, str, frozen
         mesi = "|".join(re.escape(w) for w in ctx["mesi"])
         alt.append(rf"(?P<cx>(?i:\b(?:{prep})\b)\s+|\b(?:{mesi})\s+)(?P<an>1\d{{3}}|20\d{{2}}){fine}(?!%)")
     if "decimali" in n:
-        alt.append(rf"{lim}(?P<dc>\d+{dec_rx}\d+){fine}")
+        alt.append(rf"{lim}(?P<dc>(?:{num}){dec_rx}\d+){fine}")
     alt.append(rf"{lim}(?P<cd>{num}){fine}")
     return re.compile("|".join(alt)), dec, frozenset(migl)
 

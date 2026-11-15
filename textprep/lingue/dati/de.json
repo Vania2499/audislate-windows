@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "lingua": "de",
-  "versione": "0.1.0",
+  "versione": "0.2.0",
   "stato": "sperimentale",
   "revisione": {"madrelingua": false, "ascolto": false},
   "motori": {"piper": {"lang": "de"}},
@@ -41,7 +41,9 @@
         {"e": 18, "s": "Trillion",  "p": "Trillionen"},
         {"e": 21, "s": "Trilliarde", "p": "Trilliarden"}
       ]
-    }
+    },
+    "decimali": {"punto": "Komma"},
+    "percento": {"parola": "Prozent"}
   },
   "romani": {
     "dopo": ["Kapitel", "Teil", "Buch", "Band", "Akt", "Szene", "Abschnitt", "Gesang"],

@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "lingua": "es",
-  "versione": "0.1.0",
+  "versione": "0.2.0",
   "stato": "sperimentale",
   "revisione": {"madrelingua": false, "ascolto": false},
   "motori": {"kokoro": {"lang": "es"}, "piper": {"lang": "es"}},
@@ -56,7 +56,9 @@
         {"e": 12, "s": "billón",  "p": "billones"},
         {"e": 18, "s": "trillón", "p": "trillones"}
       ]
-    }
+    },
+    "decimali": {"punto": "coma"},
+    "percento": {"parola": "por ciento"}
   },
   "romani": {
     "dopo": ["Capítulo", "Parte", "Libro", "Tomo", "Acto", "Escena", "Volumen", "Sección", "Canto"],

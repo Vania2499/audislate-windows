@@ -1,6 +1,6 @@
 # Audislate - Copyright (C) 2026 Vania2499 <172030025+Vania2499@users.noreply.github.com>
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Fase L5b: pacchetti incorporati fr ed es (cardinali, abbreviazioni, romani); niente ordinali, anni, orari, valute."""
+"""Fasi L5b e L5d-1: pacchetti incorporati fr ed es (cardinali, abbreviazioni, romani, decimali, percento); niente ordinali, anni, orari, valute."""
 import pytest
 
 from textprep.lingue import carica_incorporato
@@ -82,13 +82,38 @@ def test_numeri_es(testo, atteso):
 
 
 @pytest.mark.parametrize("p, testo", [
-    (FR, "3,5 kg, 50 %, 12:30, 3e, 1998, 5 €"),
-    (ES, "3,5 kg, 50 %, 12:30, 3.º, 5 €"),
+    (FR, "12:30, 3e, 1998, 5 €"),
+    (ES, "12:30, 3.º, 5 €"),
 ])
 def test_categorie_senza_tabella_non_cambiano_il_testo(p, testo):
-    """Decimali, percento, orari, ordinali, anni e valute non hanno tabelle (L5c/L5d): restano com'erano, mai indovinati."""
+    """Orari, ordinali, anni e valute non hanno ancora tabelle (L5d-2…L5d-5): restano com'erano, mai indovinati."""
     r = espandi_numeri(testo, p)
-    assert "," in r and "%" in r and "12:30" in r and "€" in r
+    assert "12:30" in r and "€" in r
+
+
+@pytest.mark.parametrize("testo, atteso", [
+    ("Il a 3,14 m.", "Il a trois virgule un quatre m."),
+    ("0,05", "zéro virgule zéro cinq"),
+    ("-2,5", "-deux virgule cinq"),
+    ("50 %", "cinquante pour cent"),
+    ("3,5 %", "trois virgule cinq pour cent"),
+    ("en 1 234,5 cas", "en mille deux cent trente-quatre virgule cinq cas"),
+    ("1 234,5 %", "mille deux cent trente-quatre virgule cinq pour cent"),
+    ("la version 1.2.3", "la version 1.2.3"),
+])
+def test_decimali_percento_fr(testo, atteso):
+    assert num(testo, FR) == atteso
+
+
+@pytest.mark.parametrize("testo, atteso", [
+    ("Mide 3,14 m.", "Mide tres coma uno cuatro m."),
+    ("0,05", "cero coma cero cinco"),
+    ("50 %", "cincuenta por ciento"),
+    ("Hay 1.234,5 casos", "Hay mil doscientos treinta y cuatro coma cinco casos"),
+    ("2.000 %", "dos mil por ciento"),
+])
+def test_decimali_percento_es(testo, atteso):
+    assert num(testo, ES) == atteso
 
 
 def test_rapporto_conta_i_cardinali():

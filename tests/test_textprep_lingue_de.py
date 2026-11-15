@@ -1,6 +1,6 @@
 # Audislate - Copyright (C) 2026 Vania2499 <172030025+Vania2499@users.noreply.github.com>
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Fase L5c-2: pacchetto incorporato de (cardinali, abbreviazioni, romani); niente ordinali, anni, orari, valute."""
+"""Fasi L5c-2 e L5d-1: pacchetto incorporato de (cardinali, abbreviazioni, romani, decimali, percento); niente ordinali, anni, orari, valute."""
 import pytest
 
 from textprep.lingue import carica_incorporato
@@ -50,8 +50,20 @@ def test_numeri_de(testo, atteso):
 
 
 def test_categorie_senza_tabella_non_cambiano_il_testo():
-    r = espandi_numeri("3,5 kg, 50 %, 12:30, 1998, 5 €", DE)
-    assert "," in r and "%" in r and "12:30" in r and "€" in r
+    r = espandi_numeri("12:30, 5 €", DE)
+    assert "12:30" in r and "€" in r
+
+
+@pytest.mark.parametrize("testo, atteso", [
+    ("Es sind 3,14 m.", "Es sind drei Komma eins vier m."),
+    ("0,05", "null Komma null fünf"),
+    ("-2,5", "-zwei Komma fünf"),
+    ("50 %", "fünfzig Prozent"),
+    ("Es sind 1.234,5 Fälle", "Es sind eintausendzweihundertvierunddreißig Komma fünf Fälle"),
+    ("12 345 %", "zwölftausenddreihundertfünfundvierzig Prozent"),
+])
+def test_decimali_percento_de(testo, atteso):
+    assert num(testo) == atteso
 
 
 def test_rapporto_conta_i_cardinali():

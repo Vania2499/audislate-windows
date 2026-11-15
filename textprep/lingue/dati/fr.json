@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "lingua": "fr",
-  "versione": "0.1.0",
+  "versione": "0.2.0",
   "stato": "sperimentale",
   "revisione": {"madrelingua": false, "ascolto": false},
   "motori": {"kokoro": {"lang": "fr"}, "piper": {"lang": "fr"}},
@@ -46,7 +46,9 @@
         {"e": 9,  "s": "milliard", "p": "milliards"},
         {"e": 12, "s": "billion", "p": "billions"}
       ]
-    }
+    },
+    "decimali": {"punto": "virgule"},
+    "percento": {"parola": "pour cent"}
   },
   "romani": {
     "dopo": ["Chapitre", "Partie", "Livre", "Tome", "Acte", "Scène", "Volume", "Section", "Chant"],
