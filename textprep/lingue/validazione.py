@@ -155,6 +155,18 @@ def _valida_cardinali(c: Any, campo: str) -> None:
         raise _errore(f"{campo}.scale", "non può essere vuoto")
 
 
+def _valida_ordinali(o: Any, campo: str, cardinali: Any) -> None:
+    o = _dizionario(o, campo)
+    _solo_chiavi(o, {"ultima_parola"}, campo)
+    mappa = _dizionario(o.get("ultima_parola"), f"{campo}.ultima_parola")
+    for k, v in mappa.items():
+        _stringa(v, f"{campo}.ultima_parola.{k}")
+    if isinstance(cardinali, dict) and cardinali.get("famiglia") == "germanica":
+        parole = set(cardinali["unita"]) | set(cardinali["decine"]) | set(cardinali["scale"]) | {cardinali["cento"]}
+        if parole - set(mappa):
+            raise _errore(f"{campo}.ultima_parola", "non copre tutte le parole dei cardinali")
+
+
 def valida_pacchetto(dati: Any) -> PacchettoLingua:
     """Controlla il dizionario letto dal JSON e restituisce il pacchetto, o solleva PacchettoLinguaError."""
     dati = _dizionario(dati, "(radice)")
@@ -210,6 +222,8 @@ def valida_pacchetto(dati: Any) -> PacchettoLingua:
     numeri = _dizionario(dati.get("numeri", {}), "numeri")  # L4a: solo «cardinali» è controllato; il resto arriva con L4b-L4c
     if "cardinali" in numeri:
         _valida_cardinali(numeri["cardinali"], "numeri.cardinali")
+    if "ordinali" in numeri:
+        _valida_ordinali(numeri["ordinali"], "numeri.ordinali", numeri.get("cardinali"))
     romani = _dizionario(dati.get("romani", {}), "romani")
     return PacchettoLingua(
         lingua=dati["lingua"], versione=dati["versione"], stato=dati["stato"], revisione=dict(rev), motori=dict(motori),

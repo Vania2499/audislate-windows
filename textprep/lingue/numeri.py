@@ -70,6 +70,27 @@ def cardinale(n: int, tabelle: dict) -> str:
     return " ".join(parti)
 
 
+def ordinale(n: int, pacchetto: PacchettoLingua) -> str:
+    """Ordinale in lettere (n >= 0): il cardinale con l'ultima parola sostituita dalla tabella `numeri.ordinali.ultima_parola`."""
+    if type(n) is not int:
+        raise TypeError("ordinale() vuole un intero")
+    if n < 0:
+        raise NumeroNonSupportatoError("Un numero ordinale non può essere negativo.")
+    tabelle = pacchetto.numeri.get("ordinali")
+    if not tabelle:
+        raise NumeroNonSupportatoError("Questo pacchetto lingua non ha le tabelle degli ordinali.")
+    testo = cardinale_di_pacchetto(n, pacchetto)
+    legame = pacchetto.numeri["cardinali"]["legame_decine"]
+    # l'ultima parola è dopo l'ultimo spazio o legame (twenty-one, one hundred and one)
+    inizio = max(testo.rfind(" ") + 1, testo.rfind(legame) + len(legame) if legame and legame in testo else 0)
+    ultima = testo[inizio:]
+    try:
+        sostituita = tabelle["ultima_parola"][ultima]
+    except KeyError:
+        raise NumeroNonSupportatoError("Ordinale non disponibile: la tabella del pacchetto è incompleta.") from None
+    return testo[:inizio] + sostituita
+
+
 def cardinale_di_pacchetto(n: int, pacchetto: PacchettoLingua) -> str:
     tabelle = pacchetto.numeri.get("cardinali")
     if not tabelle:

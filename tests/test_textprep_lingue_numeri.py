@@ -10,7 +10,7 @@ import pytest
 
 from textprep.lingue import PacchettoLinguaError, carica_incorporato, valida_pacchetto
 from textprep.lingue.caricatore import CARTELLA_INCORPORATI
-from textprep.lingue.numeri import NumeroNonSupportatoError, cardinale, cardinale_di_pacchetto
+from textprep.lingue.numeri import NumeroNonSupportatoError, cardinale, cardinale_di_pacchetto, ordinale
 
 EN = carica_incorporato("en")
 
@@ -71,6 +71,51 @@ def test_oracolo_num2words_negativi():
     num2words = pytest.importorskip("num2words").num2words
     for n in (-1, -21, -101, -1001):
         assert en(n) == _normalizza(num2words(n, lang="en"))
+
+
+# --- L4b passo 1: ordinali ---
+def test_ordinali_casi_di_riferimento():
+    assert ordinale(0, EN) == "zeroth"
+    assert ordinale(1, EN) == "first"
+    assert ordinale(2, EN) == "second"
+    assert ordinale(12, EN) == "twelfth"
+    assert ordinale(20, EN) == "twentieth"
+    assert ordinale(21, EN) == "twenty-first"
+    assert ordinale(100, EN) == "one hundredth"
+    assert ordinale(101, EN) == "one hundred and first"
+    assert ordinale(1000, EN) == "one thousandth"
+    assert ordinale(2_000_000, EN) == "two millionth"
+
+
+def test_ordinale_negativo_e_non_intero():
+    with pytest.raises(NumeroNonSupportatoError, match="negativo"):
+        ordinale(-1, EN)
+    with pytest.raises(TypeError):
+        ordinale(1.5, EN)
+
+
+def test_oracolo_num2words_ordinali():
+    num2words = pytest.importorskip("num2words").num2words
+    diversi = [n for n in range(0, 20001) if ordinale(n, EN) != _normalizza(num2words(n, lang="en", to="ordinal"))]
+    assert diversi[:10] == []
+    rnd = random.Random(11)
+    campione = [rnd.randrange(10 ** rnd.randrange(5, 16)) for _ in range(300)] + [10 ** k for k in range(3, 16, 3)]
+    diversi = [n for n in campione if ordinale(n, EN) != _normalizza(num2words(n, lang="en", to="ordinal"))]
+    assert diversi[:10] == []
+
+
+def test_tabella_ordinali_incompleta_rifiutata():
+    d = copy.deepcopy(_dati_en())
+    del d["numeri"]["ordinali"]["ultima_parola"]["seven"]
+    with pytest.raises(PacchettoLinguaError, match="numeri.ordinali"):
+        valida_pacchetto(d)
+
+
+def test_ordinali_campo_sconosciuto_rifiutato():
+    d = copy.deepcopy(_dati_en())
+    d["numeri"]["ordinali"]["extra"] = 1
+    with pytest.raises(PacchettoLinguaError, match="non è previsto"):
+        valida_pacchetto(d)
 
 
 # --- validazione delle tabelle ---
