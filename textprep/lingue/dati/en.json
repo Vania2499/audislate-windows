@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "lingua": "en",
+  "versione": "0.0.1",
+  "stato": "sperimentale",
+  "revisione": {"madrelingua": false, "ascolto": false},
+  "motori": {"kokoro": {"lang": "en-us"}, "piper": {"lang": "en"}},
+  "abbreviazioni": []
+}
