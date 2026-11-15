@@ -10,7 +10,7 @@ import pytest
 
 from textprep.lingue import PacchettoLinguaError, carica_incorporato, valida_pacchetto
 from textprep.lingue.caricatore import CARTELLA_INCORPORATI
-from textprep.lingue.numeri import NumeroNonSupportatoError, cardinale, cardinale_di_pacchetto, ordinale
+from textprep.lingue.numeri import NumeroNonSupportatoError, anno, cardinale, cardinale_di_pacchetto, decimale, ordinale, percento
 
 EN = carica_incorporato("en")
 
@@ -144,4 +144,61 @@ def test_campo_cardinali_sconosciuto_rifiutato():
     d = copy.deepcopy(_dati_en())
     d["numeri"]["cardinali"]["extra"] = 1
     with pytest.raises(PacchettoLinguaError, match="non è previsto"):
+        valida_pacchetto(d)
+
+
+# --- L4b-2: anni, decimali, percento ---
+def test_anni_casi_di_riferimento():
+    assert anno(1998, EN) == "nineteen ninety-eight"
+    assert anno(1905, EN) == "nineteen oh five"
+    assert anno(1900, EN) == "nineteen hundred"
+    assert anno(2000, EN) == "two thousand"
+    assert anno(2007, EN) == "two thousand and seven"
+    assert anno(2024, EN) == "twenty twenty-four"
+    assert anno(999, EN) == "nine hundred and ninety-nine"
+
+
+def test_oracolo_num2words_anni():
+    num2words = pytest.importorskip("num2words").num2words
+    diversi = [y for y in range(1000, 10000)
+               if anno(y, EN) != _normalizza(num2words(y, lang="en", to="year")).replace("oh-", "oh ")]
+    assert diversi[:10] == []
+
+
+def test_anno_errori():
+    with pytest.raises(NumeroNonSupportatoError, match="negativo"):
+        anno(-5, EN)
+    with pytest.raises(TypeError):
+        anno("1998", EN)
+
+
+def test_decimali_e_percento():
+    assert decimale("3.14", EN) == "three point one four"
+    assert decimale("0.05", EN) == "zero point zero five"
+    assert decimale("-2.5", EN) == "minus two point five"
+    assert decimale("1200", EN) == "one thousand two hundred"
+    assert percento("50", EN) == "fifty percent"
+    assert percento("12.5", EN) == "twelve point five percent"
+
+
+@pytest.mark.parametrize("testo", ["", "3.", ".5", "1,5", "1.2.3", "abc", "3.14 "])
+def test_decimale_non_riconosciuto(testo):
+    with pytest.raises(NumeroNonSupportatoError, match="decimale"):
+        decimale(testo, EN)
+
+
+def test_oracolo_num2words_decimali():
+    num2words = pytest.importorskip("num2words").num2words
+    for testo in ["3.14", "0.05", "10.5", "99.99", "0.001"]:
+        assert decimale(testo, EN) == _normalizza(num2words(float(testo), lang="en"))
+
+
+@pytest.mark.parametrize("blocco", ["anni", "decimali", "percento"])
+def test_blocchi_numeri_non_validi_rifiutati(blocco):
+    d = copy.deepcopy(_dati_en())
+    d["numeri"][blocco] = {"extra": "x"}
+    with pytest.raises(PacchettoLinguaError, match="non è previsto"):
+        valida_pacchetto(d)
+    d["numeri"][blocco] = {}
+    with pytest.raises(PacchettoLinguaError, match=f"numeri.{blocco}"):
         valida_pacchetto(d)

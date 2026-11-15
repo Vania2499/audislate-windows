@@ -55,6 +55,9 @@
         "hundred": "hundredth", "thousand": "thousandth", "million": "millionth", "billion": "billionth",
         "trillion": "trillionth", "quadrillion": "quadrillionth"
       }
-    }
+    },
+    "anni": {"oh": "oh"},
+    "decimali": {"punto": "point"},
+    "percento": {"parola": "percent"}
   }
 }

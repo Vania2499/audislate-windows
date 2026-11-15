@@ -167,6 +167,13 @@ def _valida_ordinali(o: Any, campo: str, cardinali: Any) -> None:
             raise _errore(f"{campo}.ultima_parola", "non copre tutte le parole dei cardinali")
 
 
+def _valida_parole(valore: Any, campo: str, chiave: str) -> None:
+    """Blocco con una sola parola obbligatoria (anni.oh, decimali.punto, percento.parola)."""
+    v = _dizionario(valore, campo)
+    _solo_chiavi(v, {chiave}, campo)
+    _stringa(v.get(chiave), f"{campo}.{chiave}")
+
+
 def valida_pacchetto(dati: Any) -> PacchettoLingua:
     """Controlla il dizionario letto dal JSON e restituisce il pacchetto, o solleva PacchettoLinguaError."""
     dati = _dizionario(dati, "(radice)")
@@ -224,6 +231,9 @@ def valida_pacchetto(dati: Any) -> PacchettoLingua:
         _valida_cardinali(numeri["cardinali"], "numeri.cardinali")
     if "ordinali" in numeri:
         _valida_ordinali(numeri["ordinali"], "numeri.ordinali", numeri.get("cardinali"))
+    for blocco, chiave in (("anni", "oh"), ("decimali", "punto"), ("percento", "parola")):
+        if blocco in numeri:
+            _valida_parole(numeri[blocco], f"numeri.{blocco}", chiave)
     romani = _dizionario(dati.get("romani", {}), "romani")
     return PacchettoLingua(
         lingua=dati["lingua"], versione=dati["versione"], stato=dati["stato"], revisione=dict(rev), motori=dict(motori),

@@ -6,6 +6,8 @@ Le tabelle sono nel pacchetto; qui c'è solo l'algoritmo. num2words non è una d
 """
 from __future__ import annotations
 
+import re
+
 from .validazione import PacchettoLingua
 
 FAMIGLIE_IMPLEMENTATE = ("germanica",)
@@ -89,6 +91,62 @@ def ordinale(n: int, pacchetto: PacchettoLingua) -> str:
     except KeyError:
         raise NumeroNonSupportatoError("Ordinale non disponibile: la tabella del pacchetto è incompleta.") from None
     return testo[:inizio] + sostituita
+
+
+def anno(n: int, pacchetto: PacchettoLingua) -> str:
+    """Anno 1000-9999 letto a coppie (1998 → nineteen ninety-eight); altri valori come cardinali.
+
+    Regola come num2words: cardinale se le centinaia sono multiple di 10 e le ultime due cifre sotto 10 (2000-2009, 3005),
+    «hundred» se le ultime due cifre sono 00, «oh» davanti alle unità (1905 → nineteen oh five).
+    """
+    if type(n) is not int:
+        raise TypeError("anno() vuole un intero")
+    if n < 0:
+        raise NumeroNonSupportatoError("Un anno non può essere negativo.")
+    t = pacchetto.numeri.get("anni")
+    if not t:
+        raise NumeroNonSupportatoError("Questo pacchetto lingua non ha le tabelle degli anni.")
+    if not 1000 <= n <= 9999:
+        return cardinale_di_pacchetto(n, pacchetto)
+    alte, basse = divmod(n, 100)
+    if alte % 10 == 0 and basse < 10:
+        return cardinale_di_pacchetto(n, pacchetto)
+    card = pacchetto.numeri["cardinali"]
+    testa = cardinale(alte, card)
+    if basse == 0:
+        return f"{testa} {card['cento']}"
+    if basse < 10:
+        return f"{testa} {t['oh']} {cardinale(basse, card)}"
+    return f"{testa} {cardinale(basse, card)}"
+
+
+_DECIMALE = re.compile(r"^(-?)(\d+)(?:\.(\d+))?$")
+
+
+def decimale(testo: str, pacchetto: PacchettoLingua) -> str:
+    """Numero con parte decimale facoltativa, nella forma «-3.14» (punto come separatore): cifre decimali lette una a una."""
+    t = pacchetto.numeri.get("decimali")
+    if not t:
+        raise NumeroNonSupportatoError("Questo pacchetto lingua non ha le tabelle dei decimali.")
+    m = _DECIMALE.match(testo) if isinstance(testo, str) else None
+    if not m:
+        raise NumeroNonSupportatoError("Numero decimale non riconosciuto: servono solo cifre e al massimo un punto.")
+    segno, intera, frazione = m.groups()
+    card = pacchetto.numeri["cardinali"]
+    parole = [cardinale(int(intera), card)]
+    if frazione:
+        parole.append(t["punto"])
+        parole.extend(card["unita"][int(c)] for c in frazione)
+    testo_finale = " ".join(parole)
+    return f"{card['meno']} {testo_finale}" if segno else testo_finale
+
+
+def percento(testo: str, pacchetto: PacchettoLingua) -> str:
+    """Numero (intero o decimale, come in `decimale`) seguito dalla parola del pacchetto per «percento»."""
+    t = pacchetto.numeri.get("percento")
+    if not t:
+        raise NumeroNonSupportatoError("Questo pacchetto lingua non ha la parola per il percento.")
+    return f"{decimale(testo, pacchetto)} {t['parola']}"
 
 
 def cardinale_di_pacchetto(n: int, pacchetto: PacchettoLingua) -> str:
