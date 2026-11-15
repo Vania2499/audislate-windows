@@ -77,9 +77,14 @@ def test_simbolo_di_copyright_dentro_una_frase_resta(frase):
     assert pulisci(frase)[0] == [frase]
 
 
-def test_caso_limite_noto_stampato_in_a_inizio_paragrafo():
-    # Limite dichiarato: un paragrafo breve che comincia con un segno di colophon viene tolto. È registrato.
-    out, r = pulisci("Stampato in fretta, il manifesto copriva il muro.")
+def test_stampato_in_fretta_a_inizio_paragrafo_e_una_frase_e_resta():
+    # Corretto in L2L3: «Stampato in…» con una virgola seguita da minuscola è una frase narrativa (prima era tolto).
+    frase = "Stampato in fretta, il manifesto copriva il muro."
+    assert pulisci(frase)[0] == [frase]
+
+
+def test_colophon_breve_a_inizio_paragrafo_si_toglie_ancora():
+    out, r = pulisci("Stampato in Italia, Milano")
     assert out == [] and r.rimossi[0].regola == "legale"
 
 

@@ -116,7 +116,9 @@ def _virgolette(s: str, pila: list, idx: int, togli_apostrofo: bool = False) -> 
             nuova = "«" if not pila else "“"
             apri(ch, nuova, i)
         elif ch == "’" and pila and pila[-1][0] == "‘" and not (
-                s[i - 1].isalpha() and i + 1 < len(s) and s[i + 1].isalpha()):
+                s[i - 1].isalpha() and i + 1 < len(s) and s[i + 1].isalpha()) and not (
+                (i == 0 or s[i - 1].isspace()) and i + 1 < len(s) and s[i + 1].isalpha()):
+            # un «’» dopo uno spazio e prima di una lettera («’em», «’twas») è un apostrofo, non una chiusura
             nuova = "»" if chiudi(i) == "«" else "”"
         elif ch in "”»" or (ch == "“" and pila and pila[-1][0] == "„"):
             if pila:

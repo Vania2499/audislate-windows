@@ -71,10 +71,13 @@ def test_apostrofo_iniziale_fuori_da_citazione():
     assert punteggiatura("’Twas the night, and ’em all slept.") == ["'Twas the night, and 'em all slept."]
 
 
-@pytest.mark.xfail(strict=True, reason="L2: ’em dentro ‘…’ è scambiato per la chiusura della citazione («em)")
 def test_apostrofo_iniziale_dentro_citazione_singola():
     out = punteggiatura("‘I can’t say I know ’em well,’ said she.")
     assert out == ["«I can't say I know 'em well,» said she."]
+
+
+def test_citazione_singola_italiana_non_cambia():
+    assert punteggiatura("Disse ‘vieni qui’ e uscì.") == ["Disse «vieni qui» e uscì."]
 
 
 # --- rimozioni: neutre -------------------------------------------------------------------------------------------------
@@ -114,7 +117,6 @@ def test_anno_in_un_paragrafo_narrativo_resta():
 
 # --- rimozioni: difetti noti -------------------------------------------------------------------------------------------
 
-@pytest.mark.xfail(strict=True, reason="L2: «legale» cancella frasi narrative brevi che cominciano con «Published by…»")
 @pytest.mark.parametrize("testo", [
     "Published by royal decree, the law came into force that spring.",
     "Printed in haste, the leaflets were full of errors and nobody cared.",
@@ -124,7 +126,28 @@ def test_frase_narrativa_che_inizia_come_un_colophon(testo):
     assert rimozioni(testo, "More text.") == [testo, "More text."]
 
 
-@pytest.mark.xfail(strict=True, reason="L2: le intestazioni «Bibliography» e «Index of names» sono solo in italiano")
-def test_intestazione_inglese_della_bibliografia():
-    out = rimozioni("Real text here.", "Bibliography", "Austen, Jane (1813), Pride and Prejudice, Penguin Books.")
+@pytest.mark.parametrize("testo", [
+    "Published by Penguin Books, London",
+    "Printed in Great Britain, 1998",
+    "Copyright, Jane Austen Estate",
+    "Pubblicato da Einaudi, Torino",
+])
+def test_colophon_vero_con_virgola_si_toglie_ancora(testo):
+    assert rimozioni(testo, "More text.") == ["More text."]
+
+
+def test_pubblicato_da_dentro_la_frase_resta():
+    t = "Il libro fu pubblicato da Einaudi, poi ristampato più volte, e tutti lo lessero."
+    assert rimozioni(t, "Altro.") == [t, "Altro."]
+
+
+@pytest.mark.parametrize("intestazione", ["Bibliography", "References", "Works Cited", "Further reading",
+                                          "Index of names"])
+def test_intestazione_inglese_della_bibliografia(intestazione):
+    out = rimozioni("Real text here.", intestazione, "Austen, Jane (1813), Pride and Prejudice, Penguin Books.")
     assert out == ["Real text here."]
+
+
+def test_references_come_titolo_di_capitolo_seguito_da_prosa_resta():
+    par = ["References", "She had read the letter twice before she understood what it meant for them all."]
+    assert rimozioni(*par) == par

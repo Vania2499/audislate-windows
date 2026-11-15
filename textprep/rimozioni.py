@@ -38,6 +38,11 @@ _LEGALE_OVUNQUE = re.compile(
 _LEGALE_INIZIO = re.compile(
     r"(?:copyright\b|prima edizione\b|titolo originale\s*:|finito di stampare|stampato in\b|printed in\b|"
     r"published by\b|pubblicato da\b)", re.I)
+# Gli inizi che sono anche parole di una frase narrativa («Published by royal decree, the law…», «Copyright, said the
+# lawyer, …»): se subito dopo una virgola c'è una minuscola è una frase, non un colophon («Published by Penguin
+# Books, London» ha la maiuscola).
+_INIZIO_AMBIGUO = re.compile(r"(?:copyright|printed in|published by|pubblicato da|stampato in)\b", re.I)
+_VIRGOLA_MINUSCOLA = re.compile(r",\s+[a-zà-ÿ]")
 # Richiamo di nota: «[12]» attaccato alla parola o alla punteggiatura che lo precede («nota[12].»); «[nota 3]»
 # ovunque. Un «[1]» staccato («per esempio [1], [2]») è testo, non un richiamo.
 _RICHIAMO = re.compile(r"(?<=\S)\[\d{1,3}\]|[ \t]*\[(?:nota|n\.)\s*\d{1,3}\]", re.I)
@@ -54,7 +59,9 @@ _PAG = r"(?:(?:pp?|pagg?)\.\s*)?\d{1,4}(?:\s*[-–]\s*\d{1,4})?"
 _INDICE_NOMI = re.compile(rf"^{_NOME}[^\d]{{0,60}}?,\s*{_PAG}(?:\s*[,;]\s*{_PAG})+\.?$")
 _INTESTAZIONE_ELENCO = re.compile(
     r"(?:bibliografia(?: essenziale| ragionata| generale| citata)?|riferimenti bibliografici|note bibliografiche|"
-    r"sitografia|opere citate|letture consigliate|indice (?:dei nomi|dei luoghi|analitico|dei nomi e dei luoghi|"
+    r"sitografia|opere citate|letture consigliate|bibliography|select bibliography|references|works cited|"
+    r"further reading|suggested reading|index of (?:names|places|subjects|names and places)|"
+    r"indice (?:dei nomi|dei luoghi|analitico|dei nomi e dei luoghi|"
     r"dei nomi e delle cose notevoli))", re.I)
 
 
@@ -136,6 +143,8 @@ def _regola_per_paragrafo(p: str) -> str:
     if len(s) <= MAX_BLOCCO and _LEGALE_OVUNQUE.search(s):
         return "legale"
     if len(s) <= MAX_INIZIO and _LEGALE_INIZIO.match(s):
+        if _INIZIO_AMBIGUO.match(s) and _VIRGOLA_MINUSCOLA.search(s):
+            return ""
         return "legale"
     return ""
 
