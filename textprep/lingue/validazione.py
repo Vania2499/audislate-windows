@@ -25,7 +25,7 @@ _MOTORI = ("kokoro", "piper")
 _TIPI_ABBREVIAZIONE: dict[str, tuple[set[str], set[str]]] = {
     "fissa": ({"espansione"}, set()),
     "chiude_frase": ({"espansione"}, set()),
-    "titolo": ({"davanti_nome", "sola"}, set()),
+    "titolo": ({"davanti_nome", "sola"}, {"punto"}),
     "riferimento": ({"indizio", "espansione"}, {"plurale"}),
     "solo_prima_di_minuscola_o_cifra": ({"espansione"}, set()),
 }
@@ -106,6 +106,8 @@ def _valida_abbreviazione(ab: Any, campo: str) -> None:
     _solo_chiavi(ab, {"sigla", "tipo", "maiuscole"} | obbligatori | facoltativi, campo)
     if "maiuscole" in ab and not isinstance(ab["maiuscole"], bool):
         raise _errore(f"{campo}.maiuscole", "deve essere vero o falso")
+    if "punto" in ab and (tipo != "titolo" or ab["punto"] != "facoltativo"):
+        raise _errore(f"{campo}.punto", "è ammesso solo «facoltativo», solo nel tipo «titolo»")
     for c in sorted(obbligatori):
         if c not in ab:
             raise _errore(f"{campo}.{c}", "manca")

@@ -9,9 +9,9 @@
   "abbreviazioni": [
     {"sigla": "M",    "tipo": "titolo", "davanti_nome": "monsieur",    "sola": null},
     {"sigla": "MM",   "tipo": "titolo", "davanti_nome": "messieurs",   "sola": null, "maiuscole": true},
-    {"sigla": "Mme",  "tipo": "titolo", "davanti_nome": "madame",      "sola": null},
-    {"sigla": "Mlle", "tipo": "titolo", "davanti_nome": "mademoiselle", "sola": null},
-    {"sigla": "Dr",   "tipo": "titolo", "davanti_nome": "docteur",     "sola": "docteur"},
+    {"sigla": "Mme",  "tipo": "titolo", "davanti_nome": "madame",      "sola": null, "punto": "facoltativo"},
+    {"sigla": "Mlle", "tipo": "titolo", "davanti_nome": "mademoiselle", "sola": null, "punto": "facoltativo"},
+    {"sigla": "Dr",   "tipo": "titolo", "davanti_nome": "docteur",     "sola": "docteur", "punto": "facoltativo"},
     {"sigla": "Pr",   "tipo": "titolo", "davanti_nome": "professeur",  "sola": "professeur"},
     {"sigla": "St",   "tipo": "titolo", "davanti_nome": "saint",       "sola": null},
     {"sigla": "Ste",  "tipo": "titolo", "davanti_nome": "sainte",      "sola": null},

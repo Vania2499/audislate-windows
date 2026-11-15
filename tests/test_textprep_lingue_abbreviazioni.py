@@ -137,3 +137,39 @@ def test_punti_interni_solo_in_fissa():
 
 def test_pacchetto_en_non_mutato():
     assert copy.deepcopy(EN.abbreviazioni) == EN.abbreviazioni and EN.versione == "0.2.0"
+
+
+# --- francese: sigle senza punto (Mme, Mlle, Dr) ---
+FR = carica_incorporato("fr")
+
+
+def fr(testo):
+    return espandi(testo, FR)[0]
+
+
+def test_fr_sigle_senza_punto_davanti_a_un_nome():
+    assert fr("Mme Bovary et Mlle Rose ont vu le Dr Dupont.") == "Madame Bovary et Mademoiselle Rose ont vu le Docteur Dupont."
+
+
+def test_fr_con_punto_come_prima():
+    assert fr("Mme. Bovary et le Dr. Dupont") == "Madame Bovary et le Docteur Dupont"
+    assert fr("chez le Dr. demain") == "chez le Docteur demain"
+
+
+def test_fr_senza_punto_e_senza_nome_non_si_tocca():
+    assert fr("Mme est partie") == "Mme est partie"
+    assert fr("le Dr arrive") == "le Dr arrive"
+    assert fr("mme Bovary, dr Dupont, Mmex Bovary") == "mme Bovary, dr Dupont, Mmex Bovary"
+
+
+def test_fr_conta_i_titoli():
+    assert espandi("Mme Bovary", FR)[1].contatori["abb_titolo"] == 1
+
+
+def test_punto_facoltativo_valori_non_ammessi():
+    base = {"sigla": "Mme", "tipo": "titolo", "davanti_nome": "madame", "sola": None}
+    pacchetto_con({**base, "punto": "facoltativo"})
+    with pytest.raises(PacchettoLinguaError):
+        pacchetto_con({**base, "punto": "sempre"})
+    with pytest.raises(PacchettoLinguaError):
+        pacchetto_con({"sigla": "etc", "tipo": "fissa", "espansione": "x", "punto": "facoltativo"})

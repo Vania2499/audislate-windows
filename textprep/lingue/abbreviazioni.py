@@ -72,7 +72,20 @@ def _compila(pacchetto: PacchettoLingua) -> list[tuple[str, re.Pattern, Callable
                 if sola is None:
                     return m.group()  # senza un nome non è chiaro: non si tocca
                 return _con_caso(m["t"], sola) + ("." if not s else "")
-            regole.append((tipo, re.compile(base), titolo))
+            if ab.get("punto") == "facoltativo":
+                # «Mme Bovary» senza punto: si espande solo davanti a un nome (maiuscola dopo uno spazio);
+                # con il punto vale la regola di sempre.
+                def titolo_senza_punto(m: re.Match, davanti=davanti, con_punto=titolo) -> str:
+                    if m["p"]:
+                        return con_punto(m)
+                    resto = m.string[m.end():]
+                    if m["t"][:1].isupper() and resto[:1].isspace() and resto.lstrip()[:1].isupper():
+                        return _con_caso(m["t"], davanti)
+                    return m.group()
+                rx = re.compile(base[:-2] + r"(?:(?P<p>\.)|(?!\w))")  # base finisce con «\.»: lo rende facoltativo
+                regole.append((tipo, rx, titolo_senza_punto))
+            else:
+                regole.append((tipo, re.compile(base), titolo))
         elif tipo == "riferimento":
             indizio = _NUMERO if ab["indizio"] == "numero" else _NUMERO_O_ROMANO
             forme = [(ab["sigla"], ab["espansione"])]

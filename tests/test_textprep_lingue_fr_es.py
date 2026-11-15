@@ -30,7 +30,7 @@ def test_pacchetti_sperimentali(p, lingua):
 # ---------- abbreviazioni ----------
 @pytest.mark.parametrize("testo, atteso", [
     ("M. Dupont et Mme. Martin virent Mlle. Roux.", "Monsieur Dupont et Madame Martin virent Mademoiselle Roux."),
-    ("Mme Martin et Mlle Roux", "Mme Martin et Mlle Roux"),  # senza punto (uso francese normale): limite noto, non si tocca
+    ("Mme Martin et Mlle Roux", "Madame Martin et Mademoiselle Roux"),  # senza punto: sigla facoltativa
     ("MM. Dupont et Roux", "Messieurs Dupont et Roux"),
     ("Il appela le dr. hier", "Il appela le docteur hier"),
     ("pommes, poires, etc. Puis nous partîmes.", "pommes, poires, et cetera. Puis nous partîmes."),
