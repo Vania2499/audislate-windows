@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Fase L5c-1: cardinali della famiglia «composta» (tedesco) dalle tabelle; num2words è solo l'oracolo.
 
-Le tabelle sono provvisorie, qui nel test: si spostano in `de.json` con L5c-2.
+Le tabelle sono in `textprep/lingue/dati/de.json` (L5c-2).
 """
 import copy
 import random
@@ -10,22 +10,11 @@ import re
 
 import pytest
 
-from textprep.lingue import PacchettoLinguaError
+from textprep.lingue import PacchettoLinguaError, carica_incorporato
 from textprep.lingue.numeri import NumeroNonSupportatoError, cardinale
 from textprep.lingue.validazione import _valida_cardinali
 
-DE = {
-    "famiglia": "composta", "meno": "minus",
-    "unita": ["null", "eins", "zwei", "drei", "vier", "fünf", "sechs", "sieben", "acht", "neun", "zehn", "elf", "zwölf",
-              "dreizehn", "vierzehn", "fünfzehn", "sechzehn", "siebzehn", "achtzehn", "neunzehn"],
-    "decine": ["zwanzig", "dreißig", "vierzig", "fünfzig", "sechzig", "siebzig", "achtzig", "neunzig"],
-    "und": "und", "ein": "ein", "eine": "eine", "hundert": "hundert", "tausend": "tausend",
-    "scale": [
-        {"e": 6, "s": "Million", "p": "Millionen"}, {"e": 9, "s": "Milliarde", "p": "Milliarden"},
-        {"e": 12, "s": "Billion", "p": "Billionen"}, {"e": 15, "s": "Billiarde", "p": "Billiarden"},
-        {"e": 18, "s": "Trillion", "p": "Trillionen"}, {"e": 21, "s": "Trilliarde", "p": "Trilliarden"},
-    ],
-}
+DE = carica_incorporato("de").numeri["cardinali"]
 
 
 def test_tabelle_valide():

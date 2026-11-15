@@ -1,0 +1,50 @@
+{
+  "schema": 1,
+  "lingua": "de",
+  "versione": "0.1.0",
+  "stato": "sperimentale",
+  "revisione": {"madrelingua": false, "ascolto": false},
+  "motori": {"piper": {"lang": "de"}},
+  "separatori": {"migliaia": [".", " ", " "], "decimali": ","},
+  "abbreviazioni": [
+    {"sigla": "Hr",   "tipo": "titolo", "davanti_nome": "Herr",      "sola": null},
+    {"sigla": "Dr",   "tipo": "titolo", "davanti_nome": "Doktor",    "sola": "Doktor"},
+    {"sigla": "Prof", "tipo": "titolo", "davanti_nome": "Professor", "sola": "Professor"},
+    {"sigla": "usw",  "tipo": "chiude_frase", "espansione": "und so weiter"},
+    {"sigla": "etc",  "tipo": "chiude_frase", "espansione": "et cetera"},
+    {"sigla": "vgl",  "tipo": "fissa", "espansione": "vergleiche"},
+    {"sigla": "bzw",  "tipo": "fissa", "espansione": "beziehungsweise"},
+    {"sigla": "ca",   "tipo": "fissa", "espansione": "circa"},
+    {"sigla": "Nr",   "tipo": "riferimento", "indizio": "numero", "espansione": "Nummer"},
+    {"sigla": "Kap",  "tipo": "riferimento", "indizio": "numero_o_romano", "espansione": "Kapitel"},
+    {"sigla": "Abb",  "tipo": "riferimento", "indizio": "numero", "espansione": "Abbildung"},
+    {"sigla": "Bd",   "tipo": "riferimento", "indizio": "numero_o_romano", "espansione": "Band"},
+    {"sigla": "Art",  "tipo": "riferimento", "indizio": "numero", "espansione": "Artikel"}
+  ],
+  "numeri": {
+    "cardinali": {
+      "famiglia": "composta",
+      "meno": "minus",
+      "unita": ["null", "eins", "zwei", "drei", "vier", "fünf", "sechs", "sieben", "acht", "neun", "zehn", "elf", "zwölf",
+                "dreizehn", "vierzehn", "fünfzehn", "sechzehn", "siebzehn", "achtzehn", "neunzehn"],
+      "decine": ["zwanzig", "dreißig", "vierzig", "fünfzig", "sechzig", "siebzig", "achtzig", "neunzig"],
+      "und": "und",
+      "ein": "ein",
+      "eine": "eine",
+      "hundert": "hundert",
+      "tausend": "tausend",
+      "scale": [
+        {"e": 6,  "s": "Million",   "p": "Millionen"},
+        {"e": 9,  "s": "Milliarde", "p": "Milliarden"},
+        {"e": 12, "s": "Billion",   "p": "Billionen"},
+        {"e": 15, "s": "Billiarde", "p": "Billiarden"},
+        {"e": 18, "s": "Trillion",  "p": "Trillionen"},
+        {"e": 21, "s": "Trilliarde", "p": "Trilliarden"}
+      ]
+    }
+  },
+  "romani": {
+    "dopo": ["Kapitel", "Teil", "Buch", "Band", "Akt", "Szene", "Abschnitt", "Gesang"],
+    "come": "cardinale"
+  }
+}

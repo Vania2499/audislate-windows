@@ -193,6 +193,6 @@ def test_incorporato_en():
 
 def test_incorporato_mancante_niente_sostituzione():
     with pytest.raises(PacchettoLinguaError):
-        carica_incorporato("de")
+        carica_incorporato("xx")
     with pytest.raises(PacchettoLinguaError):
         carica_incorporato("it")
