@@ -77,6 +77,16 @@ def _stringa(valore: Any, campo: str) -> str:
     return valore
 
 
+_SIGLA = re.compile(r"^[^\W\d_]+(\.[^\W\d_]+)*$")
+
+
+def _sigla(valore: Any, campo: str) -> str:
+    """Solo lettere, con punti interni facoltativi; mai un punto finale (lo aggiunge il motore)."""
+    if not isinstance(valore, str) or not _SIGLA.match(valore):
+        raise _errore(campo, "deve contenere solo lettere, con punti solo all'interno e nessun punto finale")
+    return valore
+
+
 def _solo_chiavi(d: dict, ammesse: set[str], campo: str) -> None:
     for k in d:
         if k not in ammesse:
@@ -85,10 +95,12 @@ def _solo_chiavi(d: dict, ammesse: set[str], campo: str) -> None:
 
 def _valida_abbreviazione(ab: Any, campo: str) -> None:
     ab = _dizionario(ab, campo)
-    _stringa(ab.get("sigla"), f"{campo}.sigla")
+    _sigla(ab.get("sigla"), f"{campo}.sigla")
     tipo = ab.get("tipo")
     if not isinstance(tipo, str) or tipo not in _TIPI_ABBREVIAZIONE:
         raise _errore(f"{campo}.tipo", "ha un tipo sconosciuto")
+    if "." in ab["sigla"] and tipo != "fissa":
+        raise _errore(f"{campo}.sigla", "può avere punti interni solo nel tipo «fissa»")
     obbligatori, facoltativi = _TIPI_ABBREVIAZIONE[tipo]
     _solo_chiavi(ab, {"sigla", "tipo", "maiuscole"} | obbligatori | facoltativi, campo)
     if "maiuscole" in ab and not isinstance(ab["maiuscole"], bool):
@@ -108,7 +120,9 @@ def _valida_abbreviazione(ab: Any, campo: str) -> None:
         if "plurale" in ab:
             p = _dizionario(ab["plurale"], f"{campo}.plurale")
             _solo_chiavi(p, {"sigla", "espansione"}, f"{campo}.plurale")
-            _stringa(p.get("sigla"), f"{campo}.plurale.sigla")
+            _sigla(p.get("sigla"), f"{campo}.plurale.sigla")
+            if "." in p["sigla"]:
+                raise _errore(f"{campo}.plurale.sigla", "non può avere punti interni")
             _stringa(p.get("espansione"), f"{campo}.plurale.espansione")
 
 
@@ -155,8 +169,15 @@ def valida_pacchetto(dati: Any) -> PacchettoLingua:
     abbr = dati.get("abbreviazioni", [])
     if not isinstance(abbr, list):
         raise _errore("abbreviazioni", "deve essere un elenco")
+    viste: set[str] = set()
     for i, ab in enumerate(abbr):
         _valida_abbreviazione(ab, f"abbreviazioni[{i}]")
+        sigle = [ab["sigla"]] + ([ab["plurale"]["sigla"]] if "plurale" in ab else [])
+        for s in sigle:
+            chiave = s if ab.get("maiuscole") else s.lower()
+            if chiave in viste:
+                raise _errore(f"abbreviazioni[{i}].sigla", "è già usata da un'altra abbreviazione")
+            viste.add(chiave)
     numeri = _dizionario(dati.get("numeri", {}), "numeri")  # il contenuto lo definisce L4
     romani = _dizionario(dati.get("romani", {}), "romani")
     return PacchettoLingua(

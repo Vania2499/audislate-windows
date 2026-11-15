@@ -1,9 +1,35 @@
 {
   "schema": 1,
   "lingua": "en",
-  "versione": "0.0.1",
+  "versione": "0.1.0",
   "stato": "sperimentale",
   "revisione": {"madrelingua": false, "ascolto": false},
   "motori": {"kokoro": {"lang": "en-us"}, "piper": {"lang": "en"}},
-  "abbreviazioni": []
+  "abbreviazioni": [
+    {"sigla": "Mr",   "tipo": "titolo", "davanti_nome": "Mister",    "sola": null},
+    {"sigla": "Mrs",  "tipo": "titolo", "davanti_nome": "Missus",    "sola": null},
+    {"sigla": "Ms",   "tipo": "titolo", "davanti_nome": "Miss",      "sola": null},
+    {"sigla": "Dr",   "tipo": "titolo", "davanti_nome": "Doctor",    "sola": "doctor"},
+    {"sigla": "Prof", "tipo": "titolo", "davanti_nome": "Professor", "sola": "professor"},
+    {"sigla": "St",   "tipo": "titolo", "davanti_nome": "Saint",     "sola": null},
+    {"sigla": "Capt", "tipo": "titolo", "davanti_nome": "Captain",   "sola": null},
+    {"sigla": "Col",  "tipo": "titolo", "davanti_nome": "Colonel",   "sola": null},
+    {"sigla": "Gen",  "tipo": "titolo", "davanti_nome": "General",   "sola": null},
+    {"sigla": "Sgt",  "tipo": "titolo", "davanti_nome": "Sergeant",  "sola": null},
+    {"sigla": "Rev",  "tipo": "titolo", "davanti_nome": "Reverend",  "sola": null},
+    {"sigla": "etc",  "tipo": "chiude_frase", "espansione": "et cetera"},
+    {"sigla": "e.g",  "tipo": "fissa", "espansione": "for example"},
+    {"sigla": "i.e",  "tipo": "fissa", "espansione": "that is"},
+    {"sigla": "p",    "tipo": "riferimento", "indizio": "numero", "espansione": "page",
+     "plurale": {"sigla": "pp", "espansione": "pages"}},
+    {"sigla": "ch",   "tipo": "riferimento", "indizio": "numero_o_romano", "espansione": "chapter"},
+    {"sigla": "chap", "tipo": "riferimento", "indizio": "numero_o_romano", "espansione": "chapter"},
+    {"sigla": "fig",  "tipo": "riferimento", "indizio": "numero", "espansione": "figure",
+     "plurale": {"sigla": "figs", "espansione": "figures"}},
+    {"sigla": "vol",  "tipo": "riferimento", "indizio": "numero_o_romano", "espansione": "volume",
+     "plurale": {"sigla": "vols", "espansione": "volumes"}},
+    {"sigla": "sec",  "tipo": "riferimento", "indizio": "numero_o_romano", "espansione": "section"},
+    {"sigla": "no",   "tipo": "riferimento", "indizio": "numero", "espansione": "number",
+     "plurale": {"sigla": "nos", "espansione": "numbers"}}
+  ]
 }
