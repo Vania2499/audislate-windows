@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "lingua": "es",
-  "versione": "0.4.0",
+  "versione": "0.5.0",
   "stato": "sperimentale",
   "revisione": {"madrelingua": false, "ascolto": false},
   "motori": {"kokoro": {"lang": "es"}, "piper": {"lang": "es"}},
@@ -56,6 +56,21 @@
         {"e": 12, "s": "billón",  "p": "billones"},
         {"e": 18, "s": "trillón", "p": "trillones"}
       ]
+    },
+    "ordinali": {
+      "suffissi": ["º"],
+      "punto_suffisso": true,
+      "costruzione": "additiva",
+      "unita": ["primero", "segundo", "tercero", "cuarto", "quinto", "sexto", "séptimo", "octavo", "noveno", "décimo",
+                "undécimo", "duodécimo", "decimotercero", "decimocuarto", "decimoquinto", "decimosexto", "decimoséptimo",
+                "decimoctavo", "decimonoveno"],
+      "decine": ["vigésimo", "trigésimo", "cuadragésimo", "quincuagésimo", "sexagésimo", "septuagésimo", "octogésimo",
+                 "nonagésimo"],
+      "centinaia": ["centésimo", "ducentésimo", "tricentésimo", "cuadringentésimo", "quingentésimo", "sexcentésimo",
+                    "septingentésimo", "octingentésimo", "noningentésimo"],
+      "mille": "milésimo",
+      "milione": "millonésimo",
+      "femminile": {"suffissi": ["ª"], "finale": [["o", "a"]]}
     },
     "decimali": {"punto": "coma"},
     "percento": {"parola": "por ciento"},

@@ -198,8 +198,43 @@ def _cardinale_composta(n: int, t: dict) -> str:
     return " ".join(parti)
 
 
-def ordinale(n: int, pacchetto: PacchettoLingua) -> str:
-    """Ordinale in lettere (n >= 0): il cardinale con l'ultima parola sostituita dalla tabella `numeri.ordinali.ultima_parola`."""
+def _applica_finale(parola: str, coppie: list) -> str:
+    """Prima coppia [da, a] che corrisponde alla fine della parola («da» vuoto: sempre); nessuna: parola invariata."""
+    for da, a in coppie:
+        if parola.endswith(da):
+            return parola[:len(parola) - len(da)] + a
+    return parola
+
+
+def _ordinale_additivo(n: int, t: dict, femminile: bool) -> str:
+    """Ordinale costruito dalle tabelle (spagnolo): 1-999, 1000 e 1.000.000; altri valori non supportati."""
+    if n == 1_000_000:
+        parole = [t["milione"]]
+    elif n == 1000:
+        parole = [t["mille"]]
+    elif 1 <= n <= 999:
+        c, r = divmod(n, 100)
+        parole = [t["centinaia"][c - 1]] if c else []
+        if r >= 20:
+            parole.append(t["decine"][r // 10 - 2])
+            if r % 10:
+                parole.append(t["unita"][r % 10 - 1])
+        elif r:
+            parole.append(t["unita"][r - 1])
+    else:
+        raise NumeroNonSupportatoError("Ordinale non disponibile per questo numero.")
+    if femminile and "finale" in t.get("femminile", {}):
+        parole = [_applica_finale(p, t["femminile"]["finale"]) for p in parole]
+    return " ".join(parole)
+
+
+def ordinale(n: int, pacchetto: PacchettoLingua, femminile: bool = False) -> str:
+    """Ordinale in lettere (n >= 1 o 0 se la tabella lo ha).
+
+    Tre modi, secondo `numeri.ordinali`: `costruzione: additiva` (tabelle proprie, spagnolo); altrimenti il cardinale con
+    l'ultima parola sostituita da `ultima_parola`, oppure trasformata da `finale` (coppie [da, a], francese);
+    `intero` dà le forme dei numeri speciali («1» → premier). `femminile` usa `femminile.intero` e `femminile.finale`.
+    """
     if type(n) is not int:
         raise TypeError("ordinale() vuole un intero")
     if n < 0:
@@ -207,15 +242,23 @@ def ordinale(n: int, pacchetto: PacchettoLingua) -> str:
     tabelle = pacchetto.numeri.get("ordinali")
     if not tabelle:
         raise NumeroNonSupportatoError("Questo pacchetto lingua non ha le tabelle degli ordinali.")
+    if tabelle.get("costruzione") == "additiva":
+        return _ordinale_additivo(n, tabelle, femminile)
+    fem = tabelle.get("femminile", {}) if femminile else {}
+    speciale = fem.get("intero", {}).get(str(n)) or tabelle.get("intero", {}).get(str(n))
+    if speciale:
+        return speciale
     testo = cardinale_di_pacchetto(n, pacchetto)
     legame = pacchetto.numeri["cardinali"]["legame_decine"]
     # l'ultima parola è dopo l'ultimo spazio o legame (twenty-one, one hundred and one)
     inizio = max(testo.rfind(" ") + 1, testo.rfind(legame) + len(legame) if legame and legame in testo else 0)
     ultima = testo[inizio:]
-    try:
+    if ultima in tabelle.get("ultima_parola", {}):
         sostituita = tabelle["ultima_parola"][ultima]
-    except KeyError:
-        raise NumeroNonSupportatoError("Ordinale non disponibile: la tabella del pacchetto è incompleta.") from None
+    elif "finale" in tabelle:
+        sostituita = _applica_finale(ultima, tabelle["finale"])
+    else:
+        raise NumeroNonSupportatoError("Ordinale non disponibile: la tabella del pacchetto è incompleta.")
     return testo[:inizio] + sostituita
 
 
@@ -442,9 +485,12 @@ def _compila_numeri(pacchetto: PacchettoLingua) -> tuple[re.Pattern, str, frozen
         alt.append(rf"{lim}(?P<oh>[01]?\d|2[0-3]):(?P<om>[0-5]\d)(?!\d|:|\s?[AaPp]\.?[Mm]\b)")
     if "percento" in n:
         alt.append(rf"{lim}(?P<pc>(?:{num})(?:{dec_rx}\d+)?)\s?%")
-    suffissi = n.get("ordinali", {}).get("suffissi")
+    ordinali = n.get("ordinali", {})
+    suffissi = ordinali.get("suffissi")
     if suffissi:
-        alt.append(rf"{lim}(?P<on>\d+)(?i:{'|'.join(re.escape(s) for s in suffissi)})(?!\w)")
+        tutti = list(suffissi) + [s for s in ordinali.get("femminile", {}).get("suffissi", []) if s not in suffissi]
+        punto = r"\.?" if ordinali.get("punto_suffisso") else ""
+        alt.append(rf"{lim}(?P<on>\d+){punto}(?P<os>(?i:{'|'.join(re.escape(s) for s in tutti)}))(?!\w)")
     ctx = n.get("anni", {}).get("contesto")
     if ctx:
         prep = "|".join(re.escape(w) for w in ctx["dopo"])
@@ -507,7 +553,8 @@ def espandi_numeri(testo: str, pacchetto: PacchettoLingua, rapporto: Rapporto | 
         if g.get("pc"):
             return percento(pulito(g.get("pc")), pacchetto)
         if g.get("on"):
-            return ordinale(int(g.get("on")), pacchetto)
+            fem = g["os"].lower() in pacchetto.numeri["ordinali"].get("femminile", {}).get("suffissi", [])
+            return ordinale(int(g.get("on")), pacchetto, fem)
         if g.get("an"):
             return g.get("cx") + anno(int(g.get("an")), pacchetto)
         if g.get("dc"):

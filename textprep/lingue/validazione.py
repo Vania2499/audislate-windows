@@ -229,14 +229,59 @@ def _valida_cardinali(c: Any, campo: str) -> None:
         raise _errore(f"{campo}.scale", "non può essere vuoto")
 
 
+def _valida_intero_ordinale(v: Any, campo: str) -> None:
+    v = _dizionario(v, campo)
+    for k, x in v.items():
+        if not k.isdigit():
+            raise _errore(campo, "le chiavi devono essere numeri")
+        _stringa(x, f"{campo}.{k}")
+
+
+def _valida_coppie_finale(coppie: Any, campo: str) -> None:
+    if not isinstance(coppie, list) or not coppie or not all(
+            isinstance(c, list) and len(c) == 2 and all(isinstance(x, str) for x in c) for c in coppie):
+        raise _errore(campo, "deve essere un elenco non vuoto di coppie [da, a] di testi («da» vuoto vale per qualsiasi parola)")
+
+
 def _valida_ordinali(o: Any, campo: str, cardinali: Any) -> None:
     o = _dizionario(o, campo)
-    _solo_chiavi(o, {"ultima_parola", "suffissi"}, campo)
+    _solo_chiavi(o, {"ultima_parola", "suffissi", "intero", "finale", "femminile", "punto_suffisso", "costruzione",
+                     "unita", "decine", "centinaia", "mille", "milione"}, campo)
     if "suffissi" in o:
         _elenco_di_testi(o["suffissi"], f"{campo}.suffissi")
         if not o["suffissi"] or not all(x.isalpha() for x in o["suffissi"]):
             raise _errore(f"{campo}.suffissi", "deve essere un elenco non vuoto di parole")
-    mappa = _dizionario(o.get("ultima_parola"), f"{campo}.ultima_parola")
+    if "punto_suffisso" in o and not isinstance(o["punto_suffisso"], bool):
+        raise _errore(f"{campo}.punto_suffisso", "deve essere vero o falso")
+    if "femminile" in o:
+        f = _dizionario(o["femminile"], f"{campo}.femminile")
+        _solo_chiavi(f, {"suffissi", "intero", "finale"}, f"{campo}.femminile")
+        if "suffissi" in f:
+            _elenco_di_testi(f["suffissi"], f"{campo}.femminile.suffissi")
+            if not f["suffissi"] or not all(x.isalpha() for x in f["suffissi"]):
+                raise _errore(f"{campo}.femminile.suffissi", "deve essere un elenco non vuoto di parole")
+        if "intero" in f:
+            _valida_intero_ordinale(f["intero"], f"{campo}.femminile.intero")
+        if "finale" in f:
+            _valida_coppie_finale(f["finale"], f"{campo}.femminile.finale")
+    if "intero" in o:
+        _valida_intero_ordinale(o["intero"], f"{campo}.intero")
+    if "finale" in o:
+        _valida_coppie_finale(o["finale"], f"{campo}.finale")
+    if "costruzione" in o:
+        if o["costruzione"] != "additiva":
+            raise _errore(f"{campo}.costruzione", "deve essere «additiva»")
+        for k, n in (("unita", 19), ("decine", 8), ("centinaia", 9)):
+            _elenco_di_testi(o.get(k), f"{campo}.{k}")
+            if len(o[k]) != n or not all(o[k][i] for i in range(n)):
+                raise _errore(f"{campo}.{k}", f"deve avere {n} voci di testo non vuote")
+        _stringa(o.get("mille"), f"{campo}.mille")
+        _stringa(o.get("milione"), f"{campo}.milione")
+        return
+    if "ultima_parola" not in o and "finale" not in o:
+        raise _errore(f"{campo}.ultima_parola", "serve «ultima_parola» o «finale»")
+    mappa = o.get("ultima_parola", {})
+    mappa = _dizionario(mappa, f"{campo}.ultima_parola")
     for k, v in mappa.items():
         _stringa(v, f"{campo}.ultima_parola.{k}")
     if isinstance(cardinali, dict) and cardinali.get("famiglia") == "germanica":

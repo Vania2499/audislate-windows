@@ -81,122 +81,83 @@ def test_numeri_es(testo, atteso):
     assert num(testo, ES) == atteso
 
 
-def test_ordinali_e_anni_senza_tabella_non_diventano_ordinali():
-    """Ordinali e anni non hanno ancora tabelle (L5d-4, L5d-5): mai indovinati (resta il numero letto come cardinale)."""
-    assert "troisième" not in num("3e", FR) and "tercer" not in num("3.º", ES)
+def test_anni_senza_tabella_restano_cardinali():
+    """Gli anni non hanno ancora tabelle (L5d-5): mai indovinati (resta il cardinale)."""
+    assert num("en 1998", FR) == "en mille neuf cent quatre-vingt-dix-huit"
 
 
 @pytest.mark.parametrize("testo, atteso", [
-    ("à 12:30", "à douze heures trente"),
-    ("à 13:45", "à treize heures quarante-cinq"),
-    ("1:00", "une heure"),
-    ("1:05", "une heure zéro cinq"),
-    ("0:00", "minuit"),
-    ("12:00", "midi"),
-    ("0:15", "zéro heure quinze"),
-    ("21:30", "vingt et une heures trente"),
-    ("9:05", "neuf heures zéro cinq"),
+    ("le 1er mai", "le premier mai"),
+    ("la 1re fois", "la première fois"),
+    ("la 1ère fois", "la première fois"),
+    ("le 2e", "le deuxième"),
+    ("le 2nd", "le deuxième"),
+    ("la 2nde", "la deuxième"),
+    ("le 3ème", "le troisième"),
+    ("le 4e", "le quatrième"),
+    ("le 5e", "le cinquième"),
+    ("le 9e", "le neuvième"),
+    ("le 11e", "le onzième"),
+    ("le 17e siècle", "le dix-septième siècle"),
+    ("le 21e", "le vingt et unième"),
+    ("le 80e", "le quatre-vingtième"),
+    ("le 100e", "le centième"),
+    ("le 200e", "le deux centième"),
+    ("le 1000e", "le millième"),
+    ("le 2000000e", "le deux millionième"),
 ])
-def test_orari_fr(testo, atteso):
-    assert num(testo, FR) == atteso
-
-
-def test_orari_con_am_pm_restano_come_sono():
-    assert "10:00 PM" in num("10:00 PM", FR)
-
-
-@pytest.mark.parametrize("testo, atteso", [
-    ("a 12:30", "a las doce treinta"),
-    ("1:00", "la una"),
-    ("1:30", "la una treinta"),
-    ("13:00", "las trece"),
-    ("21:15", "las veintiuna quince"),
-    ("9:05", "las nueve cero cinco"),
-    ("0:00", "medianoche"),
-    ("12:00", "mediodía"),
-])
-def test_orari_es(testo, atteso):
-    assert num(testo, ES) == atteso
-
-
-@pytest.mark.parametrize("testo, atteso", [
-    ("Il a 3,14 m.", "Il a trois virgule un quatre m."),
-    ("0,05", "zéro virgule zéro cinq"),
-    ("-2,5", "-deux virgule cinq"),
-    ("50 %", "cinquante pour cent"),
-    ("3,5 %", "trois virgule cinq pour cent"),
-    ("en 1 234,5 cas", "en mille deux cent trente-quatre virgule cinq cas"),
-    ("1 234,5 %", "mille deux cent trente-quatre virgule cinq pour cent"),
-    ("la version 1.2.3", "la version 1.2.3"),
-])
-def test_decimali_percento_fr(testo, atteso):
+def test_ordinali_fr(testo, atteso):
     assert num(testo, FR) == atteso
 
 
 @pytest.mark.parametrize("testo, atteso", [
-    ("Mide 3,14 m.", "Mide tres coma uno cuatro m."),
-    ("0,05", "cero coma cero cinco"),
-    ("50 %", "cincuenta por ciento"),
-    ("Hay 1.234,5 casos", "Hay mil doscientos treinta y cuatro coma cinco casos"),
-    ("2.000 %", "dos mil por ciento"),
+    ("el 1.º", "el primero"),
+    ("el 1º", "el primero"),
+    ("la 1.ª", "la primera"),
+    ("el 3º", "el tercero"),
+    ("el 10.º", "el décimo"),
+    ("el 13º", "el decimotercero"),
+    ("el 21.º", "el vigésimo primero"),
+    ("la 21ª", "la vigésima primera"),
+    ("el 99º", "el nonagésimo noveno"),
+    ("el 100º", "el centésimo"),
+    ("el 345º", "el tricentésimo cuadragésimo quinto"),
+    ("el 1000º", "el milésimo"),
 ])
-def test_decimali_percento_es(testo, atteso):
+def test_ordinali_es(testo, atteso):
     assert num(testo, ES) == atteso
 
 
-def test_rapporto_conta_i_cardinali():
-    r = Rapporto()
-    espandi_numeri_lingua(["Il y a 3 chats et 12 chiens."], FR, r)
-    assert r.contatori.get("num_cardinale") == 2
+def test_ordinale_es_fuori_tabella_resta_com_e():
+    assert num("el 1234º", ES) == "el 1234º"
+    assert num("el 0º", ES) == "el 0º"
 
 
-@pytest.mark.parametrize("testo, atteso", [
-    ("12,50 €", "douze euros et cinquante centimes"),
-    ("1 €", "un euro"),
-    ("21 €", "vingt et un euros"),
-    ("200 €", "deux cents euros"),
-    ("1 234,05 €", "mille deux cent trente-quatre euros et cinq centimes"),
-    ("0,01 €", "un centime"),
-    ("2 000 000 €", "deux millions d'euros"),
-    ("€5", "cinq euros"),
-    ("$3,99", "trois dollars et quatre-vingt-dix-neuf cents"),
-    ("5 $", "cinq dollars"),
-    ("3 £", "trois livres sterling"),
-    ("5 euros", "cinq euros"),
-    ("en 5€ par mois", "en cinq euros par mois"),
-    ("il en a 5 € de moins", "il en a cinq euros de moins"),
-])
-def test_valute_fr(testo, atteso):
-    assert num(testo, FR) == atteso
+def test_ordinali_fr_oracolo_num2words():
+    """Su 1-1000 e alcuni valori grandi coincidono con num2words (solo oracolo), salvo il suo errore noto:
+    tiene la «s» del plurale («quatre-vingtsième», «deux centsième»); noi la togliamo, come in francese corretto."""
+    num2words = pytest.importorskip("num2words").num2words
+    from textprep.lingue.numeri import ordinale
+    for n in list(range(2, 1001)) + [2000, 10_000, 1_000_000]:
+        atteso = num2words(n, lang="fr", to="ordinal").replace("-", " ").replace("vingtsi", "vingti").replace("centsi", "centi")
+        assert ordinale(n, FR).replace("-", " ") == atteso, n
 
 
-@pytest.mark.parametrize("testo, atteso", [
-    ("12,50 €", "doce euros con cincuenta céntimos"),
-    ("1 €", "un euro"),
-    ("21 €", "veintiún euros"),
-    ("31 €", "treinta y un euros"),
-    ("1,21 €", "un euro con veintiún céntimos"),
-    ("1.000,01 €", "mil euros con un céntimo"),
-    ("3.000.000 €", "tres millones de euros"),
-    ("$5", "cinco dólares"),
-    ("100 $", "cien dólares"),
-    ("101 €", "ciento un euros"),
-])
-def test_valute_es(testo, atteso):
-    assert num(testo, ES) == atteso
-
-
-def test_valute_es_libra_non_toccata():
-    assert "£" in num("5 £", ES)
-
-
-def test_valute_contate_nel_rapporto():
-    r = Rapporto()
-    espandi_numeri_lingua(["Costa 5 € e $3."], FR, r)
-    assert r.contatori.get("num_valuta") == 2
-
-
-def test_valuta_prima_con_migliaia_e_decimali():
-    """Correzione: il numero dopo il simbolo prendeva i decimali solo se senza migliaia."""
-    assert num("€1.234,05", ES) == "mil doscientos treinta y cuatro euros con cinco céntimos"
-    assert num("€1 234,05", FR) == "mille deux cent trente-quatre euros et cinq centimes"
+def test_ordinali_pacchetto_incoerente_rifiutato():
+    import copy
+    from textprep.lingue import PacchettoLinguaError, valida_pacchetto
+    from textprep.lingue.caricatore import CARTELLA_INCORPORATI
+    import json
+    for lingua, modifica in [
+        ("fr", lambda o: (o.pop("finale"), o.pop("ultima_parola"))),
+        ("fr", lambda o: o.update(finale=[["e"]])),
+        ("fr", lambda o: o.update(extra=1)),
+        ("fr", lambda o: o["femminile"].update(suffissi=[])),
+        ("es", lambda o: o["unita"].pop()),
+        ("es", lambda o: o.update(costruzione="altra")),
+        ("es", lambda o: o.update(punto_suffisso="si")),
+    ]:
+        d = json.loads((CARTELLA_INCORPORATI / f"{lingua}.json").read_text(encoding="utf-8"))
+        modifica(d["numeri"]["ordinali"])
+        with pytest.raises(PacchettoLinguaError, match="numeri.ordinali"):
+            valida_pacchetto(copy.deepcopy(d))

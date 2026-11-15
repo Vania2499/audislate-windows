@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "lingua": "fr",
-  "versione": "0.4.0",
+  "versione": "0.5.0",
   "stato": "sperimentale",
   "revisione": {"madrelingua": false, "ascolto": false},
   "motori": {"kokoro": {"lang": "fr"}, "piper": {"lang": "fr"}},
@@ -46,6 +46,16 @@
         {"e": 9,  "s": "milliard", "p": "milliards"},
         {"e": 12, "s": "billion", "p": "billions"}
       ]
+    },
+    "ordinali": {
+      "suffissi": ["er", "e", "ème", "nd", "nde"],
+      "intero": {"1": "premier"},
+      "ultima_parola": {
+        "cinq": "cinquième", "neuf": "neuvième", "cents": "centième", "vingts": "vingtième",
+        "millions": "millionième", "milliards": "milliardième", "billions": "billionième"
+      },
+      "finale": [["e", "ième"], ["", "ième"]],
+      "femminile": {"suffissi": ["re", "ère"], "intero": {"1": "première"}}
     },
     "decimali": {"punto": "virgule"},
     "percento": {"parola": "pour cent"},
