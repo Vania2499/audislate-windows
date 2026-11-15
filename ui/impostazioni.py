@@ -18,6 +18,7 @@ from percorsi import file_licenze
 from audio.errori import ErroreAudio
 from audio.ffmpeg import FFMPEG_9_0_2, scarica_ffmpeg, trova_ffmpeg
 from engines import CATALOGO
+from engines.modelli import CATALOGO_ALTRE_LINGUE
 from engines.errori import ErroreMotore, ScaricoAnnullato
 from engines.scarico import cartella_dati, modello_presente, scarica_modello
 from project import cartella_progetti
@@ -144,7 +145,9 @@ class PaginaImpostazioni(QWidget):
         # Modelli
         v.addWidget(self._sezione(testi.IMPOSTAZIONI_MODELLI))
         self.righe: dict[str, _RigaModello] = {}
-        for m in self._catalogo:
+        # il modello tedesco si scarica da qui, ma non è una voce predefinita (L6c)
+        extra = CATALOGO_ALTRE_LINGUE if catalogo is CATALOGO else ()
+        for m in (*self._catalogo, *extra):
             r = _RigaModello(m, self)
             self.righe[m.id] = r
             v.addWidget(r)

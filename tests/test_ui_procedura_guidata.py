@@ -317,3 +317,16 @@ def test_voci_google_si_aggiornano_tornando_alla_pagina(app, tmp_path, modelli):
 def test_voci_in_area_scorrevole(app, tmp_path, modelli):
     g, _ = con_google(tmp_path, modelli, chiave=True)
     assert g.area_voci.widget().isAncestorOf(g.voci[GOOGLE_VOCE])
+
+
+def test_voci_altre_lingue_e_avviso_sperimentale(app, tmp_path, modelli):
+    g, _, _ = guidata(tmp_path, modelli)
+    # con il modello Kokoro presente le voci en/fr/es sono scelte possibili; il tedesco (modello assente) no
+    assert g.voci["kokoro_af_heart"].isEnabled() and "inglese" in g.voci["kokoro_af_heart"].text()
+    assert not g.voci["piper_thorsten"].isEnabled() and "non scaricata" in g.voci["piper_thorsten"].text()
+    assert g.avviso_lingua.isHidden()
+    g.voci["kokoro_ff_siwis"].click()
+    assert not g.avviso_lingua.isHidden() and "sperimentale" in g.avviso_lingua.text()
+    g.voci["kokoro_af_heart"].click()
+    assert g.avviso_lingua.isHidden()
+    assert g.voce_scelta() == "kokoro_af_heart"

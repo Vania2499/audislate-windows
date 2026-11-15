@@ -58,7 +58,8 @@ def test_errore_inatteso_senza_testo_del_libro(tmp_path, conf, monkeypatch):
 def test_voce_non_valida_e_pulizia(tmp_path):
     esito = crea_libri_da_testo([txt(tmp_path)], radice=tmp_path / "lib", configurazione=Configurazione("voce_che_non_c_e"))
     assert len(esito.falliti) == 1 and not esito.importati
-    assert not list((tmp_path / "lib").iterdir())
+    assert not (tmp_path / "lib").exists() or not list((tmp_path / "lib").iterdir())
+    assert "voce_che_non_c_e" in esito.falliti[0].messaggio
 
 
 def test_annullamento(tmp_path, conf):

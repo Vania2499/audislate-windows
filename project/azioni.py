@@ -23,7 +23,11 @@ from typing import Callable, Sequence
 from audio.errori import CodificaAnnullata
 from audio.ffmpeg import Ffmpeg, trova_ffmpeg
 from extractor import FORMATI, RIFIUTATI, ExtractionError, extract
+from engines.errori import ImpostazioneNonValida
+from engines.modelli import lingua_della_voce
 from textprep import prepara_libro
+from textprep.lingue.validazione import PacchettoLinguaError
+from textprep.modelli import Opzioni
 
 from .blocco import NOME_FILE as NOME_BLOCCO, occupato
 from .compressione import (EsitoM4b, OpzioniCompressione, OpzioniM4b, comprimi_libro, crea_m4b_libro, nome_sicuro)
@@ -168,7 +172,8 @@ def crea_libri_da_testo(percorsi: Sequence[str | Path], *, radice: str | Path | 
         cartella = None
         try:
             libro = extract(sorgente)
-            preparato = prepara_libro(libro)
+            # la lingua viene dalla voce: mai le regole italiane per una voce di un'altra lingua
+            preparato = prepara_libro(libro, Opzioni(lingua=lingua_della_voce(configurazione.voce)))
             if not any(c.letto for c in preparato.capitoli):
                 raise ErroreProgetto("Nel libro non c'è testo da leggere.")
             radice.mkdir(parents=True, exist_ok=True)
@@ -179,7 +184,7 @@ def crea_libri_da_testo(percorsi: Sequence[str | Path], *, radice: str | Path | 
                                                 list(preparato.avvisi) + list(progetto.avvisi)))
             finally:
                 progetto.chiudi()
-        except (ExtractionError, ErroreProgetto) as e:
+        except (ExtractionError, ErroreProgetto, PacchettoLinguaError, ImpostazioneNonValida) as e:
             falliti.append(ImportazioneFallita(sorgente.name, str(e)))
             _pulisci_nuova(cartella)
         except OSError:

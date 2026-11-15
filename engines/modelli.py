@@ -114,6 +114,12 @@ CATALOGO_ALTRE_LINGUE: tuple[DefinizioneModello, ...] = (PIPER_THORSTEN,)
 # Google Cloud TTS (Fase 9c/9e): voci fisse dall'app Android (generi dalla memoria della documentazione: NON verificati).
 # Non è in CATALOGO (niente da scaricare né da elencare nei modelli); `trova_voce` però lo conosce, perché un progetto
 # può usare una voce Google.
+# Voci di altre lingue con il loro modello (L6c): Kokoro en/fr/es e Piper tedesco. L'interfaccia le offre solo nella procedura.
+VOCI_ALTRE_LINGUE: tuple[tuple[DefinizioneModello, DefinizioneVoce], ...] = (
+    *((KOKORO_MULTILINGUA, v) for v in VOCI_KOKORO_ALTRE_LINGUE),
+    *((PIPER_THORSTEN, v) for v in PIPER_THORSTEN.voci),
+)
+
 GOOGLE = "google"
 VOCI_GOOGLE = (
     DefinizioneVoce("it-IT-Chirp3-HD-Aoede", "Chirp 3 HD Aoede", "femminile", 0),

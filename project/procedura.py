@@ -15,7 +15,7 @@ from typing import Callable
 
 from audio.errori import ErroreAudio
 from audio.ffmpeg import Ffmpeg, trova_ffmpeg
-from engines.modelli import GOOGLE, trova_voce
+from engines.modelli import GOOGLE, lingua_della_voce, trova_voce
 from engines.scarico import modello_presente
 
 from . import chiave_google, quote
@@ -25,6 +25,11 @@ from .controllore import Conversione
 from .db import Configurazione, Progetto, RigaCapitolo
 from .errori import ErroreProgetto
 from .stima import EsitoQuota, controlla_quota
+
+
+_SPERIMENTALE = "Lingua sperimentale: la preparazione del testo ({lingua}) non è stata controllata da un madrelingua e la voce non è stata ascoltata a lungo."
+AVVISI_LINGUA = {"fr": _SPERIMENTALE.format(lingua="francese"), "es": _SPERIMENTALE.format(lingua="spagnolo"),
+                 "de": _SPERIMENTALE.format(lingua="tedesco")}
 
 
 @dataclass(frozen=True)
@@ -70,6 +75,12 @@ class Procedura:
         elif not modello_presente(modello, self._modelli):
             raise ErroreProgetto("Il modello di questa voce non è ancora scaricato: scaricalo prima di continuare.")
         self.voce = id_voce
+
+    @staticmethod
+    def avviso_lingua(id_voce: str) -> str | None:
+        """Avviso in italiano per le lingue sperimentali (fr, es, de: nessun madrelingua, nessun ascolto umano); None per
+        italiano e inglese."""
+        return AVVISI_LINGUA.get(lingua_della_voce(id_voce))
 
     # 2. Documento
     def apri_documento(self, percorso: str | Path) -> LibroImportato:

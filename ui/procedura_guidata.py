@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QFileDialog, QFrame, QHB
                                QPushButton, QRadioButton, QScrollArea, QStackedWidget, QVBoxLayout, QWidget)
 
 from audio.errori import FfmpegMancante
-from engines.modelli import CATALOGO, VOCI_GOOGLE
+from engines.modelli import CATALOGO, VOCI_ALTRE_LINGUE, VOCI_GOOGLE
 from engines.scarico import modello_presente
 from project.errori import ErroreProgetto, LavoroGiaAttivo
 from project.impostazioni import leggi as leggi_impostazioni
@@ -104,6 +104,17 @@ class ProceduraGuidata(QWidget):
                 self.gruppo_voci.addButton(r)
                 self.voci[voce.id] = r
                 lv.addWidget(r)
+        # voci di altre lingue (L6c): sotto quelle italiane, con la lingua nell'etichetta
+        self.voci_altre: list[tuple[object, QRadioButton]] = []
+        for m, voce in VOCI_ALTRE_LINGUE:
+            r = QRadioButton()
+            r.setObjectName("voce")
+            r.setProperty("etichetta", testi.PASSO_VOCE_ETICHETTA_LINGUA.format(
+                nome=voce.nome, motore=m.motore.capitalize(), lingua=testi.NOMI_LINGUA[voce.lingua]))
+            self.gruppo_voci.addButton(r)
+            self.voci[voce.id] = r
+            self.voci_altre.append((m, r))
+            lv.addWidget(r)
         # voci Google: visibili solo con la chiave salvata (decisione del 2026-11-10)
         self.voci_google: list[QRadioButton] = []
         for voce in VOCI_GOOGLE:
@@ -118,6 +129,10 @@ class ProceduraGuidata(QWidget):
         self.avviso_google = QLabel(testi.PASSO_VOCE_GOOGLE_AVVISO)
         self.avviso_google.setWordWrap(True)
         lv.addWidget(self.avviso_google)
+        self.avviso_lingua = QLabel()
+        self.avviso_lingua.setWordWrap(True)
+        self.avviso_lingua.setVisible(False)
+        lv.addWidget(self.avviso_lingua)
         lv.addStretch(1)
         self.passi.addWidget(p1)
 
@@ -190,6 +205,7 @@ class ProceduraGuidata(QWidget):
         self.indietro.clicked.connect(self._indietro)
         self.avanti.clicked.connect(self._avanti)
         self.gruppo_voci.buttonClicked.connect(lambda _: self._invalida_progetto())
+        self.gruppo_voci.buttonClicked.connect(lambda _: self._aggiorna_avviso_lingua())
         self.converti.finita.connect(self._conversione_finita)
         self.converti.compressione_conclusa.connect(self._compressione_conclusa)
         self.converti.apri_libro_richiesto.connect(self.apri_libro_richiesto)
@@ -300,6 +316,12 @@ class ProceduraGuidata(QWidget):
                 r.setText(etichetta if presente else testi.PASSO_VOCE_NON_SCARICATA.format(voce=etichetta))
                 r.setEnabled(presente)
                 disponibili += presente
+        for m, r in self.voci_altre:
+            presente = modello_presente(m, self.procedura._modelli)
+            etichetta = r.property("etichetta")
+            r.setText(etichetta if presente else testi.PASSO_VOCE_NON_SCARICATA.format(voce=etichetta))
+            r.setEnabled(presente)
+            disponibili += presente
         google = self.procedura.chiave_google_salvata()
         for r in self.voci_google:
             r.setVisible(google)
@@ -311,8 +333,15 @@ class ProceduraGuidata(QWidget):
                 if r.isEnabled():
                     r.setChecked(True)
                     break
+        self._aggiorna_avviso_lingua()
         if disponibili == 0:
             self._mostra_errore(testi.PASSO_VOCE_NESSUNA)
+
+    def _aggiorna_avviso_lingua(self) -> None:
+        voce = self.voce_scelta()
+        avviso = self.procedura.avviso_lingua(voce) if voce else None
+        self.avviso_lingua.setText(avviso or "")
+        self.avviso_lingua.setVisible(bool(avviso))
 
     def voce_scelta(self) -> str | None:
         for id_voce, r in self.voci.items():
