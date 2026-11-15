@@ -1,6 +1,6 @@
 # Audislate - Copyright (C) 2026 Vania2499 <172030025+Vania2499@users.noreply.github.com>
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Numeri in lettere dai pacchetti lingua (Fase L4a: cardinali «germanica»; L5a: cardinali «romanza»).
+"""Numeri in lettere dai pacchetti lingua (Fase L4a: cardinali «germanica»; L5a: cardinali «romanza»; L5c: cardinali «composta»).
 
 Le tabelle sono nel pacchetto; qui c'è solo l'algoritmo. num2words non è una dipendenza: serve solo come oracolo nei test.
 """
@@ -11,7 +11,7 @@ import re
 from ..modelli import Rapporto
 from .validazione import PacchettoLingua
 
-FAMIGLIE_IMPLEMENTATE = ("germanica", "romanza")
+FAMIGLIE_IMPLEMENTATE = ("germanica", "romanza", "composta")
 
 
 class NumeroNonSupportatoError(ValueError):
@@ -48,6 +48,8 @@ def cardinale(n: int, tabelle: dict) -> str:
         raise NumeroNonSupportatoError("Numeri in lettere non ancora disponibili per questa famiglia di lingue.")
     if famiglia == "romanza":
         return _cardinale_romanza(n, tabelle)
+    if famiglia == "composta":
+        return _cardinale_composta(n, tabelle)
     if n < 0:
         return f"{tabelle['meno']} {cardinale(-n, tabelle)}"
     if n < 20:
@@ -134,6 +136,65 @@ def _cardinale_romanza(n: int, t: dict, plurale: bool = True) -> str:
         parti.append(f"{testo} {sc['p'] if pl and q != 1 else sc['s']}")
     if resto or not parti:
         parti.append(t["unita"][0] if n == 0 else _sotto_mille_romanza(resto, t, plurale))
+    return " ".join(parti)
+
+
+def _sotto_cento_composta(n: int, t: dict, finale: bool) -> str:
+    """1 <= n <= 99 in una parola. `finale`: il numero chiude il discorso (eins); altrimenti la forma che si lega (ein)."""
+    if n < 20:
+        return t["unita"][n] if n != 1 or finale else t["ein"]
+    decina, u = divmod(n, 10)
+    nome = t["decine"][decina - 2]
+    if u == 0:
+        return nome
+    return f"{t['ein'] if u == 1 else t['unita'][u]}{t['und']}{nome}"
+
+
+def _sotto_mille_composta(n: int, t: dict, finale: bool) -> str:
+    """1 <= n <= 999 in una parola."""
+    centinaia, resto = divmod(n, 100)
+    parola = ""
+    if centinaia:
+        parola = (t["ein"] if centinaia == 1 else t["unita"][centinaia]) + t["hundert"]
+    if resto:
+        parola += _sotto_cento_composta(resto, t, finale)
+    return parola
+
+
+def _sotto_milione_composta(n: int, t: dict, finale: bool) -> str:
+    """1 <= n <= 999.999 in una parola (eintausendzweihundert)."""
+    migliaia, resto = divmod(n, 1000)
+    parola = ""
+    if migliaia:
+        parola = _sotto_mille_composta(migliaia, t, False) + t["tausend"]
+    if resto:
+        parola += _sotto_mille_composta(resto, t, finale)
+    return parola
+
+
+def _cardinale_composta(n: int, t: dict) -> str:
+    if n < 0:
+        return f"{t['meno']} {_cardinale_composta(-n, t)}"
+    if n == 0:
+        return t["unita"][0]
+    scale = t["scale"]
+    if n >= 10 ** (scale[-1]["e"] + 3):
+        raise NumeroNonSupportatoError("Numero troppo grande per essere letto in lettere.")
+    parti: list[str] = []
+    resto = n
+    for sc in reversed(scale):
+        q, resto = divmod(resto, 10 ** sc["e"])
+        if not q:
+            continue
+        if q == 1:
+            parti.append(f"{t['eine']} {sc['s']}")
+        else:
+            davanti = _cardinale_composta(q, t) if q >= 10 ** 6 else _sotto_milione_composta(q, t, False)
+            if davanti.endswith(t["ein"]):  # le scale sono femminili: hunderteine Millionen
+                davanti = davanti[:-len(t["ein"])] + t["eine"]
+            parti.append(f"{davanti} {sc['p']}")
+    if resto:
+        parti.append(_sotto_milione_composta(resto, t, True))
     return " ".join(parti)
 
 
@@ -288,7 +349,7 @@ _CACHE: dict[tuple[str, int], tuple[PacchettoLingua, object]] = {}
 
 def _parole_scala(card: dict) -> list[str]:
     """Parole delle scale (thousand, million…): elenco di testi (germanica) o di voci {s, p} (romanza)."""
-    if card.get("famiglia") != "romanza":
+    if card.get("famiglia") == "germanica":
         return list(card["scale"])
     return sorted({w for sc in card["scale"] for w in (sc["s"], sc.get("p")) if w}, key=len, reverse=True)
 

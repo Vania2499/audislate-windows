@@ -43,9 +43,9 @@ def test_senza_e_se_il_pacchetto_non_la_vuole():
     assert cardinale(1001, t) == "one thousand one"
 
 
-def test_famiglia_non_implementata_errore():
+def test_famiglia_sconosciuta_errore():
     with pytest.raises(NumeroNonSupportatoError):
-        cardinale(5, {"famiglia": "composta"})
+        cardinale(5, {"famiglia": "inventata"})
 
 
 def _normalizza(s):

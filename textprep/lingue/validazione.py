@@ -182,6 +182,28 @@ def _valida_cardinali_romanza(c: dict, campo: str) -> None:
             raise _errore(f"{voce}.uno_omesso", "deve essere vero o falso")
 
 
+def _valida_cardinali_composta(c: dict, campo: str) -> None:
+    _solo_chiavi(c, {"famiglia", "meno", "unita", "decine", "und", "ein", "eine", "hundert", "tausend", "scale"}, campo)
+    for k in ("meno", "und", "ein", "eine", "hundert", "tausend"):
+        _stringa(c.get(k), f"{campo}.{k}")
+    _elenco_di_testi(c.get("unita"), f"{campo}.unita", 20)
+    _elenco_di_testi(c.get("decine"), f"{campo}.decine", 8)
+    scale = c.get("scale")
+    if not isinstance(scale, list) or not scale:
+        raise _errore(f"{campo}.scale", "deve essere un elenco non vuoto")
+    ultimo = 3
+    for i, sc in enumerate(scale):
+        voce = f"{campo}.scale[{i}]"
+        sc = _dizionario(sc, voce)
+        _solo_chiavi(sc, {"e", "s", "p"}, voce)
+        e = sc.get("e")
+        if type(e) is not int or e < 6 or e % 3 or e <= ultimo:
+            raise _errore(f"{voce}.e", "deve essere un multiplo di 3, crescente, da 6 in su")
+        ultimo = e
+        _stringa(sc.get("s"), f"{voce}.s")
+        _stringa(sc.get("p"), f"{voce}.p")
+
+
 def _valida_cardinali(c: Any, campo: str) -> None:
     c = _dizionario(c, campo)
     famiglia = c.get("famiglia")
@@ -190,8 +212,9 @@ def _valida_cardinali(c: Any, campo: str) -> None:
     if famiglia == "romanza":
         _valida_cardinali_romanza(c, campo)
         return
-    if famiglia != "germanica":
-        return  # composta: tabelle definite con L5g
+    if famiglia == "composta":
+        _valida_cardinali_composta(c, campo)
+        return
     _solo_chiavi(c, {"famiglia", "meno", "unita", "decine", "legame_decine", "cento", "e", "scale"}, campo)
     for k in ("meno", "cento"):
         _stringa(c.get(k), f"{campo}.{k}")
