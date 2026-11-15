@@ -1,0 +1,165 @@
+# Audislate - Copyright (C) 2026 Vania2499 <172030025+Vania2499@users.noreply.github.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Validazione di un pacchetto lingua già letto dal JSON (schema 1).
+
+Gli errori sono in italiano e nominano solo il campo, mai il valore.
+"""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from typing import Any
+
+SCHEMA = 1
+LINGUE_AMMESSE = ("en", "fr", "es", "de")
+STATI = ("sperimentale", "verificato")
+MAX_TESTO = 200
+INDIZI = ("numero", "numero_o_romano")
+_VERSIONE = re.compile(r"^\d+\.\d+\.\d+$")
+
+_CHIAVI_RADICE = {"schema", "lingua", "versione", "stato", "revisione", "motori", "separatori", "abbreviazioni", "numeri", "romani"}
+_OBBLIGATORIE = ("schema", "lingua", "versione", "stato", "revisione")
+_MOTORI = ("kokoro", "piper")
+# tipo -> (campi obbligatori, campi facoltativi)
+_TIPI_ABBREVIAZIONE: dict[str, tuple[set[str], set[str]]] = {
+    "fissa": ({"espansione"}, set()),
+    "chiude_frase": ({"espansione"}, set()),
+    "titolo": ({"davanti_nome", "sola"}, set()),
+    "riferimento": ({"indizio", "espansione"}, {"plurale"}),
+    "solo_prima_di_minuscola_o_cifra": ({"espansione"}, set()),
+}
+
+
+class PacchettoLinguaError(Exception):
+    """Pacchetto lingua non valido o non leggibile. Il messaggio è in italiano."""
+
+
+@dataclass(frozen=True)
+class PacchettoLingua:
+    lingua: str
+    versione: str
+    stato: str
+    revisione: dict
+    motori: dict
+    separatori: dict
+    abbreviazioni: tuple
+    numeri: dict
+    romani: dict
+
+
+def _errore(campo: str, motivo: str) -> PacchettoLinguaError:
+    return PacchettoLinguaError(f"Pacchetto lingua non valido: campo «{campo}» {motivo}.")
+
+
+def _controlla_testi(valore: Any, percorso: str) -> None:
+    if isinstance(valore, str):
+        if len(valore) > MAX_TESTO:
+            raise _errore(percorso, f"ha un testo più lungo di {MAX_TESTO} caratteri")
+    elif isinstance(valore, list):
+        for i, v in enumerate(valore):
+            _controlla_testi(v, f"{percorso}[{i}]")
+    elif isinstance(valore, dict):
+        for k, v in valore.items():
+            if len(k) > MAX_TESTO:
+                raise _errore(percorso, "ha una chiave troppo lunga")
+            _controlla_testi(v, f"{percorso}.{k}")
+
+
+def _dizionario(valore: Any, campo: str) -> dict:
+    if not isinstance(valore, dict):
+        raise _errore(campo, "deve essere un oggetto")
+    return valore
+
+
+def _stringa(valore: Any, campo: str) -> str:
+    if not isinstance(valore, str) or not valore.strip():
+        raise _errore(campo, "deve essere un testo non vuoto")
+    return valore
+
+
+def _solo_chiavi(d: dict, ammesse: set[str], campo: str) -> None:
+    for k in d:
+        if k not in ammesse:
+            raise _errore(f"{campo}.{k}", "non è previsto")
+
+
+def _valida_abbreviazione(ab: Any, campo: str) -> None:
+    ab = _dizionario(ab, campo)
+    _stringa(ab.get("sigla"), f"{campo}.sigla")
+    tipo = ab.get("tipo")
+    if not isinstance(tipo, str) or tipo not in _TIPI_ABBREVIAZIONE:
+        raise _errore(f"{campo}.tipo", "ha un tipo sconosciuto")
+    obbligatori, facoltativi = _TIPI_ABBREVIAZIONE[tipo]
+    _solo_chiavi(ab, {"sigla", "tipo", "maiuscole"} | obbligatori | facoltativi, campo)
+    if "maiuscole" in ab and not isinstance(ab["maiuscole"], bool):
+        raise _errore(f"{campo}.maiuscole", "deve essere vero o falso")
+    for c in sorted(obbligatori):
+        if c not in ab:
+            raise _errore(f"{campo}.{c}", "manca")
+    if tipo == "titolo":
+        _stringa(ab["davanti_nome"], f"{campo}.davanti_nome")
+        if ab["sola"] is not None:
+            _stringa(ab["sola"], f"{campo}.sola")
+        return
+    _stringa(ab["espansione"], f"{campo}.espansione")
+    if tipo == "riferimento":
+        if ab["indizio"] not in INDIZI:
+            raise _errore(f"{campo}.indizio", "ha un valore non ammesso")
+        if "plurale" in ab:
+            p = _dizionario(ab["plurale"], f"{campo}.plurale")
+            _solo_chiavi(p, {"sigla", "espansione"}, f"{campo}.plurale")
+            _stringa(p.get("sigla"), f"{campo}.plurale.sigla")
+            _stringa(p.get("espansione"), f"{campo}.plurale.espansione")
+
+
+def valida_pacchetto(dati: Any) -> PacchettoLingua:
+    """Controlla il dizionario letto dal JSON e restituisce il pacchetto, o solleva PacchettoLinguaError."""
+    dati = _dizionario(dati, "(radice)")
+    _solo_chiavi(dati, _CHIAVI_RADICE, "")
+    for c in _OBBLIGATORIE:
+        if c not in dati:
+            raise _errore(c, "manca")
+    _controlla_testi(dati, "")
+    if type(dati["schema"]) is not int or dati["schema"] != SCHEMA:
+        raise _errore("schema", f"deve essere {SCHEMA}: pacchetto di una versione non supportata")
+    if dati["lingua"] not in LINGUE_AMMESSE:
+        raise _errore("lingua", "ha un codice non ammesso")
+    if not isinstance(dati["versione"], str) or not _VERSIONE.match(dati["versione"]):
+        raise _errore("versione", "deve avere la forma numero.numero.numero")
+    if dati["stato"] not in STATI:
+        raise _errore("stato", "ha un valore non ammesso")
+    rev = _dizionario(dati["revisione"], "revisione")
+    _solo_chiavi(rev, {"madrelingua", "ascolto"}, "revisione")
+    for c in ("madrelingua", "ascolto"):
+        if not isinstance(rev.get(c), bool):
+            raise _errore(f"revisione.{c}", "deve essere vero o falso")
+    if dati["stato"] == "verificato" and not rev["madrelingua"]:
+        raise _errore("stato", "non può essere «verificato» senza la revisione di un madrelingua")
+    motori = _dizionario(dati.get("motori", {}), "motori")
+    _solo_chiavi(motori, set(_MOTORI), "motori")
+    for nome, m in motori.items():
+        m = _dizionario(m, f"motori.{nome}")
+        _solo_chiavi(m, {"lang"}, f"motori.{nome}")
+        _stringa(m.get("lang"), f"motori.{nome}.lang")
+    sep = _dizionario(dati.get("separatori", {}), "separatori")
+    _solo_chiavi(sep, {"migliaia", "decimali"}, "separatori")
+    if "migliaia" in sep:
+        mig = sep["migliaia"]
+        if not isinstance(mig, list):
+            raise _errore("separatori.migliaia", "deve essere un elenco")
+        for i, s in enumerate(mig):  # possono essere spazi (anche non separabili)
+            if not isinstance(s, str) or not s:
+                raise _errore(f"separatori.migliaia[{i}]", "deve essere un testo non vuoto")
+    if "decimali" in sep:
+        _stringa(sep["decimali"], "separatori.decimali")
+    abbr = dati.get("abbreviazioni", [])
+    if not isinstance(abbr, list):
+        raise _errore("abbreviazioni", "deve essere un elenco")
+    for i, ab in enumerate(abbr):
+        _valida_abbreviazione(ab, f"abbreviazioni[{i}]")
+    numeri = _dizionario(dati.get("numeri", {}), "numeri")  # il contenuto lo definisce L4
+    romani = _dizionario(dati.get("romani", {}), "romani")
+    return PacchettoLingua(
+        lingua=dati["lingua"], versione=dati["versione"], stato=dati["stato"], revisione=dict(rev), motori=dict(motori),
+        separatori=dict(sep), abbreviazioni=tuple(abbr), numeri=dict(numeri), romani=dict(romani),
+    )
