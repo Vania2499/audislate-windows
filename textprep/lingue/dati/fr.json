@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "lingua": "fr",
-  "versione": "0.5.0",
+  "versione": "0.6.0",
   "stato": "sperimentale",
   "revisione": {"madrelingua": false, "ascolto": false},
   "motori": {"kokoro": {"lang": "fr"}, "piper": {"lang": "fr"}},
@@ -56,6 +56,13 @@
       },
       "finale": [["e", "ième"], ["", "ième"]],
       "femminile": {"suffissi": ["re", "ère"], "intero": {"1": "première"}}
+    },
+    "anni": {
+      "stile": "cardinale",
+      "contesto": {
+        "dopo": ["en", "depuis", "avant", "après", "vers", "année", "de"],
+        "mesi": ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"]
+      }
     },
     "decimali": {"punto": "virgule"},
     "percento": {"parola": "pour cent"},

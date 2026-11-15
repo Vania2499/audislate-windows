@@ -275,6 +275,17 @@ def anno(n: int, pacchetto: PacchettoLingua) -> str:
     t = pacchetto.numeri.get("anni")
     if not t:
         raise NumeroNonSupportatoError("Questo pacchetto lingua non ha le tabelle degli anni.")
+    stile = t.get("stile", "coppie")
+    if stile == "cardinale":
+        return cardinale_di_pacchetto(n, pacchetto)
+    if stile == "centinaia":
+        # tedesco: 1100-1999 a centinaia (neunzehnhundertachtundneunzig); altri anni come cardinali
+        if not 1100 <= n <= 1999:
+            return cardinale_di_pacchetto(n, pacchetto)
+        c = pacchetto.numeri["cardinali"]
+        alte, basse = divmod(n, 100)
+        parola = c["unita"][alte] + c["hundert"]
+        return parola + _sotto_cento_composta(basse, c, True) if basse else parola
     if not 1000 <= n <= 9999:
         return cardinale_di_pacchetto(n, pacchetto)
     alte, basse = divmod(n, 100)

@@ -1,11 +1,11 @@
 # Audislate - Copyright (C) 2026 Vania2499 <172030025+Vania2499@users.noreply.github.com>
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Fasi L5c-2 e L5d-1: pacchetto incorporato de (cardinali, abbreviazioni, romani, decimali, percento); niente ordinali, anni, orari, valute."""
+"""Fasi L5c-2 e L5d-1: pacchetto incorporato de (cardinali, abbreviazioni, romani, decimali, percento); anni."""
 import pytest
 
 from textprep.lingue import carica_incorporato
 from textprep.lingue.abbreviazioni import espandi_abbreviazioni_lingua
-from textprep.lingue.numeri import espandi_numeri, espandi_numeri_lingua
+from textprep.lingue.numeri import anno, espandi_numeri, espandi_numeri_lingua
 from textprep.modelli import Rapporto
 
 DE = carica_incorporato("de")
@@ -99,3 +99,29 @@ def test_rapporto_conta_i_cardinali():
 ])
 def test_valute_de(testo, atteso):
     assert num(testo) == atteso
+
+
+@pytest.mark.parametrize("n, atteso", [
+    (1100, "elfhundert"), (1101, "elfhunderteins"), (1905, "neunzehnhundertfünf"), (1998, "neunzehnhundertachtundneunzig"),
+    (1999, "neunzehnhundertneunundneunzig"), (1000, "eintausend"), (2000, "zweitausend"), (2005, "zweitausendfünf"),
+    (2024, "zweitausendvierundzwanzig"),
+])
+def test_anno_de(n, atteso):
+    assert anno(n, DE) == atteso
+
+
+@pytest.mark.parametrize("testo, atteso", [
+    ("im Jahr 1998", "im Jahr neunzehnhundertachtundneunzig"),
+    ("seit 1905 gab es", "seit neunzehnhundertfünf gab es"),
+    ("im Mai 1945", "im Mai neunzehnhundertfünfundvierzig"),
+    ("im Jahr 2024", "im Jahr zweitausendvierundzwanzig"),
+    ("1998 war gut", "eintausendneunhundertachtundneunzig war gut"),  # senza contesto: cardinale
+])
+def test_anni_de_nel_testo(testo, atteso):
+    assert num(testo) == atteso
+
+
+def test_anni_de_oracolo_num2words():
+    num2words = pytest.importorskip("num2words").num2words
+    diversi = [y for y in range(1100, 2000) if anno(y, DE) != num2words(y, lang="de", to="year")]
+    assert diversi[:10] == []

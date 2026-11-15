@@ -428,6 +428,10 @@ def _en_con(modifica):
     lambda d: d["numeri"]["anni"].update(contesto={"dopo": [], "mesi": ["May"]}),
     lambda d: d["numeri"]["anni"]["contesto"].update(extra=1),
     lambda d: d["numeri"]["anni"].update(altro=1),
+    lambda d: d["numeri"]["anni"].update(stile="boh"),
+    lambda d: d["numeri"]["anni"].update(stile="cardinale"),          # «oh» non ha senso con questo stile
+    lambda d: d["numeri"]["anni"].update(stile="centinaia", oh=None),  # senza cardinali «composta»
+    lambda d: d["numeri"]["anni"].pop("oh"),                           # stile «coppie» senza «oh»
 ])
 def test_validazione_campi_nuovi(modifica):
     with pytest.raises(PacchettoLinguaError):

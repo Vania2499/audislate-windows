@@ -5,7 +5,7 @@ import pytest
 
 from textprep.lingue import carica_incorporato
 from textprep.lingue.abbreviazioni import espandi_abbreviazioni_lingua
-from textprep.lingue.numeri import espandi_numeri, espandi_numeri_lingua
+from textprep.lingue.numeri import anno, espandi_numeri, espandi_numeri_lingua
 from textprep.modelli import Rapporto
 
 FR = carica_incorporato("fr")
@@ -81,9 +81,13 @@ def test_numeri_es(testo, atteso):
     assert num(testo, ES) == atteso
 
 
-def test_anni_senza_tabella_restano_cardinali():
-    """Gli anni non hanno ancora tabelle (L5d-5): mai indovinati (resta il cardinale)."""
+def test_anni_fr_es_sono_cardinali():
+    """L5d-5: in fr ed es l'anno si legge come cardinale (stile «cardinale»)."""
     assert num("en 1998", FR) == "en mille neuf cent quatre-vingt-dix-huit"
+    assert num("en mai 2021", FR) == "en mai deux mille vingt et un"
+    assert num("desde 1998", ES) == "desde mil novecientos noventa y ocho"
+    assert num("en marzo 2005", ES) == "en marzo dos mil cinco"
+    assert anno(1905, FR) == "mille neuf cent cinq" and anno(1905, ES) == "mil novecientos cinco"
 
 
 @pytest.mark.parametrize("testo, atteso", [

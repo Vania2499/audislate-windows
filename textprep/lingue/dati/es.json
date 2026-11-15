@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "lingua": "es",
-  "versione": "0.5.0",
+  "versione": "0.6.0",
   "stato": "sperimentale",
   "revisione": {"madrelingua": false, "ascolto": false},
   "motori": {"kokoro": {"lang": "es"}, "piper": {"lang": "es"}},
@@ -71,6 +71,13 @@
       "mille": "milésimo",
       "milione": "millonésimo",
       "femminile": {"suffissi": ["ª"], "finale": [["o", "a"]]}
+    },
+    "anni": {
+      "stile": "cardinale",
+      "contesto": {
+        "dopo": ["en", "desde", "hasta", "antes", "después", "año", "de"],
+        "mesi": ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"]
+      }
     },
     "decimali": {"punto": "coma"},
     "percento": {"parola": "por ciento"},

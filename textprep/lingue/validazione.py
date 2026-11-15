@@ -297,10 +297,18 @@ def _valida_parole(valore: Any, campo: str, chiave: str) -> None:
     _stringa(v.get(chiave), f"{campo}.{chiave}")
 
 
-def _valida_anni(a: Any, campo: str) -> None:
+def _valida_anni(a: Any, campo: str, cardinali: Any = None) -> None:
     a = _dizionario(a, campo)
-    _solo_chiavi(a, {"oh", "contesto"}, campo)
-    _stringa(a.get("oh"), f"{campo}.oh")
+    _solo_chiavi(a, {"stile", "oh", "contesto"}, campo)
+    stile = a.get("stile", "coppie")
+    if stile not in ("coppie", "cardinale", "centinaia"):
+        raise _errore(f"{campo}.stile", "deve essere «coppie», «cardinale» o «centinaia»")
+    if stile == "coppie":
+        _stringa(a.get("oh"), f"{campo}.oh")
+    elif "oh" in a:
+        raise _errore(f"{campo}.oh", "serve solo con lo stile «coppie»")
+    if stile == "centinaia" and not (isinstance(cardinali, dict) and cardinali.get("famiglia") == "composta"):
+        raise _errore(f"{campo}.stile", "«centinaia» richiede cardinali della famiglia «composta»")
     if "contesto" in a:
         c = _dizionario(a["contesto"], f"{campo}.contesto")
         _solo_chiavi(c, {"dopo", "mesi"}, f"{campo}.contesto")
@@ -435,7 +443,7 @@ def valida_pacchetto(dati: Any) -> PacchettoLingua:
     if "ordinali" in numeri:
         _valida_ordinali(numeri["ordinali"], "numeri.ordinali", numeri.get("cardinali"))
     if "anni" in numeri:
-        _valida_anni(numeri["anni"], "numeri.anni")
+        _valida_anni(numeri["anni"], "numeri.anni", numeri.get("cardinali"))
     for blocco, chiave in (("decimali", "punto"), ("percento", "parola")):
         if blocco in numeri:
             _valida_parole(numeri[blocco], f"numeri.{blocco}", chiave)
