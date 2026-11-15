@@ -31,5 +31,18 @@
     {"sigla": "sec",  "tipo": "riferimento", "indizio": "numero_o_romano", "espansione": "section"},
     {"sigla": "no",   "tipo": "riferimento", "indizio": "numero", "espansione": "number",
      "plurale": {"sigla": "nos", "espansione": "numbers"}}
-  ]
+  ],
+  "numeri": {
+    "cardinali": {
+      "famiglia": "germanica",
+      "meno": "minus",
+      "unita": ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
+                "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"],
+      "decine": ["twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"],
+      "legame_decine": "-",
+      "cento": "hundred",
+      "e": "and",
+      "scale": ["thousand", "million", "billion", "trillion", "quadrillion"]
+    }
+  }
 }

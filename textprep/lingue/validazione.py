@@ -15,7 +15,8 @@ LINGUE_AMMESSE = ("en", "fr", "es", "de")
 STATI = ("sperimentale", "verificato")
 MAX_TESTO = 200
 INDIZI = ("numero", "numero_o_romano")
-_VERSIONE = re.compile(r"^\d+\.\d+\.\d+$")
+FAMIGLIE_NUMERI = ("germanica", "romanza", "composta")
+_VERSIONE =re.compile(r"^\d+\.\d+\.\d+$")
 
 _CHIAVI_RADICE = {"schema", "lingua", "versione", "stato", "revisione", "motori", "separatori", "abbreviazioni", "numeri", "romani"}
 _OBBLIGATORIE = ("schema", "lingua", "versione", "stato", "revisione")
@@ -126,6 +127,34 @@ def _valida_abbreviazione(ab: Any, campo: str) -> None:
             _stringa(p.get("espansione"), f"{campo}.plurale.espansione")
 
 
+def _elenco_di_testi(valore: Any, campo: str, lunghezza: int | None = None) -> None:
+    if not isinstance(valore, list) or (lunghezza is not None and len(valore) != lunghezza):
+        raise _errore(campo, "deve essere un elenco" + (f" di {lunghezza} voci" if lunghezza else ""))
+    for i, v in enumerate(valore):
+        _stringa(v, f"{campo}[{i}]")
+
+
+def _valida_cardinali(c: Any, campo: str) -> None:
+    c = _dizionario(c, campo)
+    famiglia = c.get("famiglia")
+    if famiglia not in FAMIGLIE_NUMERI:
+        raise _errore(f"{campo}.famiglia", "ha un valore non ammesso")
+    if famiglia != "germanica":
+        return  # romanza e composta: tabelle definite con L5
+    _solo_chiavi(c, {"famiglia", "meno", "unita", "decine", "legame_decine", "cento", "e", "scale"}, campo)
+    for k in ("meno", "cento"):
+        _stringa(c.get(k), f"{campo}.{k}")
+    if "e" in c and c["e"] is not None:
+        _stringa(c["e"], f"{campo}.e")
+    if not isinstance(c.get("legame_decine"), str):
+        raise _errore(f"{campo}.legame_decine", "deve essere un testo (anche vuoto)")
+    _elenco_di_testi(c.get("unita"), f"{campo}.unita", 20)
+    _elenco_di_testi(c.get("decine"), f"{campo}.decine", 8)
+    _elenco_di_testi(c.get("scale"), f"{campo}.scale")
+    if not c["scale"]:
+        raise _errore(f"{campo}.scale", "non può essere vuoto")
+
+
 def valida_pacchetto(dati: Any) -> PacchettoLingua:
     """Controlla il dizionario letto dal JSON e restituisce il pacchetto, o solleva PacchettoLinguaError."""
     dati = _dizionario(dati, "(radice)")
@@ -178,7 +207,9 @@ def valida_pacchetto(dati: Any) -> PacchettoLingua:
             if chiave in viste:
                 raise _errore(f"abbreviazioni[{i}].sigla", "è già usata da un'altra abbreviazione")
             viste.add(chiave)
-    numeri = _dizionario(dati.get("numeri", {}), "numeri")  # il contenuto lo definisce L4
+    numeri = _dizionario(dati.get("numeri", {}), "numeri")  # L4a: solo «cardinali» è controllato; il resto arriva con L4b-L4c
+    if "cardinali" in numeri:
+        _valida_cardinali(numeri["cardinali"], "numeri.cardinali")
     romani = _dizionario(dati.get("romani", {}), "romani")
     return PacchettoLingua(
         lingua=dati["lingua"], versione=dati["versione"], stato=dati["stato"], revisione=dict(rev), motori=dict(motori),
