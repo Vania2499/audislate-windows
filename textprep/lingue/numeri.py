@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import re
 
+from ..modelli import Rapporto
 from .validazione import PacchettoLingua
 
 FAMIGLIE_IMPLEMENTATE = ("germanica",)
@@ -218,21 +219,46 @@ def romano_a_intero(testo: str) -> int | None:
     return totale
 
 
-def espandi_romani(testo: str, pacchetto: PacchettoLingua) -> str:
+_CACHE: dict[tuple[str, int], tuple[PacchettoLingua, object]] = {}
+
+
+def _in_cache(tipo: str, pacchetto: PacchettoLingua, crea):
+    """Regex compilata una volta per pacchetto (il pacchetto non è hashable: si usa id, tenendo il riferimento)."""
+    chiave = (tipo, id(pacchetto))
+    voce = _CACHE.get(chiave)
+    if voce is None or voce[0] is not pacchetto:
+        voce = (pacchetto, crea(pacchetto))
+        _CACHE[chiave] = voce
+    return voce[1]
+
+
+def _compila_romani(pacchetto: PacchettoLingua) -> re.Pattern:
+    parole = sorted({v for w in pacchetto.romani["dopo"] for v in (w, w.upper())}, key=len, reverse=True)
+    return re.compile(r"\b(" + "|".join(re.escape(w) for w in parole) + r")(\s+)([IVXL]+)(?![\w'’])")
+
+
+def _registra(rapporto: Rapporto | None, categoria: str, prima: str, dopo: str) -> None:
+    if rapporto is not None and dopo != prima:
+        rapporto.conta(f"num_{categoria}")
+        rapporto.misura(prima, dopo)
+
+
+def espandi_romani(testo: str, pacchetto: PacchettoLingua, rapporto: Rapporto | None = None,
+                   disattive: frozenset[str] = frozenset()) -> str:
     """Scrive in lettere i romani 1-99 che seguono una parola del pacchetto (`romani.dopo`, con l'iniziale maiuscola
     o tutta maiuscola, es. «Chapter XIV»). Una «I» o una «C» altrove, o dopo una parola minuscola («the book I read»),
-    non si tocca."""
+    non si tocca. Conta ogni sostituzione come `num_romano`; la categoria «romano» in `disattive` spegne il passo."""
     r = pacchetto.romani
-    if not r:
+    if not r or "romano" in disattive:
         return testo
-    parole = sorted({v for w in r["dopo"] for v in (w, w.upper())}, key=len, reverse=True)
-    rx = re.compile(r"\b(" +"|".join(re.escape(w) for w in parole) + r")(\s+)([IVXL]+)(?![\w'’])")
+    rx = _in_cache("romani", pacchetto, _compila_romani)
 
     def cambia(m: re.Match) -> str:
         n = romano_a_intero(m[3])
         if n is None:
             return m.group()
         lettere = ordinale(n, pacchetto) if r["come"] == "ordinale" else cardinale_di_pacchetto(n, pacchetto)
+        _registra(rapporto, "romano", m[3], lettere)
         return m[1] + m[2] + lettere
 
     return rx.sub(cambia, testo)
@@ -273,16 +299,23 @@ def _compila_numeri(pacchetto: PacchettoLingua) -> tuple[re.Pattern, str, frozen
     return re.compile("|".join(alt)), dec, frozenset(migl)
 
 
-def espandi_numeri(testo: str, pacchetto: PacchettoLingua) -> str:
+_CATEGORIE = (("vs", "valuta"), ("oh", "orario"), ("pc", "percento"), ("on", "ordinale"), ("an", "anno"),
+              ("dc", "decimale"))
+
+
+def espandi_numeri(testo: str, pacchetto: PacchettoLingua, rapporto: Rapporto | None = None,
+                   disattive: frozenset[str] = frozenset()) -> str:
     """Scrive in lettere i numeri del testo in una sola passata (ogni numero è letto una volta sola).
 
     Ordine: valute, sequenze con trattini (telefoni, date: invariate), orari (senza AM/PM: invariati), percento, ordinali
     con suffisso, anni (solo 1000-2099 dopo una preposizione o un mese del pacchetto), decimali, cardinali. Un numero
     che non si può leggere (troppo grande, formato dubbio) resta com'è: il testo non si perde mai.
+    Con `rapporto` conta ogni sostituzione come `num_<categoria>` (valuta, orario, percento, ordinale, anno, decimale,
+    cardinale); una categoria in `disattive` lascia il testo com'è.
     """
     if "cardinali" not in pacchetto.numeri:
         return testo
-    rx, dec, migl = _compila_numeri(pacchetto)
+    rx, dec, migl = _in_cache("numeri", pacchetto, _compila_numeri)
     valute = pacchetto.numeri.get("valute", {}).get("simboli", {})
 
     def pulito(s: str) -> str:
@@ -290,30 +323,47 @@ def espandi_numeri(testo: str, pacchetto: PacchettoLingua) -> str:
 
     def cambia(m: re.Match) -> str:
         g = m.groupdict()
+        categoria = next((nome for gr, nome in _CATEGORIE if g.get(gr)), "cardinale" if g.get("cd") else "")
+        if categoria in disattive:
+            return m.group()
         try:
-            if g.get("vs"):
-                voce = valute[g["vs"]]
-                numero = pulito(g.get("vn"))
-                if g.get("vsc"):
-                    return f"{decimale(numero, pacchetto)} {g['vsc'].strip()} {voce['p']}"
-                return importo(numero, g.get("vs"), pacchetto)
-            if g.get("tl"):
-                return g.get("tl")
-            if g.get("oh"):
-                return orario(int(g.get("oh")), int(g.get("om")), pacchetto)
-            if g.get("pc"):
-                return percento(pulito(g.get("pc")), pacchetto)
-            if g.get("on"):
-                return ordinale(int(g.get("on")), pacchetto)
-            if g.get("an"):
-                return g.get("cx") + anno(int(g.get("an")), pacchetto)
-            if g.get("dc"):
-                return decimale(pulito(g.get("dc")), pacchetto)
-            cifre = pulito(g.get("cd"))
-            if len(cifre) > 1 and cifre[0] == "0":
-                return m.group()
-            return cardinale_di_pacchetto(int(cifre), pacchetto)
+            nuovo = converti(m, g)
         except ValueError:  # include NumeroNonSupportatoError e interi troppo lunghi
             return m.group()
+        if categoria:
+            _registra(rapporto, categoria, m.group(), nuovo)
+        return nuovo
+
+    def converti(m: re.Match, g: dict) -> str:
+        if g.get("vs"):
+            voce = valute[g["vs"]]
+            numero = pulito(g.get("vn"))
+            if g.get("vsc"):
+                return f"{decimale(numero, pacchetto)} {g['vsc'].strip()} {voce['p']}"
+            return importo(numero, g.get("vs"), pacchetto)
+        if g.get("tl"):
+            return g.get("tl")
+        if g.get("oh"):
+            return orario(int(g.get("oh")), int(g.get("om")), pacchetto)
+        if g.get("pc"):
+            return percento(pulito(g.get("pc")), pacchetto)
+        if g.get("on"):
+            return ordinale(int(g.get("on")), pacchetto)
+        if g.get("an"):
+            return g.get("cx") + anno(int(g.get("an")), pacchetto)
+        if g.get("dc"):
+            return decimale(pulito(g.get("dc")), pacchetto)
+        cifre = pulito(g.get("cd"))
+        if len(cifre) > 1 and cifre[0] == "0":
+            return m.group()
+        return cardinale_di_pacchetto(int(cifre), pacchetto)
 
     return rx.sub(cambia, testo)
+
+
+def espandi_numeri_lingua(paragrafi: list[str], pacchetto: PacchettoLingua, rapporto: Rapporto,
+                          disattive: frozenset[str] = frozenset()) -> list[str]:
+    """Paragrafi con romani e numeri scritti in lettere secondo il pacchetto. Conta `num_<categoria>` nel rapporto;
+    `disattive` contiene nomi di categoria («romano», «valuta», «orario», …)."""
+    return [espandi_numeri(espandi_romani(p, pacchetto, rapporto, disattive), pacchetto, rapporto, disattive)
+            for p in paragrafi]

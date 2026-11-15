@@ -432,3 +432,51 @@ def _en_con(modifica):
 def test_validazione_campi_nuovi(modifica):
     with pytest.raises(PacchettoLinguaError):
         valida_pacchetto(_en_con(modifica))
+
+
+# --- L4d-3: conteggi nel Rapporto, categorie disattivabili, cache ---
+from textprep.lingue.numeri import espandi_numeri, espandi_numeri_lingua, espandi_romani
+from textprep.modelli import Rapporto
+
+TESTO_MISTO = "Chapter XIV: she paid $5 on May 3 at 10:30, 50% of 12 in 1998, the 3rd time, 2.5 cm."
+
+
+def test_conteggi_per_categoria():
+    r = Rapporto()
+    out = espandi_numeri_lingua([TESTO_MISTO], EN, r)[0]
+    assert not re.search(r"\d", out)
+    c = r.contatori
+    assert c["num_romano"] == 1 and c["num_valuta"] == 1 and c["num_orario"] == 1
+    assert c["num_percento"] == 1 and c["num_ordinale"] == 1 and c["num_anno"] == 1
+    assert c["num_decimale"] == 1 and c["num_cardinale"] == 2  # 3 (giorno) e 12
+    assert r.car_aggiunti > 0 and r.car_tolti >= 0
+
+
+def test_con_e_senza_rapporto_stesso_testo():
+    assert espandi_numeri(TESTO_MISTO, EN) == espandi_numeri(TESTO_MISTO, EN, Rapporto())
+    assert espandi_romani(TESTO_MISTO, EN) == espandi_romani(TESTO_MISTO, EN, Rapporto())
+
+
+@pytest.mark.parametrize("cat,pezzo", [("romano", "Chapter XIV"), ("valuta", "$5"), ("orario", "10:30"),
+                                       ("percento", "50%"), ("ordinale", "3rd"), ("anno", "in 1998"),
+                                       ("decimale", "2.5"), ("cardinale", "12")])
+def test_categoria_disattivata_resta(cat, pezzo):
+    r = Rapporto()
+    out = espandi_numeri_lingua([TESTO_MISTO], EN, r, frozenset({cat}))[0]
+    assert pezzo in out
+    assert r.contatori[f"num_{cat}"] == 0
+
+
+def test_numero_illeggibile_non_contato():
+    r = Rapporto()
+    grande = "9" * 400
+    assert espandi_numeri_lingua([grande], EN, r) == [grande]
+    assert sum(r.contatori.values()) == 0
+
+
+def test_cache_regex_per_pacchetto():
+    from textprep.lingue import numeri as n
+    espandi_numeri("1 2", EN)
+    a = n._CACHE[("numeri", id(EN))][1]
+    espandi_numeri("3 4", EN)
+    assert n._CACHE[("numeri", id(EN))][1] is a
