@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "lingua": "es",
-  "versione": "0.3.0",
+  "versione": "0.4.0",
   "stato": "sperimentale",
   "revisione": {"madrelingua": false, "ascolto": false},
   "motori": {"kokoro": {"lang": "es"}, "piper": {"lang": "es"}},
@@ -65,6 +65,17 @@
       "simboli": {
         "€": {"s": "euro",  "p": "euros",   "sub_s": "céntimo", "sub_p": "céntimos", "dopo_scala": "de euros"},
         "$": {"s": "dólar", "p": "dólares", "sub_s": "centavo", "sub_p": "centavos", "dopo_scala": "de dólares"}
+      }
+    },
+    "orari": {
+      "in_punto": "las {h}",
+      "minuti_sotto_10": "las {h} cero {m}",
+      "minuti": "las {h} {m}",
+      "mezzanotte": "medianoche",
+      "mezzogiorno": "mediodía",
+      "ore_finale_uno": [["veintiuno", "veintiuna"]],
+      "ore_speciali": {
+        "1": {"in_punto": "la una", "minuti_sotto_10": "la una cero {m}", "minuti": "la una {m}"}
       }
     }
   },

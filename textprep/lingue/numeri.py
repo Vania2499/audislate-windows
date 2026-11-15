@@ -330,9 +330,16 @@ def orario(ore: int, minuti: int, pacchetto: PacchettoLingua) -> str:
             return t["mezzanotte"]
         if ore == 12 and t.get("mezzogiorno"):
             return t["mezzogiorno"]
-        return t["in_punto"].replace("{h}", cardinale(ore, card))
-    modello = t["minuti_sotto_10"] if minuti < 10 else t["minuti"]
-    return modello.replace("{h}", cardinale(ore, card)).replace("{m}", cardinale(minuti, card))
+    chiave = "in_punto" if minuti == 0 else "minuti_sotto_10" if minuti < 10 else "minuti"
+    speciale = t.get("ore_speciali", {}).get(str(ore))  # es fr «une heure», es «la una»: modelli propri per quell'ora
+    modello = (speciale or t)[chiave]
+    testo_ore = cardinale(ore, card)
+    if not speciale:
+        for da, a in t.get("ore_finale_uno", []):  # es «veintiuno» → «veintiuna», fr «et un» → «et une»
+            if testo_ore.endswith(da):
+                testo_ore = testo_ore[:-len(da)] + a
+                break
+    return modello.replace("{h}", testo_ore).replace("{m}", cardinale(minuti, card))
 
 
 def cardinale_di_pacchetto(n: int, pacchetto: PacchettoLingua) -> str:

@@ -81,14 +81,42 @@ def test_numeri_es(testo, atteso):
     assert num(testo, ES) == atteso
 
 
-@pytest.mark.parametrize("p, testo", [
-    (FR, "12:30, 3e, 1998"),
-    (ES, "12:30, 3.º"),
+def test_ordinali_e_anni_senza_tabella_non_diventano_ordinali():
+    """Ordinali e anni non hanno ancora tabelle (L5d-4, L5d-5): mai indovinati (resta il numero letto come cardinale)."""
+    assert "troisième" not in num("3e", FR) and "tercer" not in num("3.º", ES)
+
+
+@pytest.mark.parametrize("testo, atteso", [
+    ("à 12:30", "à douze heures trente"),
+    ("à 13:45", "à treize heures quarante-cinq"),
+    ("1:00", "une heure"),
+    ("1:05", "une heure zéro cinq"),
+    ("0:00", "minuit"),
+    ("12:00", "midi"),
+    ("0:15", "zéro heure quinze"),
+    ("21:30", "vingt et une heures trente"),
+    ("9:05", "neuf heures zéro cinq"),
 ])
-def test_categorie_senza_tabella_non_cambiano_il_testo(p, testo):
-    """Orari, ordinali e anni non hanno ancora tabelle (L5d-3…L5d-5): restano com'erano, mai indovinati."""
-    r = espandi_numeri(testo, p)
-    assert "12:30" in r
+def test_orari_fr(testo, atteso):
+    assert num(testo, FR) == atteso
+
+
+def test_orari_con_am_pm_restano_come_sono():
+    assert "10:00 PM" in num("10:00 PM", FR)
+
+
+@pytest.mark.parametrize("testo, atteso", [
+    ("a 12:30", "a las doce treinta"),
+    ("1:00", "la una"),
+    ("1:30", "la una treinta"),
+    ("13:00", "las trece"),
+    ("21:15", "las veintiuna quince"),
+    ("9:05", "las nueve cero cinco"),
+    ("0:00", "medianoche"),
+    ("12:00", "mediodía"),
+])
+def test_orari_es(testo, atteso):
+    assert num(testo, ES) == atteso
 
 
 @pytest.mark.parametrize("testo, atteso", [

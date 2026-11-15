@@ -290,7 +290,7 @@ def _valida_valute(v: Any, campo: str) -> None:
 
 def _valida_orari(o: Any, campo: str) -> None:
     o = _dizionario(o, campo)
-    _solo_chiavi(o, {"in_punto", "minuti_sotto_10", "minuti", "mezzanotte", "mezzogiorno"}, campo)
+    _solo_chiavi(o, {"in_punto", "minuti_sotto_10", "minuti", "mezzanotte", "mezzogiorno", "ore_speciali", "ore_finale_uno"}, campo)
     for k, segnaposto in (("in_punto", ("{h}",)), ("minuti_sotto_10", ("{h}", "{m}")), ("minuti", ("{h}", "{m}"))):
         modello = _stringa(o.get(k), f"{campo}.{k}")
         for sp in segnaposto:
@@ -299,6 +299,22 @@ def _valida_orari(o: Any, campo: str) -> None:
     for k in ("mezzanotte", "mezzogiorno"):
         if o.get(k) is not None:
             _stringa(o[k], f"{campo}.{k}")
+    if "ore_speciali" in o:
+        sp = _dizionario(o["ore_speciali"], f"{campo}.ore_speciali")
+        for ora, modelli in sp.items():
+            if not (isinstance(ora, str) and ora.isdigit() and 0 <= int(ora) <= 23):
+                raise _errore(f"{campo}.ore_speciali", "le chiavi devono essere ore da 0 a 23")
+            modelli = _dizionario(modelli, f"{campo}.ore_speciali.{ora}")
+            _solo_chiavi(modelli, {"in_punto", "minuti_sotto_10", "minuti"}, f"{campo}.ore_speciali.{ora}")
+            for k in ("in_punto", "minuti_sotto_10", "minuti"):
+                m = _stringa(modelli.get(k), f"{campo}.ore_speciali.{ora}.{k}")
+                if k != "in_punto" and "{m}" not in m:
+                    raise _errore(f"{campo}.ore_speciali.{ora}.{k}", "deve contenere {m}")
+    if "ore_finale_uno" in o:
+        coppie = o["ore_finale_uno"]
+        if (not isinstance(coppie, list) or not coppie
+                or not all(isinstance(c, list) and len(c) == 2 and all(isinstance(x, str) and x for x in c) for c in coppie)):
+            raise _errore(f"{campo}.ore_finale_uno", "deve essere un elenco non vuoto di coppie [da, a] di testi")
 
 
 def _valida_romani(r: Any, campo: str) -> None:

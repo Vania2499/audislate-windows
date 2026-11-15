@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "lingua": "de",
-  "versione": "0.3.0",
+  "versione": "0.4.0",
   "stato": "sperimentale",
   "revisione": {"madrelingua": false, "ascolto": false},
   "motori": {"piper": {"lang": "de"}},
@@ -51,6 +51,15 @@
         "€": {"s": "Euro",   "p": "Euro",   "sub_s": "Cent",  "sub_p": "Cent"},
         "$": {"s": "Dollar", "p": "Dollar", "sub_s": "Cent",  "sub_p": "Cent"},
         "£": {"s": "Pfund",  "p": "Pfund",  "sub_s": "Penny", "sub_p": "Pence"}
+      }
+    },
+    "orari": {
+      "in_punto": "{h} Uhr",
+      "minuti_sotto_10": "{h} Uhr null {m}",
+      "minuti": "{h} Uhr {m}",
+      "mezzanotte": "Mitternacht",
+      "ore_speciali": {
+        "1": {"in_punto": "ein Uhr", "minuti_sotto_10": "ein Uhr null {m}", "minuti": "ein Uhr {m}"}
       }
     }
   },

@@ -211,3 +211,19 @@ def test_valute_chiavi_nuove_rifiutate_se_sbagliate(cambio):
     cambio(dati["numeri"]["valute"])
     with pytest.raises(PacchettoLinguaError):
         valida_pacchetto(dati)
+
+
+@pytest.mark.parametrize("cambio", [
+    lambda o: o.update(ore_finale_uno=[]),
+    lambda o: o.update(ore_finale_uno=[["a"]]),
+    lambda o: o.update(ore_speciali={"24": {"in_punto": "x", "minuti_sotto_10": "{m}", "minuti": "{m}"}}),
+    lambda o: o.update(ore_speciali={"1": {"in_punto": "x", "minuti": "{m}"}}),
+    lambda o: o.update(ore_speciali={"1": {"in_punto": "x", "minuti_sotto_10": "senza", "minuti": "{m}"}}),
+])
+def test_orari_chiavi_nuove_rifiutate_se_sbagliate(cambio):
+    import pathlib
+    import textprep.lingue as _l
+    dati = json.loads((pathlib.Path(_l.__file__).parent / "dati" / "es.json").read_text(encoding="utf-8"))
+    cambio(dati["numeri"]["orari"])
+    with pytest.raises(PacchettoLinguaError):
+        valida_pacchetto(dati)

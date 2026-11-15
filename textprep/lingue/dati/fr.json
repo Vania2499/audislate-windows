@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "lingua": "fr",
-  "versione": "0.3.0",
+  "versione": "0.4.0",
   "stato": "sperimentale",
   "revisione": {"madrelingua": false, "ascolto": false},
   "motori": {"kokoro": {"lang": "fr"}, "piper": {"lang": "fr"}},
@@ -55,6 +55,18 @@
         "€": {"s": "euro",           "p": "euros",           "sub_s": "centime", "sub_p": "centimes", "dopo_scala": "d'euros"},
         "$": {"s": "dollar",         "p": "dollars",         "sub_s": "cent",    "sub_p": "cents",    "dopo_scala": "de dollars"},
         "£": {"s": "livre sterling", "p": "livres sterling", "sub_s": "penny",   "sub_p": "pence",    "dopo_scala": "de livres sterling"}
+      }
+    },
+    "orari": {
+      "in_punto": "{h} heures",
+      "minuti_sotto_10": "{h} heures zéro {m}",
+      "minuti": "{h} heures {m}",
+      "mezzanotte": "minuit",
+      "mezzogiorno": "midi",
+      "ore_finale_uno": [["et un", "et une"]],
+      "ore_speciali": {
+        "0": {"in_punto": "zéro heure", "minuti_sotto_10": "zéro heure zéro {m}", "minuti": "zéro heure {m}"},
+        "1": {"in_punto": "une heure", "minuti_sotto_10": "une heure zéro {m}", "minuti": "une heure {m}"}
       }
     }
   },

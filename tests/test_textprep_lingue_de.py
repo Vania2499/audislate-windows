@@ -49,8 +49,23 @@ def test_numeri_de(testo, atteso):
     assert num(testo) == atteso
 
 
-def test_categorie_senza_tabella_non_cambiano_il_testo():
-    assert "12:30" in espandi_numeri("12:30", DE)
+def test_ordinali_senza_tabella_non_diventano_ordinali():
+    assert "dritte" not in espandi_numeri("3.", DE)
+
+
+@pytest.mark.parametrize("testo, atteso", [
+    ("um 12:30", "um zwölf Uhr dreißig"),
+    ("1:00", "ein Uhr"),
+    ("1:01", "ein Uhr null eins"),
+    ("13:45", "dreizehn Uhr fünfundvierzig"),
+    ("21:00", "einundzwanzig Uhr"),
+    ("9:05", "neun Uhr null fünf"),
+    ("0:00", "Mitternacht"),
+    ("12:00", "zwölf Uhr"),
+    ("0:30", "null Uhr dreißig"),
+])
+def test_orari_de(testo, atteso):
+    assert num(testo) == atteso
 
 
 @pytest.mark.parametrize("testo, atteso", [
