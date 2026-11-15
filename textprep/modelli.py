@@ -78,6 +78,9 @@ class Opzioni:
     non_tagliare_dopo: frozenset[str] = frozenset()
     # Scelta capitolo per capitolo (chiave: `ordine` del capitolo): True = leggi, False = non leggere.
     sovrascrivi: dict[int, bool] = field(default_factory=dict)
+    # Lingua del testo (quella della voce scelta): "it" usa i passi italiani di sempre; le altre lingue usano il pacchetto
+    # incorporato (abbreviazioni, romani, numeri). Senza pacchetto: errore, mai le regole italiane al suo posto.
+    lingua: str = "it"
 
 
 @dataclass

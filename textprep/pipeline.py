@@ -13,6 +13,9 @@ from extractors.modelli import Book, Chapter
 from .base import in_paragrafi, normalizza_unicode
 from .md import md_a_testo
 from .abbreviazioni import espandi_abbreviazioni
+from .lingue import PacchettoLingua, carica_incorporato
+from .lingue.abbreviazioni import espandi_abbreviazioni_lingua
+from .lingue.numeri import espandi_numeri_lingua
 from .modelli import Opzioni, PreparedBook, PreparedChapter, Rapporto
 from .omoglifi import sostituisci_omoglifi
 from .numeri import espandi_numeri
@@ -32,7 +35,23 @@ def _decidi_se_leggere(c: Chapter, opzioni: Opzioni) -> tuple[bool, str]:
     return True, ""
 
 
-def _titolo_parlato(titolo: str, opzioni: Opzioni) -> str:
+def _pacchetto(opzioni: Opzioni) -> PacchettoLingua | None:
+    """Il pacchetto lingua per le opzioni; None per l'italiano (passi italiani). Lingua senza pacchetto: PacchettoLinguaError."""
+    return None if opzioni.lingua == "it" else carica_incorporato(opzioni.lingua)
+
+
+def _abbreviazioni_e_numeri(paragrafi: list[str], rapporto: Rapporto, opzioni: Opzioni,
+                            pacchetto: PacchettoLingua | None) -> list[str]:
+    """Abbreviazioni e numeri nella lingua delle opzioni. `romani_come` vale solo per l'italiano."""
+    d = opzioni.regole_disattive
+    if pacchetto is None:
+        paragrafi = espandi_abbreviazioni(paragrafi, rapporto, d)
+        return espandi_numeri(paragrafi, rapporto, d, opzioni.romani_come)
+    paragrafi = espandi_abbreviazioni_lingua(paragrafi, pacchetto, rapporto, d)
+    return espandi_numeri_lingua(paragrafi, pacchetto, rapporto, d)
+
+
+def _titolo_parlato(titolo: str, opzioni: Opzioni, pacchetto: PacchettoLingua | None = None) -> str:
     """Il titolo come si legge: passa dagli stessi passi del testo (abbreviazioni, numeri, punteggiatura) e, essendo
     da solo, prende il punto finale se manca. I conteggi si scartano: non fanno parte dei conti del testo."""
     r = Rapporto()
@@ -41,14 +60,14 @@ def _titolo_parlato(titolo: str, opzioni: Opzioni) -> str:
         return ""
     d = opzioni.regole_disattive
     t = sostituisci_omoglifi([t], r, d)[0]
-    parti = espandi_abbreviazioni([t], r, d)
-    parti = espandi_numeri(parti, r, d, opzioni.romani_come)
+    parti = _abbreviazioni_e_numeri([t], r, opzioni, pacchetto)
     parti = normalizza_punteggiatura(parti, r, d, opzioni.parentesi_come)
     return " ".join(parti)
 
 
 def prepara_capitolo(c: Chapter, opzioni: Opzioni | None = None) -> PreparedChapter:
     opzioni = opzioni or Opzioni()
+    pacchetto = _pacchetto(opzioni)
     rapporto = Rapporto()
     letto, motivo = _decidi_se_leggere(c, opzioni)
     paragrafi: list[str] = []
@@ -66,19 +85,19 @@ def prepara_capitolo(c: Chapter, opzioni: Opzioni | None = None) -> PreparedChap
             if not paragrafi:
                 letto, motivo = False, "Dopo le rimozioni non resta testo"
             else:
-                paragrafi = espandi_abbreviazioni(paragrafi, rapporto, opzioni.regole_disattive)
-                paragrafi = espandi_numeri(paragrafi, rapporto, opzioni.regole_disattive, opzioni.romani_come)
+                paragrafi = _abbreviazioni_e_numeri(paragrafi, rapporto, opzioni, pacchetto)
                 paragrafi = normalizza_punteggiatura(paragrafi, rapporto, opzioni.regole_disattive, opzioni.parentesi_come)
     return PreparedChapter(
         titolo=c.titolo, ordine=c.ordine, origine=c.origine, tipo=c.tipo, incerto=c.incerto, letto=letto,
         motivo_esclusione=motivo, paragrafi=paragrafi, rapporto=rapporto, car_originali=len(c.testo),
-        titolo_parlato=_titolo_parlato(c.titolo, opzioni) if letto else "",
+        titolo_parlato=_titolo_parlato(c.titolo, opzioni, pacchetto) if letto else "",
         spezzoni=spezza(paragrafi, opzioni.limite_spezzone, opzioni.non_tagliare_dopo, rapporto) if letto else [],
     )
 
 
 def prepara_libro(book: Book, opzioni: Opzioni | None = None) -> PreparedBook:
     opzioni = opzioni or Opzioni()
+    _pacchetto(opzioni)  # lingua senza pacchetto: errore subito, anche se il libro non ha capitoli
     capitoli = [prepara_capitolo(c, opzioni) for c in book.capitoli]
     avvisi = list(book.avvisi)
     esclusi = [c for c in capitoli if not c.letto]
