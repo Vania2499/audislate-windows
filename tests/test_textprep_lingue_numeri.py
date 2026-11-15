@@ -345,3 +345,90 @@ def test_romani_validazione(modifica):
     modifica(dati["romani"])
     with pytest.raises(PacchettoLinguaError):
         valida_pacchetto(dati)
+
+
+# --- L4d-2: espandi_numeri ---
+from textprep.lingue.numeri import espandi_numeri  # noqa: E402
+
+
+@pytest.mark.parametrize("entrata, atteso", [
+    ("It cost $12.99 today.", "It cost twelve dollars and ninety-nine cents today."),
+    ("Pay £5.", "Pay five pounds."),
+    ("Worth $1,500 or so", "Worth one thousand five hundred dollars or so"),
+    ("Worth $2.5 million", "Worth two point five million dollars"),
+    ("Worth $3 million.", "Worth three million dollars."),
+    ("At 3:05 sharp", "At three oh five sharp"),
+    ("At 13:45.", "At thirteen forty-five."),
+    ("Up 45% and 3.5%.", "Up forty-five percent and three point five percent."),
+    ("The 1st, 22nd and 4th.", "The first, twenty-second and fourth."),
+    ("In 1998 it ended.", "In nineteen ninety-eight it ended."),
+    ("Since 1905", "Since nineteen oh five"),
+    ("in March 1998", "in March nineteen ninety-eight"),
+    ("Pi is 3.14.", "Pi is three point one four."),
+    ("42 and 12,500", "forty-two and twelve thousand five hundred"),
+    ("He had 3 million.", "He had three million."),
+])
+def test_espandi_numeri_casi(entrata, atteso):
+    assert espandi_numeri(entrata, EN) == atteso
+
+
+@pytest.mark.parametrize("testo", [
+    "version 3.14.1", "call 555-12-34", "on 2020-01-15", "at 3:05 pm", "at 3:05 PM.", "at 10:30:15",
+    "model B2", "in 3D", "code 007", "on 12/05/1998", "1,5 and 12,5000",
+])
+def test_espandi_numeri_invariati(testo):
+    assert espandi_numeri(testo, EN) == testo
+
+
+def test_cinque_cifre_dopo_preposizione_non_e_un_anno():
+    assert espandi_numeri("in 19980", EN) == "in nineteen thousand nine hundred and eighty"
+
+
+def test_trattino_prima_del_numero_non_lo_blocca():
+    assert espandi_numeri("Catch-22", EN) == "Catch-twenty-two"
+
+
+def test_anno_senza_contesto_resta_cardinale():
+    assert espandi_numeri("1998", EN) == "one thousand nine hundred and ninety-eight"
+    assert "nineteen" not in espandi_numeri("about 1998 people", EN)
+
+
+def test_anno_con_contesto_ambiguo_e_letto_come_anno():  # limite noto
+    assert espandi_numeri("in 1500 cases", EN) == "in fifteen hundred cases"
+
+
+def test_numero_enorme_resta_invariato():
+    n = "9" * 40
+    assert espandi_numeri(f"x {n} y", EN) == f"x {n} y"
+    assert espandi_numeri("9" * 5000, EN) == "9" * 5000
+
+
+def test_frase_mista_e_una_sola_lettura():
+    t = "In 1998 he paid $5 for 3 books, a 20% rise at 9:30."
+    assert espandi_numeri(t, EN) == (
+        "In nineteen ninety-eight he paid five dollars for three books, a twenty percent rise at nine thirty.")
+
+
+def test_senza_tabelle_testo_invariato():
+    d = json.loads((CARTELLA_INCORPORATI / "en.json").read_text(encoding="utf-8"))
+    del d["numeri"]
+    assert espandi_numeri("42", valida_pacchetto(d)) == "42"
+
+
+def _en_con(modifica):
+    d = json.loads((CARTELLA_INCORPORATI / "en.json").read_text(encoding="utf-8"))
+    modifica(d)
+    return d
+
+
+@pytest.mark.parametrize("modifica", [
+    lambda d: d["numeri"]["ordinali"].update(suffissi=[]),
+    lambda d: d["numeri"]["ordinali"].update(suffissi=["s1"]),
+    lambda d: d["numeri"]["anni"].update(contesto={"dopo": ["in"]}),
+    lambda d: d["numeri"]["anni"].update(contesto={"dopo": [], "mesi": ["May"]}),
+    lambda d: d["numeri"]["anni"]["contesto"].update(extra=1),
+    lambda d: d["numeri"]["anni"].update(altro=1),
+])
+def test_validazione_campi_nuovi(modifica):
+    with pytest.raises(PacchettoLinguaError):
+        valida_pacchetto(_en_con(modifica))

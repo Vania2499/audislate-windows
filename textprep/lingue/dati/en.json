@@ -1,10 +1,11 @@
 {
   "schema": 1,
   "lingua": "en",
-  "versione": "0.1.0",
+  "versione": "0.2.0",
   "stato": "sperimentale",
   "revisione": {"madrelingua": false, "ascolto": false},
   "motori": {"kokoro": {"lang": "en-us"}, "piper": {"lang": "en"}},
+  "separatori": {"migliaia": [","], "decimali": "."},
   "abbreviazioni": [
     {"sigla": "Mr",   "tipo": "titolo", "davanti_nome": "Mister",    "sola": null},
     {"sigla": "Mrs",  "tipo": "titolo", "davanti_nome": "Missus",    "sola": null},
@@ -45,6 +46,7 @@
       "scale": ["thousand", "million", "billion", "trillion", "quadrillion"]
     },
     "ordinali": {
+      "suffissi": ["st", "nd", "rd", "th"],
       "ultima_parola": {
         "zero": "zeroth", "one": "first", "two": "second", "three": "third", "four": "fourth", "five": "fifth",
         "six": "sixth", "seven": "seventh", "eight": "eighth", "nine": "ninth", "ten": "tenth", "eleven": "eleventh",
@@ -56,7 +58,13 @@
         "trillion": "trillionth", "quadrillion": "quadrillionth"
       }
     },
-    "anni": {"oh": "oh"},
+    "anni": {
+      "oh": "oh",
+      "contesto": {
+        "dopo": ["in", "since", "until", "till", "during", "before", "after", "circa"],
+        "mesi": ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+      }
+    },
     "decimali": {"punto": "point"},
     "percento": {"parola": "percent"},
     "valute": {

@@ -157,7 +157,11 @@ def _valida_cardinali(c: Any, campo: str) -> None:
 
 def _valida_ordinali(o: Any, campo: str, cardinali: Any) -> None:
     o = _dizionario(o, campo)
-    _solo_chiavi(o, {"ultima_parola"}, campo)
+    _solo_chiavi(o, {"ultima_parola", "suffissi"}, campo)
+    if "suffissi" in o:
+        _elenco_di_testi(o["suffissi"], f"{campo}.suffissi")
+        if not o["suffissi"] or not all(x.isalpha() for x in o["suffissi"]):
+            raise _errore(f"{campo}.suffissi", "deve essere un elenco non vuoto di parole")
     mappa = _dizionario(o.get("ultima_parola"), f"{campo}.ultima_parola")
     for k, v in mappa.items():
         _stringa(v, f"{campo}.ultima_parola.{k}")
@@ -172,6 +176,19 @@ def _valida_parole(valore: Any, campo: str, chiave: str) -> None:
     v = _dizionario(valore, campo)
     _solo_chiavi(v, {chiave}, campo)
     _stringa(v.get(chiave), f"{campo}.{chiave}")
+
+
+def _valida_anni(a: Any, campo: str) -> None:
+    a = _dizionario(a, campo)
+    _solo_chiavi(a, {"oh", "contesto"}, campo)
+    _stringa(a.get("oh"), f"{campo}.oh")
+    if "contesto" in a:
+        c = _dizionario(a["contesto"], f"{campo}.contesto")
+        _solo_chiavi(c, {"dopo", "mesi"}, f"{campo}.contesto")
+        for k in ("dopo", "mesi"):
+            _elenco_di_testi(c.get(k), f"{campo}.contesto.{k}")
+            if not c[k] or not all(x.isalpha() for x in c[k]):
+                raise _errore(f"{campo}.contesto.{k}", "deve essere un elenco non vuoto di parole")
 
 
 def _valida_valute(v: Any, campo: str) -> None:
@@ -275,7 +292,9 @@ def valida_pacchetto(dati: Any) -> PacchettoLingua:
         _valida_cardinali(numeri["cardinali"], "numeri.cardinali")
     if "ordinali" in numeri:
         _valida_ordinali(numeri["ordinali"], "numeri.ordinali", numeri.get("cardinali"))
-    for blocco, chiave in (("anni", "oh"), ("decimali", "punto"), ("percento", "parola")):
+    if "anni" in numeri:
+        _valida_anni(numeri["anni"], "numeri.anni")
+    for blocco, chiave in (("decimali", "punto"), ("percento", "parola")):
         if blocco in numeri:
             _valida_parole(numeri[blocco], f"numeri.{blocco}", chiave)
     if "valute" in numeri:

@@ -136,4 +136,4 @@ def test_punti_interni_solo_in_fissa():
 
 
 def test_pacchetto_en_non_mutato():
-    assert copy.deepcopy(EN.abbreviazioni) == EN.abbreviazioni and EN.versione == "0.1.0"
+    assert copy.deepcopy(EN.abbreviazioni) == EN.abbreviazioni and EN.versione == "0.2.0"

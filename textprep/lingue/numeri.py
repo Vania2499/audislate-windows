@@ -236,3 +236,84 @@ def espandi_romani(testo: str, pacchetto: PacchettoLingua) -> str:
         return m[1] + m[2] + lettere
 
     return rx.sub(cambia, testo)
+
+
+def _compila_numeri(pacchetto: PacchettoLingua) -> tuple[re.Pattern, str, frozenset]:
+    n = pacchetto.numeri
+    dec = pacchetto.separatori.get("decimali", ".")
+    migl = {s for s in pacchetto.separatori.get("migliaia", []) if len(s) == 1 and not s.isspace() and s != dec}
+    cls = "".join(re.escape(c) for c in {dec, *migl})
+    mig_cls = "".join(re.escape(c) for c in migl)
+    num = rf"\d{{1,3}}(?:[{mig_cls}]\d{{3}})+|\d+" if migl else r"\d+"
+    dec_rx = re.escape(dec)
+    lim = rf"(?<![\w/:])(?<!\d[{cls}])"
+    fine = rf"(?!\w|[/:]|[{cls}]\d)"
+    scale = "|".join(re.escape(s) for s in n["cardinali"]["scale"])
+    alt: list[str] = []
+    simboli = n.get("valute", {}).get("simboli", {})
+    if simboli:
+        sim = "".join(re.escape(s) for s in simboli)
+        alt.append(rf"(?P<vs>[{sim}])(?P<vn>{num}(?:{dec_rx}\d+)?)(?:(?P<vsc>\s+(?:{scale}))\b|{fine})")
+    alt.append(rf"{lim}(?P<tl>\d+(?:-\d+){{2,}})(?!\w)")
+    if "orari" in n:
+        alt.append(rf"{lim}(?P<oh>[01]?\d|2[0-3]):(?P<om>[0-5]\d)(?!\d|:|\s?[AaPp]\.?[Mm]\b)")
+    if "percento" in n:
+        alt.append(rf"{lim}(?P<pc>\d+(?:{dec_rx}\d+)?)\s?%")
+    suffissi = n.get("ordinali", {}).get("suffissi")
+    if suffissi:
+        alt.append(rf"{lim}(?P<on>\d+)(?i:{'|'.join(re.escape(s) for s in suffissi)})(?!\w)")
+    ctx = n.get("anni", {}).get("contesto")
+    if ctx:
+        prep = "|".join(re.escape(w) for w in ctx["dopo"])
+        mesi = "|".join(re.escape(w) for w in ctx["mesi"])
+        alt.append(rf"(?P<cx>(?i:\b(?:{prep})\b)\s+|\b(?:{mesi})\s+)(?P<an>1\d{{3}}|20\d{{2}}){fine}(?!%)")
+    if "decimali" in n:
+        alt.append(rf"{lim}(?P<dc>\d+{dec_rx}\d+){fine}")
+    alt.append(rf"{lim}(?P<cd>{num}){fine}")
+    return re.compile("|".join(alt)), dec, frozenset(migl)
+
+
+def espandi_numeri(testo: str, pacchetto: PacchettoLingua) -> str:
+    """Scrive in lettere i numeri del testo in una sola passata (ogni numero è letto una volta sola).
+
+    Ordine: valute, sequenze con trattini (telefoni, date: invariate), orari (senza AM/PM: invariati), percento, ordinali
+    con suffisso, anni (solo 1000-2099 dopo una preposizione o un mese del pacchetto), decimali, cardinali. Un numero
+    che non si può leggere (troppo grande, formato dubbio) resta com'è: il testo non si perde mai.
+    """
+    if "cardinali" not in pacchetto.numeri:
+        return testo
+    rx, dec, migl = _compila_numeri(pacchetto)
+    valute = pacchetto.numeri.get("valute", {}).get("simboli", {})
+
+    def pulito(s: str) -> str:
+        return "".join("." if c == dec else c for c in s if c not in migl)
+
+    def cambia(m: re.Match) -> str:
+        g = m.groupdict()
+        try:
+            if g.get("vs"):
+                voce = valute[g["vs"]]
+                numero = pulito(g.get("vn"))
+                if g.get("vsc"):
+                    return f"{decimale(numero, pacchetto)} {g['vsc'].strip()} {voce['p']}"
+                return importo(numero, g.get("vs"), pacchetto)
+            if g.get("tl"):
+                return g.get("tl")
+            if g.get("oh"):
+                return orario(int(g.get("oh")), int(g.get("om")), pacchetto)
+            if g.get("pc"):
+                return percento(pulito(g.get("pc")), pacchetto)
+            if g.get("on"):
+                return ordinale(int(g.get("on")), pacchetto)
+            if g.get("an"):
+                return g.get("cx") + anno(int(g.get("an")), pacchetto)
+            if g.get("dc"):
+                return decimale(pulito(g.get("dc")), pacchetto)
+            cifre = pulito(g.get("cd"))
+            if len(cifre) > 1 and cifre[0] == "0":
+                return m.group()
+            return cardinale_di_pacchetto(int(cifre), pacchetto)
+        except ValueError:  # include NumeroNonSupportatoError e interi troppo lunghi
+            return m.group()
+
+    return rx.sub(cambia, testo)
