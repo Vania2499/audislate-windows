@@ -338,8 +338,11 @@ def espandi_romani(testo: str, pacchetto: PacchettoLingua, rapporto: Rapporto | 
 def _compila_numeri(pacchetto: PacchettoLingua) -> tuple[re.Pattern, str, frozenset]:
     n = pacchetto.numeri
     dec = pacchetto.separatori.get("decimali", ".")
-    migl = {s for s in pacchetto.separatori.get("migliaia", []) if len(s) == 1 and not s.isspace() and s != dec}
-    cls = "".join(re.escape(c) for c in {dec, *migl})
+    singoli = {s for s in pacchetto.separatori.get("migliaia", []) if len(s) == 1 and s != dec}
+    migl = singoli  # tutti i separatori delle migliaia (anche gli spazi): si tolgono per leggere il numero
+    visibili = {s for s in singoli if not s.isspace()}
+    # Punto e virgola proteggono sempre un numero dal taglio («1.234» in fr/es non diventa «un.due…»); gli spazi no.
+    cls = "".join(re.escape(c) for c in {dec, ",", ".", *visibili})
     mig_cls = "".join(re.escape(c) for c in migl)
     num = rf"\d{{1,3}}(?:[{mig_cls}]\d{{3}})+|\d+" if migl else r"\d+"
     dec_rx = re.escape(dec)

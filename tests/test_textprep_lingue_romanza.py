@@ -2,41 +2,19 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Fase L5a: cardinali della famiglia «romanza» (fr, es) dalle tabelle; num2words è solo l'oracolo.
 
-Le tabelle sono qui perché i pacchetti `fr` ed `es` arrivano con L5b e L5d; poi si spostano nei JSON.
+Le tabelle sono quelle dei pacchetti incorporati `fr` ed `es` (spostate dal test con L5b).
 """
 import copy
 import random
 
 import pytest
 
-from textprep.lingue import PacchettoLinguaError
+from textprep.lingue import PacchettoLinguaError, carica_incorporato
 from textprep.lingue.numeri import NumeroNonSupportatoError, cardinale
 from textprep.lingue.validazione import _valida_cardinali
 
-FR = {
-    "famiglia": "romanza", "meno": "moins",
-    "unita": ["zéro", "un", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf", "dix", "onze", "douze", "treize",
-              "quatorze", "quinze", "seize", "dix-sept", "dix-huit", "dix-neuf"],
-    "decine": ["vingt", "trente", "quarante", "cinquante", "soixante", "soixante", "quatre-vingt", "quatre-vingt"],
-    "legame_decine": "-", "vigesimale": True, "et": "et", "plurale_ottanta": "quatre-vingts",
-    "cento": "cent", "cento_plurale": "cents",
-    "scale": [{"e": 3, "s": "mille", "uno_omesso": True}, {"e": 6, "s": "million", "p": "millions"},
-              {"e": 9, "s": "milliard", "p": "milliards"}, {"e": 12, "s": "billion", "p": "billions"}],
-}
-ES = {
-    "famiglia": "romanza", "meno": "menos",
-    "unita": ["cero", "uno", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve", "diez", "once", "doce", "trece",
-              "catorce", "quince", "dieciséis", "diecisiete", "dieciocho", "diecinueve", "veinte", "veintiuno", "veintidós",
-              "veintitrés", "veinticuatro", "veinticinco", "veintiséis", "veintisiete", "veintiocho", "veintinueve"],
-    "decine": ["veinte", "treinta", "cuarenta", "cincuenta", "sesenta", "setenta", "ochenta", "noventa"],
-    "legame_decine": " y ",
-    "centinaia": ["ciento", "doscientos", "trescientos", "cuatrocientos", "quinientos", "seiscientos", "setecientos",
-                  "ochocientos", "novecientos"],
-    "cento_esatto": "cien",
-    "apocope": {"uno": "un", "veintiuno": "veintiún"},
-    "scale": [{"e": 3, "s": "mil", "uno_omesso": True}, {"e": 6, "s": "millón", "p": "millones"},
-              {"e": 12, "s": "billón", "p": "billones"}, {"e": 18, "s": "trillón", "p": "trillones"}],
-}
+FR = carica_incorporato("fr").numeri["cardinali"]
+ES = carica_incorporato("es").numeri["cardinali"]
 
 
 def test_tabelle_valide():

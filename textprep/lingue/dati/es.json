@@ -1,0 +1,65 @@
+{
+  "schema": 1,
+  "lingua": "es",
+  "versione": "0.1.0",
+  "stato": "sperimentale",
+  "revisione": {"madrelingua": false, "ascolto": false},
+  "motori": {"kokoro": {"lang": "es"}, "piper": {"lang": "es"}},
+  "separatori": {"migliaia": [".", " ", " "], "decimali": ","},
+  "abbreviazioni": [
+    {"sigla": "Sr",    "tipo": "titolo", "davanti_nome": "señor",     "sola": null},
+    {"sigla": "Sra",   "tipo": "titolo", "davanti_nome": "señora",    "sola": null},
+    {"sigla": "Srta",  "tipo": "titolo", "davanti_nome": "señorita",  "sola": null},
+    {"sigla": "Dña",   "tipo": "titolo", "davanti_nome": "doña",      "sola": null},
+    {"sigla": "Dr",    "tipo": "titolo", "davanti_nome": "doctor",    "sola": "doctor"},
+    {"sigla": "Dra",   "tipo": "titolo", "davanti_nome": "doctora",   "sola": "doctora"},
+    {"sigla": "Prof",  "tipo": "titolo", "davanti_nome": "profesor",  "sola": "profesor"},
+    {"sigla": "Profa", "tipo": "titolo", "davanti_nome": "profesora", "sola": "profesora"},
+    {"sigla": "Sto",   "tipo": "titolo", "davanti_nome": "santo",     "sola": null},
+    {"sigla": "Sta",   "tipo": "titolo", "davanti_nome": "santa",     "sola": null},
+    {"sigla": "Ud",    "tipo": "fissa", "espansione": "usted"},
+    {"sigla": "Uds",   "tipo": "fissa", "espansione": "ustedes"},
+    {"sigla": "etc",   "tipo": "chiude_frase", "espansione": "etcétera"},
+    {"sigla": "p.ej",  "tipo": "fissa", "espansione": "por ejemplo"},
+    {"sigla": "cf",    "tipo": "fissa", "espansione": "véase"},
+    {"sigla": "p",     "tipo": "riferimento", "indizio": "numero", "espansione": "página",
+     "plurale": {"sigla": "pp", "espansione": "páginas"}},
+    {"sigla": "pág",   "tipo": "riferimento", "indizio": "numero", "espansione": "página",
+     "plurale": {"sigla": "págs", "espansione": "páginas"}},
+    {"sigla": "cap",   "tipo": "riferimento", "indizio": "numero_o_romano", "espansione": "capítulo",
+     "plurale": {"sigla": "caps", "espansione": "capítulos"}},
+    {"sigla": "fig",   "tipo": "riferimento", "indizio": "numero", "espansione": "figura",
+     "plurale": {"sigla": "figs", "espansione": "figuras"}},
+    {"sigla": "vol",   "tipo": "riferimento", "indizio": "numero_o_romano", "espansione": "volumen",
+     "plurale": {"sigla": "vols", "espansione": "volúmenes"}},
+    {"sigla": "núm",   "tipo": "riferimento", "indizio": "numero", "espansione": "número",
+     "plurale": {"sigla": "núms", "espansione": "números"}},
+    {"sigla": "art",   "tipo": "riferimento", "indizio": "numero", "espansione": "artículo",
+     "plurale": {"sigla": "arts", "espansione": "artículos"}}
+  ],
+  "numeri": {
+    "cardinali": {
+      "famiglia": "romanza",
+      "meno": "menos",
+      "unita": ["cero", "uno", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve", "diez", "once", "doce", "trece",
+                "catorce", "quince", "dieciséis", "diecisiete", "dieciocho", "diecinueve", "veinte", "veintiuno", "veintidós",
+                "veintitrés", "veinticuatro", "veinticinco", "veintiséis", "veintisiete", "veintiocho", "veintinueve"],
+      "decine": ["veinte", "treinta", "cuarenta", "cincuenta", "sesenta", "setenta", "ochenta", "noventa"],
+      "legame_decine": " y ",
+      "centinaia": ["ciento", "doscientos", "trescientos", "cuatrocientos", "quinientos", "seiscientos", "setecientos",
+                    "ochocientos", "novecientos"],
+      "cento_esatto": "cien",
+      "apocope": {"uno": "un", "veintiuno": "veintiún"},
+      "scale": [
+        {"e": 3,  "s": "mil", "uno_omesso": true},
+        {"e": 6,  "s": "millón",  "p": "millones"},
+        {"e": 12, "s": "billón",  "p": "billones"},
+        {"e": 18, "s": "trillón", "p": "trillones"}
+      ]
+    }
+  },
+  "romani": {
+    "dopo": ["Capítulo", "Parte", "Libro", "Tomo", "Acto", "Escena", "Volumen", "Sección", "Canto"],
+    "come": "cardinale"
+  }
+}

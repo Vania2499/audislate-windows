@@ -1,0 +1,55 @@
+{
+  "schema": 1,
+  "lingua": "fr",
+  "versione": "0.1.0",
+  "stato": "sperimentale",
+  "revisione": {"madrelingua": false, "ascolto": false},
+  "motori": {"kokoro": {"lang": "fr"}, "piper": {"lang": "fr"}},
+  "separatori": {"migliaia": [" ", " ", " "], "decimali": ","},
+  "abbreviazioni": [
+    {"sigla": "M",    "tipo": "titolo", "davanti_nome": "monsieur",    "sola": null},
+    {"sigla": "MM",   "tipo": "titolo", "davanti_nome": "messieurs",   "sola": null, "maiuscole": true},
+    {"sigla": "Mme",  "tipo": "titolo", "davanti_nome": "madame",      "sola": null},
+    {"sigla": "Mlle", "tipo": "titolo", "davanti_nome": "mademoiselle", "sola": null},
+    {"sigla": "Dr",   "tipo": "titolo", "davanti_nome": "docteur",     "sola": "docteur"},
+    {"sigla": "Pr",   "tipo": "titolo", "davanti_nome": "professeur",  "sola": "professeur"},
+    {"sigla": "St",   "tipo": "titolo", "davanti_nome": "saint",       "sola": null},
+    {"sigla": "Ste",  "tipo": "titolo", "davanti_nome": "sainte",      "sola": null},
+    {"sigla": "etc",  "tipo": "chiude_frase", "espansione": "et cetera"},
+    {"sigla": "cf",   "tipo": "fissa", "espansione": "voir"},
+    {"sigla": "ibid", "tipo": "fissa", "espansione": "ibidem"},
+    {"sigla": "p",    "tipo": "riferimento", "indizio": "numero", "espansione": "page",
+     "plurale": {"sigla": "pp", "espansione": "pages"}},
+    {"sigla": "chap", "tipo": "riferimento", "indizio": "numero_o_romano", "espansione": "chapitre"},
+    {"sigla": "fig",  "tipo": "riferimento", "indizio": "numero", "espansione": "figure",
+     "plurale": {"sigla": "figs", "espansione": "figures"}},
+    {"sigla": "vol",  "tipo": "riferimento", "indizio": "numero_o_romano", "espansione": "volume"},
+    {"sigla": "art",  "tipo": "riferimento", "indizio": "numero", "espansione": "article",
+     "plurale": {"sigla": "arts", "espansione": "articles"}}
+  ],
+  "numeri": {
+    "cardinali": {
+      "famiglia": "romanza",
+      "meno": "moins",
+      "unita": ["zéro", "un", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf", "dix", "onze", "douze", "treize",
+                "quatorze", "quinze", "seize", "dix-sept", "dix-huit", "dix-neuf"],
+      "decine": ["vingt", "trente", "quarante", "cinquante", "soixante", "soixante", "quatre-vingt", "quatre-vingt"],
+      "legame_decine": "-",
+      "vigesimale": true,
+      "et": "et",
+      "plurale_ottanta": "quatre-vingts",
+      "cento": "cent",
+      "cento_plurale": "cents",
+      "scale": [
+        {"e": 3,  "s": "mille",   "uno_omesso": true},
+        {"e": 6,  "s": "million", "p": "millions"},
+        {"e": 9,  "s": "milliard", "p": "milliards"},
+        {"e": 12, "s": "billion", "p": "billions"}
+      ]
+    }
+  },
+  "romani": {
+    "dopo": ["Chapitre", "Partie", "Livre", "Tome", "Acte", "Scène", "Volume", "Section", "Chant"],
+    "come": "cardinale"
+  }
+}
