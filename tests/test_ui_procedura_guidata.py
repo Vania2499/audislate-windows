@@ -330,3 +330,23 @@ def test_voci_altre_lingue_e_avviso_sperimentale(app, tmp_path, modelli):
     g.voci["kokoro_af_heart"].click()
     assert g.avviso_lingua.isHidden()
     assert g.voce_scelta() == "kokoro_af_heart"
+
+
+def test_doppio_clic_sul_capitolo_apre_il_testo_e_aggiorna_la_quota(app, tmp_path, modelli, documento, monkeypatch):
+    import ui.procedura_guidata as modulo
+    g, pr, _ = guidata(tmp_path, modelli)
+    porta_al_passo_3(g, documento)
+    chiamate = []
+    quote = []
+    monkeypatch.setattr(g, "_aggiorna_quota", lambda: quote.append(1))
+    monkeypatch.setattr(modulo, "apri_testo_capitolo", lambda c, o, parent: chiamate.append((c, o)) or "Non si legge.")
+    g._apri_testo(g.elenco.item(0))
+    assert chiamate == [(pr.cartella, g.selezionati()[0])]
+    assert g.errore.text() == "Non si legge." and not quote  # errore: nessun ricalcolo
+
+    class Salvato:
+        salvato = True
+
+    monkeypatch.setattr(modulo, "apri_testo_capitolo", lambda c, o, parent: Salvato())
+    g._apri_testo(g.elenco.item(0))
+    assert quote == [1]

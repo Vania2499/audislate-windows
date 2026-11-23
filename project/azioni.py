@@ -11,6 +11,7 @@ I messaggi sono in italiano e non contengono testo del libro né percorsi (delle
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import sqlite3
 import subprocess
@@ -28,10 +29,11 @@ from engines.modelli import lingua_della_voce
 from textprep import prepara_libro
 from textprep.lingue.validazione import PacchettoLinguaError
 from textprep.modelli import Opzioni
+from textprep.spezzoni import spezza
 
 from .blocco import NOME_FILE as NOME_BLOCCO, occupato
 from .compressione import (EsitoM4b, OpzioniCompressione, OpzioniM4b, comprimi_libro, crea_m4b_libro, nome_sicuro)
-from .condivisione import EsitoEsportazione, esporta_zip
+from .condivisione import EsitoEsportazione, esporta_zip, leggi_testo_capitolo
 from .db import FILE_STATO, Configurazione, Progetto, cartella_progetti
 from .registro import registro
 from .errori import (CompressioneObsoleta, ErroreProgetto, EsportazioneAnnullata, ImportazioneAnnullata, LibroIncompleto)
@@ -315,6 +317,43 @@ def elimina_libro(cartella: str | Path, *, radice: str | Path | None = None) -> 
         raise ErroreProgetto("Non riesco a eliminare tutti i file del libro: forse sono aperti in un altro programma. "
                              "Chiudili e riprova.") from None
     registro().info("Libro eliminato")
+
+
+@dataclass(frozen=True)
+class TestoCapitolo:
+    titolo: str
+    testo: str  # paragrafi separati da una riga vuota (come nello zip per l'Android)
+    modificabile: bool
+    motivo: str = ""  # perché è in sola lettura (vuoto se modificabile)
+
+
+def leggi_capitolo_azione(cartella: str | Path, ordine: int) -> TestoCapitolo:
+    """Il testo letto di un capitolo, per mostrarlo. Modificabile solo se il capitolo è «da fare» o «in errore» e nessuna
+    conversione tiene il libro. Gli errori sono in italiano e senza testo del libro."""
+    with Progetto.apri(cartella) as p:
+        cap = p.capitolo(ordine)
+        if cap.stato == "escluso":
+            return TestoCapitolo(cap.titolo, "", False, "Questo capitolo non ha testo da leggere.")
+        testo = leggi_testo_capitolo(p, ordine)
+    if occupato(Path(cartella) / NOME_BLOCCO):
+        return TestoCapitolo(cap.titolo, testo, False, "C'è una conversione in corso: il testo non si può modificare ora.")
+    if cap.stato not in ("da_fare", "errore"):
+        return TestoCapitolo(cap.titolo, testo, False, "Il capitolo è già convertito: il testo è solo da leggere.")
+    return TestoCapitolo(cap.titolo, testo, True)
+
+
+def salva_testo_capitolo_azione(cartella: str | Path, ordine: int, testo: str) -> int:
+    """Salva il testo modificato: i paragrafi (righe vuote) si rispezzano come alla creazione del libro. Restituisce il numero
+    di spezzoni. Rifiuta se una conversione è in corso o se il capitolo è già convertito."""
+    if occupato(Path(cartella) / NOME_BLOCCO):
+        raise ErroreProgetto("C'è una conversione in corso: il testo non si può modificare ora.")
+    paragrafi = [" ".join(r.split()) for r in re.split(r"\n\s*\n", testo)]
+    paragrafi = [r for r in paragrafi if r]
+    spezzoni = spezza(paragrafi, Opzioni().limite_spezzone)
+    with Progetto.apri(cartella) as p:
+        p.sostituisci_testo_capitolo(ordine, spezzoni)
+    registro().info("Testo di un capitolo modificato (%d spezzoni)", len(spezzoni))
+    return len(spezzoni)
 
 
 def _lancia(comando: list[str]) -> None:

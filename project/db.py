@@ -184,6 +184,15 @@ _AZZERA_SPEZZONE = "file = NULL, durata_s = NULL, impronta = NULL, lavoro_s = NU
 _AZZERA_CAPITOLO = "file = NULL, durata_s = NULL, lavoro_s = NULL"
 
 
+def _pausa(ruolo: str, fine_paragrafo: bool, ultimo: bool) -> float:
+    """Pausa dopo uno spezzone: nessuna all'ultimo del capitolo, poi per titolo, fine paragrafo o spezzone interno."""
+    if ultimo:
+        return 0.0
+    if ruolo == "titolo":
+        return PAUSA_TITOLO_S
+    return PAUSA_PARAGRAFO_S if fine_paragrafo else PAUSA_SPEZZONE_S
+
+
 @dataclass(frozen=True)
 class Configurazione:
     """Ciò che cambia l'audio e quindi deve restare uguale per riprendere (la voce decide anche il motore)."""
@@ -485,12 +494,7 @@ class Progetto:
             "VALUES (?, ?, 'da_fare', ?, ?, ?)", (c.ordine, c.titolo, len(elementi), sum(len(e[1]) for e in elementi), t))
         ultimo = len(elementi) - 1
         for indice, (ruolo, testo, paragrafo, fine) in enumerate(elementi):
-            if indice == ultimo:
-                pausa = 0.0
-            elif ruolo == "titolo":
-                pausa = PAUSA_TITOLO_S
-            else:
-                pausa = PAUSA_PARAGRAFO_S if fine else PAUSA_SPEZZONE_S
+            pausa = _pausa(ruolo, fine, indice == ultimo)
             self._con.execute(
                 "INSERT INTO spezzone (capitolo, indice, ruolo, testo, paragrafo, fine_paragrafo, pausa_dopo_s) "
                 "VALUES (?, ?, ?, ?, ?, ?, ?)", (c.ordine, indice, ruolo, testo, paragrafo, int(fine), pausa))
@@ -719,6 +723,39 @@ class Progetto:
             self.percorso(f"spezzoni/cap_{ordine:04d}").rmdir()
         except OSError:
             pass  # cartella non vuota o già assente: niente da fare
+
+    def sostituisci_testo_capitolo(self, ordine: int, spezzoni: list) -> None:
+        """Sostituisce il testo letto di un capitolo ancora da fare (o in errore) con nuovi spezzoni (`textprep.modelli.Spezzone`).
+        Il titolo parlato, se c'è, resta com'è. Cancella l'audio parziale e rinumera gli spezzoni; aggiorna i totali.
+        Completati, esclusi e in corso non si toccano (StatoNonValido); un testo vuoto è un errore."""
+        spezzoni = [s for s in spezzoni if s.testo.strip()]
+        if not spezzoni:
+            raise StatoNonValido("Il testo del capitolo non può essere vuoto: per saltarlo, togli la spunta.")
+        with self._scrittura() as con:
+            cap = self.capitolo(ordine)
+            if cap.stato not in ("da_fare", "errore"):
+                raise StatoNonValido(f"Il capitolo {ordine} è «{cap.stato}»: il testo si modifica solo se è da fare.")
+            file = [r[0] for r in con.execute(
+                "SELECT file FROM spezzone WHERE capitolo = ? AND file IS NOT NULL", (ordine,))]
+            titolo = con.execute("SELECT testo FROM spezzone WHERE capitolo = ? AND ruolo = 'titolo'", (ordine,)).fetchone()
+            elementi = ([("titolo", titolo[0], -1, False)] if titolo else [])
+            elementi += [("testo", s.testo, s.paragrafo, s.fine_paragrafo) for s in spezzoni]
+            con.execute("DELETE FROM spezzone WHERE capitolo = ?", (ordine,))
+            ultimo = len(elementi) - 1
+            for indice, (ruolo, testo, paragrafo, fine) in enumerate(elementi):
+                con.execute(
+                    "INSERT INTO spezzone (capitolo, indice, ruolo, testo, paragrafo, fine_paragrafo, pausa_dopo_s) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                    (ordine, indice, ruolo, testo, paragrafo, int(fine), _pausa(ruolo, fine, indice == ultimo)))
+            con.execute("UPDATE capitolo SET stato = 'da_fare', errore = '', spezzoni_totali = ?, caratteri_totali = ?, "
+                        f"{_AZZERA_CAPITOLO}, aggiornato_il = ? WHERE ordine = ?",
+                        (len(elementi), sum(len(e[1]) for e in elementi), self._ora(), ordine))
+        for f in file:
+            self.percorso(f).unlink(missing_ok=True)
+        try:
+            self.percorso(f"spezzoni/cap_{ordine:04d}").rmdir()
+        except OSError:
+            pass
 
     def verifica_coerenza(self) -> list[int]:
         """Da chiamare all'apertura: un capitolo «completato» il cui file non c'è più torna a da_fare (si rifà); uno

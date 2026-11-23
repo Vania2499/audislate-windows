@@ -21,6 +21,7 @@ from project.procedura import Procedura
 from . import tema, testi
 from .icona import icona_pulsante
 from .converti import PaginaConverti
+from .testo_capitolo import apri_testo_capitolo
 
 RUOLO_ORDINE = Qt.UserRole
 
@@ -158,7 +159,7 @@ class ProceduraGuidata(QWidget):
         p3 = _riquadro()
         l3 = QVBoxLayout(p3)
         l3.setContentsMargins(18, 16, 18, 16)
-        nota = QLabel(testi.PASSO_CAPITOLI_NOTA)
+        nota = QLabel(testi.PASSO_CAPITOLI_NOTA + " " + testi.TESTO_CAPITOLO_SUGGERIMENTO)
         nota.setWordWrap(True)
         l3.addWidget(nota)
         riga_sel = QHBoxLayout()
@@ -202,6 +203,7 @@ class ProceduraGuidata(QWidget):
         self.tutti.clicked.connect(lambda: self._imposta_caselle(Qt.Checked))
         self.nessuno.clicked.connect(lambda: self._imposta_caselle(Qt.Unchecked))
         self.elenco.itemChanged.connect(lambda _: self._aggiorna_quota())
+        self.elenco.itemDoubleClicked.connect(self._apri_testo)
         self.indietro.clicked.connect(self._indietro)
         self.avanti.clicked.connect(self._avanti)
         self.gruppo_voci.buttonClicked.connect(lambda _: self._invalida_progetto())
@@ -442,6 +444,16 @@ class ProceduraGuidata(QWidget):
     def selezionati(self) -> list[int]:
         return [self.elenco.item(i).data(RUOLO_ORDINE) for i in range(self.elenco.count())
                 if self.elenco.item(i).checkState() == Qt.Checked]
+
+    def _apri_testo(self, voce: QListWidgetItem) -> None:
+        """Doppio clic su un capitolo: ne mostra il testo (modificabile: la conversione non è ancora partita)."""
+        if self.procedura.cartella is None:
+            return
+        esito = apri_testo_capitolo(self.procedura.cartella, voce.data(RUOLO_ORDINE), self)
+        if isinstance(esito, str):
+            self._mostra_errore(esito)
+        elif esito.salvato:
+            self._aggiorna_quota()  # i caratteri sono cambiati
 
     def _aggiorna_quota(self) -> None:
         """Solo con una voce Google: caratteri dei capitoli scelti contro la quota gratuita residua. Non blocca."""

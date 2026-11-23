@@ -126,6 +126,14 @@ PASSO_CAPITOLI_NOTA = "Scegli i capitoli da convertire. A fine lavoro i file ven
 
 # Dettaglio: avvio
 DETTAGLIO_RIPRENDI = "Riprendi"
+TESTO_CAPITOLO_SUGGERIMENTO = "Doppio clic su un capitolo per leggerne o correggerne il testo."
+TESTO_CAPITOLO_SALVA = "Salva"
+TESTO_CAPITOLO_ANNULLA = "Annulla"
+TESTO_CAPITOLO_CHIUDI = "Chiudi"
+TESTO_CAPITOLO_CARATTERI = "{caratteri} caratteri"
+TESTO_CAPITOLO_NOTA = "Una riga vuota separa i paragrafi."
+TESTO_CAPITOLO_ILLEGGIBILE = "Non riesco a leggere il testo di questo capitolo."
+TESTO_CAPITOLO_NON_SALVATO = "Il testo non è stato salvato."
 
 # Libreria (7b)
 LIBRERIA_VUOTA = "Trascina qui libri o audio."

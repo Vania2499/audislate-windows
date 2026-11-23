@@ -1,0 +1,110 @@
+# Audislate - Copyright (C) 2026 Vania2499 <172030025+Vania2499@users.noreply.github.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Lettura e modifica del testo di un capitolo (project/azioni.py e Progetto.sostituisci_testo_capitolo)."""
+import pytest
+
+from project import Configurazione, Progetto
+from project.azioni import leggi_capitolo_azione, salva_testo_capitolo_azione
+from project.blocco import NOME_FILE, Blocco
+from project.condivisione import leggi_testo_capitolo
+from project.errori import ErroreProgetto, StatoNonValido
+from test_project_db import libro_preparato
+
+
+@pytest.fixture
+def cartella(tmp_path):
+    Progetto.crea(tmp_path / "a", libro_preparato(), Configurazione("kokoro_if_sara")).chiudi()
+    return tmp_path / "a"
+
+
+def _ordine_da_fare(cartella):
+    with Progetto.apri(cartella) as p:
+        return [c.ordine for c in p.capitoli() if c.stato == "da_fare"][0]
+
+
+def test_legge_il_testo_e_dice_che_e_modificabile(cartella):
+    o = _ordine_da_fare(cartella)
+    t = leggi_capitolo_azione(cartella, o)
+    with Progetto.apri(cartella) as p:
+        assert t.testo == leggi_testo_capitolo(p, o) and t.testo
+    assert t.modificabile and t.motivo == ""
+
+
+def test_capitolo_escluso_e_in_sola_lettura(cartella):
+    with Progetto.apri(cartella) as p:
+        o = [c.ordine for c in p.capitoli() if c.stato == "escluso"][0]
+    t = leggi_capitolo_azione(cartella, o)
+    assert not t.modificabile and t.motivo and t.testo == ""
+
+
+def test_capitolo_completato_e_in_sola_lettura_e_non_si_salva(cartella):
+    o = _ordine_da_fare(cartella)
+    with Progetto.apri(cartella) as p:
+        prima = leggi_testo_capitolo(p, o)
+        p._con.execute("UPDATE capitolo SET stato = 'completato' WHERE ordine = ?", (o,))
+    t = leggi_capitolo_azione(cartella, o)
+    assert not t.modificabile and t.testo == prima
+    with pytest.raises(StatoNonValido):
+        salva_testo_capitolo_azione(cartella, o, "Altro testo.")
+    with Progetto.apri(cartella) as p:
+        assert leggi_testo_capitolo(p, o) == prima
+
+
+def test_salva_sostituisce_testo_e_aggiorna_i_totali(cartella):
+    o = _ordine_da_fare(cartella)
+    nuovo = "Primo paragrafo nuovo.\n\nSecondo paragrafo, più corto."
+    n = salva_testo_capitolo_azione(cartella, o, nuovo)
+    with Progetto.apri(cartella) as p:
+        assert leggi_testo_capitolo(p, o) == nuovo
+        cap = p.capitolo(o)
+        sp = p.spezzoni(o)
+        assert cap.stato == "da_fare" and cap.spezzoni_totali == len(sp)
+        assert cap.caratteri_totali == sum(len(s.testo) for s in sp)
+        assert [s.indice for s in sp] == list(range(len(sp)))
+        assert sp[-1].pausa_dopo_s == 0.0 and len([s for s in sp if s.ruolo == "testo"]) == n
+
+
+def test_il_titolo_parlato_resta(cartella):
+    with Progetto.apri(cartella) as p:
+        o = [c.ordine for c in p.capitoli() if c.stato == "da_fare"][0]
+        titoli = [s.testo for s in p.spezzoni(o) if s.ruolo == "titolo"]
+    salva_testo_capitolo_azione(cartella, o, "Solo questo.")
+    with Progetto.apri(cartella) as p:
+        assert [s.testo for s in p.spezzoni(o) if s.ruolo == "titolo"] == titoli
+        assert p.spezzoni(o)[0].ruolo == ("titolo" if titoli else "testo")
+
+
+def test_testo_lungo_si_rispezza_entro_il_limite(cartella):
+    o = _ordine_da_fare(cartella)
+    salva_testo_capitolo_azione(cartella, o, " ".join(f"Frase numero {i} del capitolo." for i in range(60)))
+    with Progetto.apri(cartella) as p:
+        sp = [s for s in p.spezzoni(o) if s.ruolo == "testo"]
+    assert len(sp) > 1 and all(len(s.testo) <= 300 for s in sp)
+
+
+def test_testo_vuoto_e_rifiutato_e_non_cambia_nulla(cartella):
+    o = _ordine_da_fare(cartella)
+    with Progetto.apri(cartella) as p:
+        prima = leggi_testo_capitolo(p, o)
+    for vuoto in ("", "  \n\n  "):
+        with pytest.raises(StatoNonValido):
+            salva_testo_capitolo_azione(cartella, o, vuoto)
+    with Progetto.apri(cartella) as p:
+        assert leggi_testo_capitolo(p, o) == prima
+
+
+def test_con_conversione_in_corso_non_si_modifica(cartella):
+    o = _ordine_da_fare(cartella)
+    blocco = Blocco(cartella / NOME_FILE)
+    assert blocco.prendi()
+    try:
+        assert not leggi_capitolo_azione(cartella, o).modificabile
+        with pytest.raises(ErroreProgetto):
+            salva_testo_capitolo_azione(cartella, o, "Altro.")
+    finally:
+        blocco.rilascia()
+
+
+def test_capitolo_inesistente(cartella):
+    with pytest.raises(ErroreProgetto):
+        leggi_capitolo_azione(cartella, 999)

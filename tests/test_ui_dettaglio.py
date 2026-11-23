@@ -227,3 +227,53 @@ def test_libro_solo_audio_ha_solo_esporta(app, tmp_path):
         p.carica(tmp_path / "b")
     assert p.converti.isHidden() and p.dettaglio.rimasti == 0
     assert not p.esporta.isHidden() and p.esporta.isEnabled()
+
+
+def test_dialogo_testo_modificabile_salva(app, cartella):
+    from project.condivisione import leggi_testo_capitolo
+    from ui.testo_capitolo import DialogoTestoCapitolo
+    with Progetto.apri(cartella) as p:
+        o = [c.ordine for c in p.capitoli() if c.stato == "da_fare"][0]
+    d = DialogoTestoCapitolo(cartella, o)
+    assert not d.editor.isReadOnly() and d.salva is not None and d.editor.toPlainText()
+    d.editor.setPlainText("Testo corretto.")
+    d._salva()
+    assert d.salvato
+    with Progetto.apri(cartella) as p:
+        assert leggi_testo_capitolo(p, o) == "Testo corretto."
+
+
+def test_dialogo_testo_vuoto_mostra_errore_in_italiano(app, cartella):
+    from ui.testo_capitolo import DialogoTestoCapitolo
+    with Progetto.apri(cartella) as p:
+        o = [c.ordine for c in p.capitoli() if c.stato == "da_fare"][0]
+    d = DialogoTestoCapitolo(cartella, o)
+    d.editor.setPlainText("   ")
+    d._salva()
+    assert not d.salvato and not d.errore.isHidden() and d.errore.text()
+
+
+def test_dialogo_testo_completato_e_in_sola_lettura(app, cartella):
+    from ui.testo_capitolo import DialogoTestoCapitolo
+    with Progetto.apri(cartella) as p:
+        o = [c.ordine for c in p.capitoli() if c.stato == "da_fare"][0]
+        p._con.execute("UPDATE capitolo SET stato = 'completato' WHERE ordine = ?", (o,))
+    d = DialogoTestoCapitolo(cartella, o)
+    assert d.editor.isReadOnly() and d.salva is None and d.editor.toPlainText()
+
+
+def test_doppio_clic_apre_il_dialogo_e_errore_senza_testo_del_libro(app, cartella, monkeypatch):
+    import ui.dettaglio as modulo
+    chiamate = []
+    monkeypatch.setattr(modulo, "apri_testo_capitolo", lambda c, o, parent: chiamate.append(o) or "Non si legge.")
+    p = PaginaDettaglio()
+    p.carica(cartella)
+    p._apri_testo(p.elenco.item(1))
+    assert chiamate == [p.dettaglio.capitoli[1].ordine]
+    assert p.messaggio.text() == "Non si legge." and not p.messaggio.isHidden()
+
+
+def test_suggerimento_doppio_clic_nel_dettaglio(app, cartella):
+    p = PaginaDettaglio()
+    p.carica(cartella)
+    assert p.suggerimento.text() == testi.TESTO_CAPITOLO_SUGGERIMENTO and not p.scorciatoie.isHidden()

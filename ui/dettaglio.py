@@ -22,6 +22,7 @@ from project.errori import ErroreProgetto
 
 from . import tema, testi
 from .icona import icona_pulsante
+from .testo_capitolo import apri_testo_capitolo
 
 COPERTINA = QSize(110, 165)
 RUOLO_ORDINE = Qt.UserRole
@@ -174,6 +175,9 @@ class PaginaDettaglio(QWidget):
             b.clicked.connect(lambda _=False, f=f: self._seleziona(f))
             riga.addWidget(b)
         riga.addStretch(1)
+        self.suggerimento = QLabel(testi.TESTO_CAPITOLO_SUGGERIMENTO)
+        self.suggerimento.setObjectName("sottotitolo")
+        riga.addWidget(self.suggerimento)
         v.addWidget(self.scorciatoie)
 
         self.elenco = QListWidget()
@@ -214,6 +218,7 @@ class PaginaDettaglio(QWidget):
         self.converti.setCursor(Qt.PointingHandCursor)
         piede.addWidget(self.converti)
         v.addLayout(piede)
+        self.elenco.itemDoubleClicked.connect(self._apri_testo)
         self.converti.clicked.connect(self._converti)
         self.esporta.clicked.connect(self._esporta_o_annulla)
         self.mostra.clicked.connect(self._mostra_clic)
@@ -275,6 +280,17 @@ class PaginaDettaglio(QWidget):
                 voce.setCheckState(Qt.Checked if c.stato in ("da_fare", "errore") else Qt.Unchecked)
             self.elenco.addItem(voce)
         self.elenco.setFocus()  # il focus iniziale sta sull'elenco, non sul pulsante «←»
+
+    def _apri_testo(self, voce: QListWidgetItem) -> None:
+        """Doppio clic su un capitolo: ne mostra il testo; modificabile solo se è da fare o in errore."""
+        if self.dettaglio is None or self.dettaglio.solo_audio:
+            return
+        esito = apri_testo_capitolo(self.dettaglio.cartella, voce.data(RUOLO_ORDINE), self)
+        if isinstance(esito, str):
+            self.messaggio.setText(esito)
+            self.messaggio.show()
+        elif esito.salvato:
+            self.carica(self.dettaglio.cartella)  # lo stato può essere cambiato (da «in errore» a «da fare»)
 
     def _seleziona(self, regola) -> None:
         if self.dettaglio is None:
