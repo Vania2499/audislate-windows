@@ -43,6 +43,7 @@ from .pulizia import pulisci_dopo_annullamento
 from .sintesi import FunzioneAvanzamento, sintetizza_capitolo_su_disco
 
 INTERVALLO_BATTITO_S = 2.0
+SOGLIA_PAUSA_S = 120.0  # uno spezzone dura qualche secondo: due minuti senza spezzoni vuol dire che il computer si è fermato
 
 
 class Comandi:
@@ -144,11 +145,15 @@ def esegui_lavoro(progetto: Progetto, motore: TtsEngine, id_lavoro: int, comandi
                   intervallo_battito_s: float = INTERVALLO_BATTITO_S,
                   sveglio: energia.TieniSveglio | None = None,
                   leggi_alimentazione: Callable[[], str] = energia.alimentazione,
-                  avanzamento: FunzioneAvanzamento | None = None) -> RisultatoLavoro:
+                  avanzamento: FunzioneAvanzamento | None = None,
+                  registra: Callable[[str], None] | None = None,
+                  orologio: Callable[[], float] = time.time) -> RisultatoLavoro:
     lavoro = progetto.lavoro(id_lavoro)
     if lavoro.stato != "in_attesa":
         raise StatoNonValido(f"La conversione {id_lavoro} è «{lavoro.stato}»: si esegue solo se è in attesa.")
     sveglio = sveglio or energia.TieniSveglio()
+    registra = registra or _scrivi
+    ultimo = orologio()  # ora dell'ultimo controllo: con l'orologio di sistema, che conta anche lo standby
     progetto.aggiorna_lavoro(id_lavoro, "in_corso", pid=os.getpid())
     battito = _Battito(progetto.cartella, id_lavoro, intervallo_battito_s)
     battito.start()
@@ -157,14 +162,21 @@ def esegui_lavoro(progetto: Progetto, motore: TtsEngine, id_lavoro: int, comandi
     try:
         def controllo() -> bool:
             """Chiamato prima di ogni spezzone: gestisce la pausa e dice se bisogna fermarsi."""
+            nonlocal ultimo
             if comandi.da_fermare():
                 return True
+            adesso = orologio()
+            if adesso - ultimo >= SOGLIA_PAUSA_S:  # solo durata e ipotesi, mai testo del libro
+                registra(f"Pausa di {round((adesso - ultimo) / 60)} minuti tra due spezzoni: probabile sospensione "
+                         "del computer (standby). Il lavoro è ripreso da solo.")
+            ultimo = adesso
             if comandi.in_pausa:
                 progetto.aggiorna_lavoro(id_lavoro, "in_pausa")
                 sveglio.rilascia()  # in pausa il computer può dormire
                 comandi.attendi_fine_pausa()
                 if comandi.da_fermare():
                     return True
+                ultimo = orologio()  # la pausa chiesta dall'utente non è una sospensione
                 sveglio.attiva()
                 progetto.aggiorna_lavoro(id_lavoro, "in_corso")
             return False

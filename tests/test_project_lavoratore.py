@@ -129,6 +129,46 @@ def test_lavoro_completo(prova):
     assert e.sveglio.chiamate == [ATTIVA, RILASCIA]                       # sveglio mentre converte, rilasciato alla fine
 
 
+class OrologioFinto:
+    """Un secondo a ogni lettura; dalla lettura `dopo` in poi un salto di `salto` secondi (il computer in standby)."""
+
+    def __init__(self, dopo=None, salto=0):
+        self.n, self.dopo, self.salto, self.t = 0, dopo, salto, 1000.0
+
+    def __call__(self):
+        self.n += 1
+        self.t += 1 + (self.salto if self.n == self.dopo else 0)
+        return self.t
+
+
+def test_una_pausa_lunga_tra_spezzoni_si_registra(prova):
+    cartella, cm, p = prova
+    messaggi = []
+    e = Esecuzione(cartella, cm, lavoro(p), Comandi(), registra=messaggi.append,
+                   orologio=OrologioFinto(dopo=4, salto=600)).attendi()
+    assert e.eccezione is None and e.risultato.stato == "completato"
+    assert len(messaggi) == 1 and "10 minuti" in messaggi[0] and "standby" in messaggi[0]
+
+
+def test_senza_pause_lunghe_il_registro_resta_zitto(prova):
+    cartella, cm, p = prova
+    messaggi = []
+    e = Esecuzione(cartella, cm, lavoro(p), Comandi(), registra=messaggi.append, orologio=OrologioFinto()).attendi()
+    assert e.risultato.stato == "completato" and messaggi == []
+
+
+def test_la_pausa_dell_utente_non_e_una_sospensione(prova):
+    cartella, cm, p = prova
+    messaggi = []
+    c = Comandi()
+    c.pausa()
+    e = Esecuzione(cartella, cm, lavoro(p), c, registra=messaggi.append, orologio=OrologioFinto(dopo=3, salto=600))
+    time.sleep(0.3)
+    c.riprendi()
+    e.attendi()
+    assert e.risultato.stato == "completato" and messaggi == []
+
+
 def test_capitoli_gia_completati_non_si_rifanno(prova):
     cartella, cm, p = prova
     Esecuzione(cartella, cm, lavoro(p, (1,)), Comandi()).attendi()

@@ -89,6 +89,9 @@ class PaginaConverti(QWidget):
         self.dettaglio.setObjectName("sottotitolo")
         self.restante = QLabel()
         self.restante.setObjectName("sottotitolo")
+        self.standby = QLabel(testi.CONVERTI_STANDBY)
+        self.standby.setObjectName("sottotitolo")
+        self.standby.setWordWrap(True)
         self.esito = QLabel()
         self.esito.setObjectName("striscia")
         self.esito.setWordWrap(True)
@@ -102,8 +105,8 @@ class PaginaConverti(QWidget):
             b.setCursor(Qt.PointingHandCursor)
             riga.addWidget(b)
         riga.addStretch(1)
-        self.attivi = (self.capitolo, self.barra, self.dettaglio, self.restante, self.pausa, self.annulla)
-        for w in (self.capitolo, self.barra, self.dettaglio, self.restante):
+        self.attivi = (self.capitolo, self.barra, self.dettaglio, self.restante, self.standby, self.pausa, self.annulla)
+        for w in (self.capitolo, self.barra, self.dettaglio, self.restante, self.standby):
             v.addWidget(w)
         v.addLayout(riga)
         v.addWidget(self.esito)
