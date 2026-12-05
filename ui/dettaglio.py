@@ -16,7 +16,7 @@ from PySide6.QtWidgets import (QFileDialog, QHBoxLayout, QLabel, QListWidget, QL
 from audio.errori import ErroreAudio, FfmpegMancante
 from engines import trova_voce
 from project import Progetto
-from project.azioni import esporta_libro_azione, mostra_in_esplora
+from project.azioni import esporta_libro_azione, mostra_in_esplora, scegli_copertina_azione
 from project.condivisione import nome_zip
 from project.errori import ErroreProgetto
 
@@ -114,9 +114,13 @@ class PaginaDettaglio(QWidget):
     elimina_richiesto = Signal(str, str)  # cartella, titolo: conferma ed eliminazione le fa la finestra
 
     def __init__(self, esporta: Callable | None = None, scegli_file: Callable[[str], str] | None = None,
-                 mostra: Callable | None = None) -> None:
+                 mostra: Callable | None = None, scegli_immagine: Callable[[], str] | None = None,
+                 imposta_copertina: Callable[[Path, str], None] | None = None) -> None:
         super().__init__()
         self.setObjectName("pagina")
+        self._scegli_immagine = scegli_immagine or (lambda: QFileDialog.getOpenFileName(
+            self, testi.DETTAGLIO_COPERTINA_SCEGLI, str(Path.home()), testi.DETTAGLIO_COPERTINA_FILTRO)[0])
+        self._imposta_copertina = imposta_copertina or scegli_copertina_azione
         self._esporta = esporta or (lambda cartella, destinazione, solo_pronti, avanzamento, annulla: esporta_libro_azione(
             cartella, destinazione, solo_pronti=solo_pronti, avanzamento=avanzamento, annulla=annulla))
         self._scegli_file = scegli_file or (lambda proposto: QFileDialog.getSaveFileName(
@@ -203,12 +207,16 @@ class PaginaDettaglio(QWidget):
         self.mostra = QPushButton(testi.DETTAGLIO_MOSTRA)
         self.mostra.setObjectName("secondario")
         self.mostra.hide()
+        self.scegli_copertina = QPushButton(testi.DETTAGLIO_COPERTINA)
+        self.scegli_copertina.setObjectName("secondario")
+        self.scegli_copertina.hide()
         self.elimina = QPushButton(testi.LIBRERIA_ELIMINA)
         self.elimina.setObjectName("distruttivo")
         self.elimina.setIcon(icona_pulsante("cestino"))
-        for b in (self.esporta, self.mostra, self.elimina):
+        for b in (self.esporta, self.mostra, self.scegli_copertina, self.elimina):
             b.setCursor(Qt.PointingHandCursor)
         piede.addWidget(self.esporta)
+        piede.addWidget(self.scegli_copertina)
         piede.addWidget(self.mostra)
         piede.addWidget(self.elimina)
         piede.addStretch(1)
@@ -222,6 +230,7 @@ class PaginaDettaglio(QWidget):
         self.converti.clicked.connect(self._converti)
         self.esporta.clicked.connect(self._esporta_o_annulla)
         self.mostra.clicked.connect(self._mostra_clic)
+        self.scegli_copertina.clicked.connect(self._scegli_copertina_clic)
         self.elimina.clicked.connect(self._elimina_clic)
 
     def _elimina_clic(self) -> None:
@@ -239,6 +248,7 @@ class PaginaDettaglio(QWidget):
             self.esporta.setEnabled(False)
             self.converti.setEnabled(False)
             self.elimina.setEnabled(False)
+            self.scegli_copertina.hide()
             return
         self.dettaglio = d
         self.elimina.setEnabled(True)
@@ -256,6 +266,7 @@ class PaginaDettaglio(QWidget):
             pm = pm.scaled(COPERTINA, Qt.KeepAspectRatioByExpanding, Qt.SmoothTransformation)
             x, y = (pm.width() - COPERTINA.width()) // 2, (pm.height() - COPERTINA.height()) // 2
             self.copertina.setPixmap(pm.copy(x, y, COPERTINA.width(), COPERTINA.height()))
+        self.scegli_copertina.setVisible(d.copertina is None)  # solo per i libri senza copertina
         self.messaggio.setText(testi.DETTAGLIO_SOLO_AUDIO_NOTA)
         self.messaggio.setVisible(d.solo_audio)
         self.scorciatoie.setVisible(not d.solo_audio)
@@ -318,8 +329,21 @@ class PaginaDettaglio(QWidget):
         self.mostra.hide()
         self.barra.setValue(0)
         self.barra.show()
-        for w in (self.torna, self.converti, self.scorciatoie, self.elimina):
+        for w in (self.torna, self.converti, self.scorciatoie, self.elimina, self.scegli_copertina):
             w.setEnabled(False)
+
+    def _scegli_copertina_clic(self) -> None:
+        d = self.dettaglio
+        if d is None or self._lavoratore is not None:
+            return
+        immagine = self._scegli_immagine()
+        if not immagine:
+            return
+        cartella = d.cartella
+        self._occupato("copertina")
+        self.esporta.setEnabled(False)
+        self.barra.setRange(0, 0)  # indicatore «al lavoro»: la riduzione dura poco e non ha una percentuale
+        self._avvia(lambda avanzamento, annulla: self._imposta_copertina(cartella, immagine), testi.DETTAGLIO_COPERTINA_ERRORE)
 
     def _avvia(self, lavoro: Callable, errore: str) -> None:
         self._thread = QThread(self)
@@ -355,6 +379,13 @@ class PaginaDettaglio(QWidget):
         self.barra.setValue(round(1000 * fatti / totale) if totale else 0)
 
     def _finito(self, esito) -> None:
+        if self._operazione == "copertina":
+            self._concludi(testi.DETTAGLIO_COPERTINA_FATTA, None)
+            if self.dettaglio is not None:
+                self.carica(self.dettaglio.cartella)  # mostra la nuova copertina e nasconde il pulsante
+                self.esito.setText(testi.DETTAGLIO_COPERTINA_FATTA)
+                self.esito.show()
+            return
         da_mostrare: Path | None = None
         if esito.annullato or esito.esito is None:
             testo = testi.DETTAGLIO_ESPORTAZIONE_ANNULLATA
@@ -376,9 +407,10 @@ class PaginaDettaglio(QWidget):
         self._thread = self._lavoratore = None
         self._operazione = ""
         self.barra.hide()
+        self.barra.setRange(0, 1000)
         self.esporta.setText(testi.DETTAGLIO_ESPORTA)
         d = self.dettaglio
-        for w in (self.torna, self.converti, self.scorciatoie):
+        for w in (self.torna, self.converti, self.scorciatoie, self.scegli_copertina):
             w.setEnabled(True)
         self.elimina.setEnabled(d is not None)
         if d is not None:

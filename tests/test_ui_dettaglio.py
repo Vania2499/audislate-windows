@@ -277,3 +277,54 @@ def test_suggerimento_doppio_clic_nel_dettaglio(app, cartella):
     p = PaginaDettaglio()
     p.carica(cartella)
     assert p.suggerimento.text() == testi.TESTO_CAPITOLO_SUGGERIMENTO and not p.scorciatoie.isHidden()
+
+
+# ---------------------------------------------------------------- «Scegli copertina»
+
+def test_scegli_copertina_visibile_solo_senza_copertina(app, cartella, tmp_path):
+    p = PaginaDettaglio()
+    p.carica(cartella)
+    assert not p.scegli_copertina.isHidden() and p.scegli_copertina.text() == testi.DETTAGLIO_COPERTINA
+    Progetto.crea(tmp_path / "b", libro_preparato(), Configurazione("kokoro_if_sara"),
+                  copertina=bytes.fromhex("89504e470d0a1a0a") + b"\0" * 5).chiudi()  # non valida: il libro resta senza copertina
+    p.carica(tmp_path / "b")
+    assert not p.scegli_copertina.isHidden()
+
+
+def test_scegli_copertina_collega_il_file_e_nasconde_il_pulsante(app, cartella):
+    chiamate = []
+
+    def finto(c, immagine):
+        chiamate.append((c, immagine))
+        (c / "copertina_utente.jpg").write_bytes(b"x")
+        with Progetto.apri(c) as pr:
+            pr.imposta_copertina("copertina_utente.jpg")
+
+    p = PaginaDettaglio(scegli_immagine=lambda: "foto.png", imposta_copertina=finto)
+    p.carica(cartella)
+    p.scegli_copertina.click()
+    _aspetta(app, p)
+    assert chiamate == [(cartella, "foto.png")]
+    assert p.scegli_copertina.isHidden() and p.dettaglio.copertina.name == "copertina_utente.jpg"
+    assert p.esito.text() == testi.DETTAGLIO_COPERTINA_FATTA and p.barra.isHidden()
+    assert p.torna.isEnabled() and p.elimina.isEnabled()
+
+
+def test_scegli_copertina_annullata_non_fa_niente(app, cartella):
+    chiamate = []
+    p = PaginaDettaglio(scegli_immagine=lambda: "", imposta_copertina=lambda *a: chiamate.append(a))
+    p.carica(cartella)
+    p.scegli_copertina.click()
+    assert chiamate == [] and not p.al_lavoro() and p.esito.isHidden()
+
+
+def test_scegli_copertina_errore_in_italiano_e_pulsante_resta(app, cartella):
+    def rotto(c, immagine):
+        raise ErroreProgetto("La copertina deve essere un'immagine JPEG o PNG.")
+
+    p = PaginaDettaglio(scegli_immagine=lambda: "x.jpg", imposta_copertina=rotto)
+    p.carica(cartella)
+    p.scegli_copertina.click()
+    _aspetta(app, p)
+    assert p.esito.text() == "La copertina deve essere un'immagine JPEG o PNG."
+    assert not p.scegli_copertina.isHidden() and p.scegli_copertina.isEnabled() and p.torna.isEnabled()

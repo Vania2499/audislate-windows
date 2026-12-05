@@ -175,6 +175,11 @@ DETTAGLIO_ESPORTATO = "Esportazione completata: {n} capitoli."
 DETTAGLIO_ESPORTATO_SALTATI = "Esportazione completata: {n} capitoli ({saltati} non pronti, lasciati fuori)."
 DETTAGLIO_ESPORTAZIONE_ANNULLATA = "Esportazione annullata."
 DETTAGLIO_ESPORTAZIONE_ERRORE = "Esportazione non riuscita."
+DETTAGLIO_COPERTINA = "Scegli copertina"
+DETTAGLIO_COPERTINA_SCEGLI = "Scegli la copertina"
+DETTAGLIO_COPERTINA_FILTRO = "Immagini (*.jpg *.jpeg *.png)"
+DETTAGLIO_COPERTINA_FATTA = "Copertina impostata. I file già compressi vanno rifatti per averla."
+DETTAGLIO_COPERTINA_ERRORE = "Non riesco a impostare la copertina."
 STATI_CAPITOLO = {
     "da_fare": "Da fare",
     "in_corso": "In corso",
