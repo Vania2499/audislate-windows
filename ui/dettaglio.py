@@ -329,12 +329,19 @@ class PaginaDettaglio(QWidget):
         self.mostra.hide()
         self.barra.setValue(0)
         self.barra.show()
-        for w in (self.torna, self.converti, self.scorciatoie, self.elimina, self.scegli_copertina):
+        for w in (self.torna, self.converti, self.scorciatoie, self.elimina):
             w.setEnabled(False)
+        if operazione != "copertina":
+            self.scegli_copertina.setEnabled(False)
 
     def _scegli_copertina_clic(self) -> None:
+        if self._lavoratore is not None:
+            if self._operazione == "copertina":  # secondo clic = «Annulla»
+                self._lavoratore.ferma()
+                self.scegli_copertina.setEnabled(False)
+            return
         d = self.dettaglio
-        if d is None or self._lavoratore is not None:
+        if d is None:
             return
         immagine = self._scegli_immagine()
         if not immagine:
@@ -342,8 +349,11 @@ class PaginaDettaglio(QWidget):
         cartella = d.cartella
         self._occupato("copertina")
         self.esporta.setEnabled(False)
-        self.barra.setRange(0, 0)  # indicatore «al lavoro»: la riduzione dura poco e non ha una percentuale
-        self._avvia(lambda avanzamento, annulla: self._imposta_copertina(cartella, immagine), testi.DETTAGLIO_COPERTINA_ERRORE)
+        self.scegli_copertina.setText(testi.DETTAGLIO_COPERTINA_ANNULLA)
+        self.scegli_copertina.setEnabled(True)  # durante il lavoro è il pulsante «Annulla»
+        self._avvia(lambda avanzamento, annulla: self._imposta_copertina(cartella, immagine, avanzamento=avanzamento,
+                                                                         annulla=annulla),
+                    testi.DETTAGLIO_COPERTINA_ERRORE)
 
     def _avvia(self, lavoro: Callable, errore: str) -> None:
         self._thread = QThread(self)
@@ -380,10 +390,18 @@ class PaginaDettaglio(QWidget):
 
     def _finito(self, esito) -> None:
         if self._operazione == "copertina":
-            self._concludi(testi.DETTAGLIO_COPERTINA_FATTA, None)
+            if esito.annullato:
+                testo = testi.DETTAGLIO_COPERTINA_INTERROTTA
+            elif esito.da_rifare:
+                testo = testi.DETTAGLIO_COPERTINA_DA_RIFARE.format(n=esito.da_rifare)
+            elif esito.aggiornati:
+                testo = testi.DETTAGLIO_COPERTINA_FATTA_FILE.format(n=len(esito.aggiornati))
+            else:
+                testo = testi.DETTAGLIO_COPERTINA_FATTA
+            self._concludi(testo, None)
             if self.dettaglio is not None:
                 self.carica(self.dettaglio.cartella)  # mostra la nuova copertina e nasconde il pulsante
-                self.esito.setText(testi.DETTAGLIO_COPERTINA_FATTA)
+                self.esito.setText(testo)
                 self.esito.show()
             return
         da_mostrare: Path | None = None
@@ -409,6 +427,7 @@ class PaginaDettaglio(QWidget):
         self.barra.hide()
         self.barra.setRange(0, 1000)
         self.esporta.setText(testi.DETTAGLIO_ESPORTA)
+        self.scegli_copertina.setText(testi.DETTAGLIO_COPERTINA)
         d = self.dettaglio
         for w in (self.torna, self.converti, self.scorciatoie, self.scegli_copertina):
             w.setEnabled(True)

@@ -178,7 +178,11 @@ DETTAGLIO_ESPORTAZIONE_ERRORE = "Esportazione non riuscita."
 DETTAGLIO_COPERTINA = "Scegli copertina"
 DETTAGLIO_COPERTINA_SCEGLI = "Scegli la copertina"
 DETTAGLIO_COPERTINA_FILTRO = "Immagini (*.jpg *.jpeg *.png)"
-DETTAGLIO_COPERTINA_FATTA = "Copertina impostata. I file già compressi vanno rifatti per averla."
+DETTAGLIO_COPERTINA_ANNULLA = "Annulla"
+DETTAGLIO_COPERTINA_FATTA = "Copertina impostata."
+DETTAGLIO_COPERTINA_FATTA_FILE = "Copertina impostata e messa in {n} file."
+DETTAGLIO_COPERTINA_DA_RIFARE = "Copertina impostata, ma {n} file vanno rifatti per averla."
+DETTAGLIO_COPERTINA_INTERROTTA = "Copertina impostata. Aggiornamento dei file interrotto: quelli non aggiornati vanno rifatti."
 DETTAGLIO_COPERTINA_ERRORE = "Non riesco a impostare la copertina."
 STATI_CAPITOLO = {
     "da_fare": "Da fare",

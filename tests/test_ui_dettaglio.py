@@ -11,6 +11,7 @@ pytest.importorskip("PySide6")
 
 from gui import crea_applicazione  # noqa: E402
 from project import Configurazione, Progetto  # noqa: E402
+from project.azioni import EsitoCopertina  # noqa: E402
 from project.errori import ErroreProgetto  # noqa: E402
 from test_project_db import libro_preparato  # noqa: E402
 from ui import testi  # noqa: E402
@@ -294,11 +295,12 @@ def test_scegli_copertina_visibile_solo_senza_copertina(app, cartella, tmp_path)
 def test_scegli_copertina_collega_il_file_e_nasconde_il_pulsante(app, cartella):
     chiamate = []
 
-    def finto(c, immagine):
+    def finto(c, immagine, **kw):
         chiamate.append((c, immagine))
         (c / "copertina_utente.jpg").write_bytes(b"x")
         with Progetto.apri(c) as pr:
             pr.imposta_copertina("copertina_utente.jpg")
+        return EsitoCopertina()
 
     p = PaginaDettaglio(scegli_immagine=lambda: "foto.png", imposta_copertina=finto)
     p.carica(cartella)
@@ -319,7 +321,7 @@ def test_scegli_copertina_annullata_non_fa_niente(app, cartella):
 
 
 def test_scegli_copertina_errore_in_italiano_e_pulsante_resta(app, cartella):
-    def rotto(c, immagine):
+    def rotto(c, immagine, **kw):
         raise ErroreProgetto("La copertina deve essere un'immagine JPEG o PNG.")
 
     p = PaginaDettaglio(scegli_immagine=lambda: "x.jpg", imposta_copertina=rotto)
@@ -328,3 +330,52 @@ def test_scegli_copertina_errore_in_italiano_e_pulsante_resta(app, cartella):
     _aspetta(app, p)
     assert p.esito.text() == "La copertina deve essere un'immagine JPEG o PNG."
     assert not p.scegli_copertina.isHidden() and p.scegli_copertina.isEnabled() and p.torna.isEnabled()
+
+
+def _aspetta_finto(app, p, cond):
+    import time
+    t = time.time()
+    while not cond() and time.time() - t < 5:
+        app.processEvents()
+        time.sleep(0.01)
+    assert cond()
+
+
+def test_scegli_copertina_barra_determinata_e_annulla(app, cartella):
+    import threading
+    via, fermo, visti = threading.Event(), threading.Event(), []
+
+    def finto(c, immagine, avanzamento=None, annulla=None):
+        avanzamento(1, 4)
+        via.set()
+        while not annulla():
+            fermo.wait(0.01)
+        visti.append("annullato")
+        return EsitoCopertina(annullato=True)
+
+    p = PaginaDettaglio(scegli_immagine=lambda: "x.png", imposta_copertina=finto)
+    p.carica(cartella)
+    p.scegli_copertina.click()
+    _aspetta_finto(app, p, via.is_set)
+    _aspetta_finto(app, p, lambda: p.barra.value() == 250)
+    assert p.barra.maximum() == 1000
+    assert p.scegli_copertina.text() == testi.DETTAGLIO_COPERTINA_ANNULLA and p.scegli_copertina.isEnabled()
+    assert not p.torna.isEnabled()
+    p.scegli_copertina.click()  # «Annulla»
+    _aspetta(app, p)
+    assert visti == ["annullato"]
+    assert p.esito.text() == testi.DETTAGLIO_COPERTINA_INTERROTTA
+    assert p.scegli_copertina.text() == testi.DETTAGLIO_COPERTINA and p.torna.isEnabled()
+
+
+@pytest.mark.parametrize("esito,testo", [
+    (EsitoCopertina(), testi.DETTAGLIO_COPERTINA_FATTA),
+    (EsitoCopertina(aggiornati=[1, 2, None]), testi.DETTAGLIO_COPERTINA_FATTA_FILE.format(n=3)),
+    (EsitoCopertina(aggiornati=[1], da_rifare=2), testi.DETTAGLIO_COPERTINA_DA_RIFARE.format(n=2)),
+])
+def test_scegli_copertina_messaggio_finale(app, cartella, esito, testo):
+    p = PaginaDettaglio(scegli_immagine=lambda: "x.png", imposta_copertina=lambda c, i, **kw: esito)
+    p.carica(cartella)
+    p.scegli_copertina.click()
+    _aspetta(app, p)
+    assert p.esito.text() == testo
