@@ -46,7 +46,7 @@ from percorsi import radice_dati
 from textprep.modelli import PreparedBook
 
 from .importazione import MAX_BYTE_TOTALI, LibroDaImportare, copia_audio, durata_ms_file
-from .errori import (CapitoloSconosciuto, ImpostazioneProgettoNonValida, LavoroGiaAttivo, ProgettoCorrotto,
+from .errori import (CapitoloSconosciuto, ErroreProgetto, ImpostazioneProgettoNonValida,LavoroGiaAttivo, ProgettoCorrotto,
                      ProgettoGiaEsistente, ProgettoNonTrovato, StatoNonValido, VersioneNonSupportata)
 
 VERSIONE_FORMATO = 2  # 2 (Fase 6): id di condivisione, origine del libro, audio importato; la migrazione da 1 è in _migra
@@ -563,6 +563,13 @@ class Progetto:
             return None
         f = self.percorso(r[0])
         return f if f.is_file() else None
+
+    def imposta_copertina(self, nome_file: str) -> None:
+        """Collega al libro il file di copertina `nome_file` (relativo alla cartella del progetto, deve esistere)."""
+        if not self.percorso(nome_file).is_file():
+            raise ErroreProgetto("Il file della copertina non c'è.")
+        with self._scrittura() as con:
+            con.execute("UPDATE libro SET copertina = ?", (nome_file,))
 
     def audio_importati(self) -> list[RigaAudioImportato]:
         """I capitoli di un libro importato, in ordine (vuoto per un libro creato qui)."""

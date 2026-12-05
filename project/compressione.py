@@ -39,6 +39,7 @@ from .errori import CompressioneObsoleta, LibroIncompleto, StatoNonValido
 
 CARTELLA_AUDIO = "audio"
 FILE_COPERTINA_RIDOTTA = "copertina_800.jpg"
+FILE_COPERTINA_UTENTE = "copertina_utente.jpg"  # scelta dall'utente: già ridotta (max 1000 px), si usa com'è
 VERSIONE_IMPRONTA = "c1"
 MAX_TITOLO_FILE = 35  # come l'app Android
 MAX_TITOLO_M4B = 60
@@ -171,6 +172,11 @@ def prepara_copertina(progetto: Progetto, ffmpeg: Ffmpeg) -> Path | None:
     originale = progetto.copertina()
     if originale is None:
         return None
+    if originale.name == FILE_COPERTINA_UTENTE:  # priorità alla scelta dell'utente: già un JPEG ridotto
+        try:
+            return originale if valida_copertina(originale.read_bytes()).tipo == "jpeg" else None
+        except (OSError, CopertinaNonValida):
+            return None
     uscita = progetto.cartella / FILE_COPERTINA_RIDOTTA
     try:
         if uscita.is_file() and uscita.stat().st_mtime >= originale.stat().st_mtime:

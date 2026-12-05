@@ -21,7 +21,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Sequence
 
-from audio.errori import CodificaAnnullata
+from audio.copertina import MAX_BYTE as MAX_BYTE_COPERTINA, normalizza_copertina
+from audio.errori import CodificaAnnullata, CopertinaNonValida
 from audio.ffmpeg import Ffmpeg, trova_ffmpeg
 from extractor import FORMATI, RIFIUTATI, ExtractionError, extract
 from engines.errori import ImpostazioneNonValida
@@ -32,7 +33,7 @@ from textprep.modelli import Opzioni
 from textprep.spezzoni import spezza
 
 from .blocco import NOME_FILE as NOME_BLOCCO, occupato
-from .compressione import (EsitoM4b, OpzioniCompressione, OpzioniM4b, comprimi_libro, crea_m4b_libro, nome_sicuro)
+from .compressione import (FILE_COPERTINA_RIDOTTA, FILE_COPERTINA_UTENTE, EsitoM4b,OpzioniCompressione, OpzioniM4b, comprimi_libro, crea_m4b_libro, nome_sicuro)
 from .condivisione import EsitoEsportazione, esporta_zip, leggi_testo_capitolo
 from .db import FILE_STATO, Configurazione, Progetto, cartella_progetti
 from .registro import registro
@@ -325,6 +326,31 @@ class TestoCapitolo:
     testo: str  # paragrafi separati da una riga vuota (come nello zip per l'Android)
     modificabile: bool
     motivo: str = ""  # perché è in sola lettura (vuoto se modificabile)
+
+
+LATO_COPERTINA_UTENTE = 1000
+
+
+def scegli_copertina_azione(cartella: str | Path, immagine: str | Path, *, ffmpeg: Ffmpeg | None = None) -> None:
+    """Collega al libro la copertina scelta dall'utente (JPEG o PNG): la riduce a un JPEG di al massimo 1000 px per lato
+    (immagine intera su quadrato nero, come per le altre copertine), la salva in `copertina_utente.jpg` e ha la priorità su
+    quella dell'EPUB. I file compressi già fatti diventano «da rifare» (l'impronta include la copertina). Gli errori sono in
+    italiano; se qualcosa va storto la copertina di prima resta."""
+    ff = ffmpeg or trova_ffmpeg()
+    try:
+        with open(immagine, "rb") as f:
+            dati = f.read(MAX_BYTE_COPERTINA + 1)
+    except OSError:
+        raise ErroreProgetto("Non riesco a leggere l'immagine scelta.") from None
+    with Progetto.apri(cartella) as p:
+        try:
+            normalizza_copertina(ff, dati, p.cartella / FILE_COPERTINA_UTENTE, lato_max=LATO_COPERTINA_UTENTE)
+        except CopertinaNonValida as e:
+            msg = str(e).strip()
+            raise ErroreProgetto(msg[:1].upper() + msg[1:] + ("" if msg.endswith(".") else ".")) from None
+        p.imposta_copertina(FILE_COPERTINA_UTENTE)
+        (p.cartella / FILE_COPERTINA_RIDOTTA).unlink(missing_ok=True)  # la vecchia ridotta non vale più
+    registro().info("Copertina scelta dall'utente impostata")
 
 
 def leggi_capitolo_azione(cartella: str | Path, ordine: int) -> TestoCapitolo:
