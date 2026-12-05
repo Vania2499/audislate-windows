@@ -33,7 +33,7 @@ from textprep.modelli import Opzioni
 from textprep.spezzoni import spezza
 
 from .blocco import NOME_FILE as NOME_BLOCCO, occupato
-from .compressione import (FILE_COPERTINA_RIDOTTA, FILE_COPERTINA_UTENTE, EsitoM4b,OpzioniCompressione, OpzioniM4b, comprimi_libro, crea_m4b_libro, nome_sicuro)
+from .compressione import (FILE_COPERTINA_RIDOTTA, FILE_COPERTINA_UTENTE, EsitoM4b, OpzioniCompressione, OpzioniM4b, aggiorna_copertina_libro, comprimi_libro, crea_m4b_libro, nome_sicuro)
 from .condivisione import EsitoEsportazione, esporta_zip, leggi_testo_capitolo
 from .db import FILE_STATO, Configurazione, Progetto, cartella_progetti
 from .registro import registro
@@ -331,11 +331,22 @@ class TestoCapitolo:
 LATO_COPERTINA_UTENTE = 1000
 
 
-def scegli_copertina_azione(cartella: str | Path, immagine: str | Path, *, ffmpeg: Ffmpeg | None = None) -> None:
+@dataclass(frozen=True)
+class EsitoCopertina:
+    aggiornati: int = 0  # file compressi (capitoli e M4B) in cui la copertina è stata sostituita senza ricodificare
+    da_rifare: int = 0  # file compressi non toccati perché opzioni, tag o audio erano già diversi (o il file è sparito)
+    annullato: bool = False  # la copertina è collegata comunque; i file non ancora aggiornati restano «da rifare»
+    avvisi: list[str] = field(default_factory=list)
+
+
+def scegli_copertina_azione(cartella: str | Path, immagine: str | Path, *, ffmpeg: Ffmpeg | None = None,
+                            opzioni: OpzioniCompressione | None = None, annulla: Callable[[], bool] | None = None,
+                            avanzamento: Callable[[int, int], None] | None = None) -> EsitoCopertina:
     """Collega al libro la copertina scelta dall'utente (JPEG o PNG): la riduce a un JPEG di al massimo 1000 px per lato
     (immagine intera su quadrato nero, come per le altre copertine), la salva in `copertina_utente.jpg` e ha la priorità su
-    quella dell'EPUB. I file compressi già fatti diventano «da rifare» (l'impronta include la copertina). Gli errori sono in
-    italiano; se qualcosa va storto la copertina di prima resta."""
+    quella dell'EPUB. Poi mette la copertina nuova nei file compressi già fatti senza ricodificarli (W3), con
+    `avanzamento(fatti, totale)` e annullamento (non solleva: `annullato=True`). I file che non si possono aggiornare restano
+    «da rifare» (l'impronta include la copertina). Gli errori sono in italiano; se la copertina non è valida quella di prima resta."""
     ff = ffmpeg or trova_ffmpeg()
     try:
         with open(immagine, "rb") as f:
@@ -350,7 +361,16 @@ def scegli_copertina_azione(cartella: str | Path, immagine: str | Path, *, ffmpe
             raise ErroreProgetto(msg[:1].upper() + msg[1:] + ("" if msg.endswith(".") else ".")) from None
         p.imposta_copertina(FILE_COPERTINA_UTENTE)
         (p.cartella / FILE_COPERTINA_RIDOTTA).unlink(missing_ok=True)  # la vecchia ridotta non vale più
-    registro().info("Copertina scelta dall'utente impostata")
+        registro().info("Copertina scelta dall'utente impostata")
+        if _solo_audio(p):  # i file importati si riesportano com'erano: non si riscrivono
+            return EsitoCopertina()
+        opzioni = opzioni or leggi_impostazioni().impostazioni.opzioni_compressione()
+        try:
+            r = aggiorna_copertina_libro(p, ff, opzioni, annulla=annulla, avanzamento=avanzamento)
+        except CodificaAnnullata:
+            return EsitoCopertina(annullato=True)
+    registro().info("Copertina nei file compressi: %d aggiornati, %d da rifare", len(r.aggiornati), len(r.da_rifare))
+    return EsitoCopertina(len(r.aggiornati), len(r.da_rifare), avvisi=list(r.avvisi))
 
 
 def leggi_capitolo_azione(cartella: str | Path, ordine: int) -> TestoCapitolo:

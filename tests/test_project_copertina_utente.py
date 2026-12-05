@@ -10,7 +10,7 @@ import pytest
 
 from audio import FfmpegMancante, FfmpegNonAdatto, FfmpegNonParte, trova_ffmpeg, valida_copertina
 from extractors.modelli import Book, Chapter
-from project import Configurazione, Progetto, prepara_copertina
+from project import Configurazione, OpzioniCompressione, Progetto, prepara_copertina
 from project.azioni import scegli_copertina_azione
 from project.errori import ErroreProgetto
 from textprep import prepara_libro
@@ -48,7 +48,7 @@ def crea(tmp_path, copertina=None):
 def test_la_copertina_scelta_si_riduce_a_1000_px_e_si_collega(ff, tmp_path, larghezza, altezza, estensione):
     cartella = crea(tmp_path)
     sorgente = immagine(ff, tmp_path, "scelta", larghezza, altezza, estensione)
-    scegli_copertina_azione(cartella, sorgente, ffmpeg=ff)
+    scegli_copertina_azione(cartella, sorgente, ffmpeg=ff, opzioni=OpzioniCompressione())
     with Progetto.apri(cartella) as p:
         f = p.copertina()
         assert f is not None and f.name == "copertina_utente.jpg"
@@ -63,7 +63,7 @@ def test_ha_priorita_su_quella_incorporata_e_la_ridotta_vecchia_sparisce(ff, tmp
     with Progetto.apri(cartella) as p:
         vecchia = prepara_copertina(p, ff)
         assert vecchia is not None and vecchia.name == "copertina_800.jpg"
-    scegli_copertina_azione(cartella, immagine(ff, tmp_path, "mia", 900, 900), ffmpeg=ff)
+    scegli_copertina_azione(cartella, immagine(ff, tmp_path, "mia", 900, 900), ffmpeg=ff, opzioni=OpzioniCompressione())
     assert not (cartella / "copertina_800.jpg").exists()
     with Progetto.apri(cartella) as p:
         usata = prepara_copertina(p, ff)
@@ -76,7 +76,7 @@ def test_immagine_non_valida_lascia_la_copertina_di_prima(ff, tmp_path):
     falsa = tmp_path / "falsa.jpg"
     falsa.write_bytes(b"non sono un'immagine")
     with pytest.raises(ErroreProgetto) as e:
-        scegli_copertina_azione(cartella, falsa, ffmpeg=ff)
+        scegli_copertina_azione(cartella, falsa, ffmpeg=ff, opzioni=OpzioniCompressione())
     assert str(e.value)[0].isupper() and str(e.value).endswith(".")
     with Progetto.apri(cartella) as p:
         assert p.copertina().name == "copertina_originale.jpg"
@@ -85,4 +85,4 @@ def test_immagine_non_valida_lascia_la_copertina_di_prima(ff, tmp_path):
 def test_file_mancante_errore_in_italiano(ff, tmp_path):
     cartella = crea(tmp_path)
     with pytest.raises(ErroreProgetto, match="Non riesco a leggere"):
-        scegli_copertina_azione(cartella, tmp_path / "non_c_e.jpg", ffmpeg=ff)
+        scegli_copertina_azione(cartella, tmp_path / "non_c_e.jpg", ffmpeg=ff, opzioni=OpzioniCompressione())

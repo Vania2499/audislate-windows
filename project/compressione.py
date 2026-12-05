@@ -26,8 +26,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
-from audio.codifica import Opzioni, comprimi_wav, leggi_wav
+from audio.codifica import SUFFISSO_TEMPORANEO, Opzioni, _estrai_copertina, comprimi_wav, leggi_wav
 from audio.copertina import normalizza_copertina, valida_copertina
+from audio.copertina_file import riscrivi_copertina
 from audio.errori import CodificaAnnullata, CodificaFallita, CopertinaNonValida
 from audio.ffmpeg import Ffmpeg
 from audio.m4b import CapitoloM4b, TagLibro, crea_m4b
@@ -315,6 +316,122 @@ def crea_m4b_libro(progetto: Progetto, ffmpeg: Ffmpeg, opzioni: OpzioniM4b | Non
     if precedente is not None and precedente.file != relativo:
         progetto.percorso(precedente.file).unlink(missing_ok=True)
     return EsitoM4b(r.percorso, False, r.byte, r.durata_s, r.capitoli, r.secondi_lavoro, n)
+
+
+# ---------------------------------------------------------------- copertina cambiata (W3b)
+
+@dataclass(frozen=True)
+class RiepilogoCopertina:
+    aggiornati: list[int | None] = field(default_factory=list)  # ordine dei capitoli riscritti; None = il M4B
+    gia_a_posto: int = 0  # file che avevano già questa copertina
+    da_rifare: list[Obsoleto] = field(default_factory=list)  # non toccati: opzioni, tag o audio diversi, o file sparito
+    avvisi: list[str] = field(default_factory=list)
+
+
+def _impronta_con_copertina_del_file(ffmpeg: Ffmpeg, file: Path, calcola: Callable[[Path | None], str]) -> tuple[str, bytes | None]:
+    """L'impronta che il file avrebbe con la copertina che ha dentro adesso (la sua, estratta senza ricodificare), e quei byte.
+    `calcola(copertina)` costruisce l'impronta con un file di copertina (None se il file non ne ha)."""
+    appoggio = file.with_name(file.name + ".vecchia" + SUFFISSO_TEMPORANEO)
+    try:
+        dati = _estrai_copertina(ffmpeg, file, appoggio, 60)
+        return calcola(appoggio if dati is not None else None), dati
+    finally:
+        appoggio.unlink(missing_ok=True)
+
+
+def aggiorna_copertina_libro(progetto: Progetto, ffmpeg: Ffmpeg, opzioni: OpzioniCompressione | None = None,
+                             opzioni_m4b: OpzioniM4b | None = None, *, annulla: Callable[[], bool] | None = None,
+                             avanzamento: Callable[[int, int], None] | None = None) -> RiepilogoCopertina:
+    """Dopo un cambio di copertina mette quella nuova dentro i file compressi già fatti (capitoli e M4B) SENZA ricodificare, e
+    ne registra la nuova impronta così non risultano «da rifare». Un file si aggiorna solo se, a parte la copertina, era
+    aggiornato con le opzioni date (si controlla ricalcolando l'impronta con la copertina che ha dentro); gli altri non si
+    toccano e finiscono in `da_rifare`. Il primo errore vero ferma tutto (i file già fatti restano aggiornati); l'annullamento
+    solleva CodificaAnnullata. `avanzamento(fatti, totale)` si chiama prima di ogni file e alla fine."""
+    opzioni = opzioni or OpzioniCompressione()
+    opzioni_m4b = opzioni_m4b or OpzioniM4b(None, opzioni.normalizza)
+    formato, bitrate = Opzioni(opzioni.formato, opzioni.bitrate_kbps).risolvi()
+    nuova = prepara_copertina(progetto, ffmpeg)
+    if nuova is None:
+        return RiepilogoCopertina(avvisi=_avviso_copertina(progetto, nuova))
+    dati_nuova = nuova.read_bytes()
+    righe = progetto.compressi()
+    riga_m4b = progetto.m4b()
+    totale = len(righe) + (1 if riga_m4b else 0)
+    stati = {c.ordine: c.stato for c in progetto.capitoli()}
+    letti = [o for o in stati if stati[o] != "escluso"]
+    aggiornati: list[int | None] = []
+    da_rifare: list[Obsoleto] = []
+    a_posto = 0
+    fatti = 0
+
+    def passo() -> None:
+        nonlocal fatti
+        _controlla_annullo(annulla)
+        if avanzamento:
+            avanzamento(fatti, totale)
+        fatti += 1
+
+    for r in righe:
+        passo()
+        file = progetto.percorso(r.file)
+        if not file.is_file():
+            da_rifare.append(Obsoleto(r.capitolo, r.formato, MOTIVO_FILE_SPARITO))
+            continue
+        if r.formato != formato.nome or stati.get(r.capitolo) != "completato":
+            da_rifare.append(Obsoleto(r.capitolo, r.formato, MOTIVO_CAMBIATO))
+            continue
+        try:
+            wav = _wav_del_capitolo(progetto, r.capitolo)
+        except StatoNonValido:
+            da_rifare.append(Obsoleto(r.capitolo, r.formato, MOTIVO_CAMBIATO))
+            continue
+        tag = _tag_capitolo(progetto, r.capitolo, letti)
+        attesa, vecchia = _impronta_con_copertina_del_file(
+            ffmpeg, file, lambda c: _impronta_capitolo(tag, formato.nome, bitrate, opzioni.normalizza, c, wav))
+        if attesa != r.impronta:
+            da_rifare.append(Obsoleto(r.capitolo, r.formato, MOTIVO_CAMBIATO))
+            continue
+        if vecchia == dati_nuova:
+            a_posto += 1
+            continue
+        esito = riscrivi_copertina(ffmpeg, file, nuova, formato.nome, tag=tag, annulla=annulla)
+        progetto.segna_compresso(r.capitolo, r.formato, r.file, bitrate_kbps=r.bitrate_kbps, byte=esito.byte, durata_s=r.durata_s,
+                                 impronta=_impronta_capitolo(tag, formato.nome, bitrate, opzioni.normalizza, nuova, wav),
+                                 normalizzato=r.normalizzato, lufs_dopo=r.lufs_dopo)
+        aggiornati.append(r.capitolo)
+
+    if riga_m4b is not None:
+        passo()
+        file = progetto.percorso(riga_m4b.file)
+        elenco: list[tuple[int, str, Path]] = []
+        if not file.is_file():
+            da_rifare.append(Obsoleto(None, "m4b", MOTIVO_FILE_SPARITO))
+        else:
+            try:
+                if letti and all(stati[o] == "completato" for o in letti):
+                    elenco = [(o, progetto.capitolo(o).titolo, _wav_del_capitolo(progetto, o)) for o in letti]
+            except StatoNonValido:
+                elenco = []
+            if not elenco:
+                da_rifare.append(Obsoleto(None, "m4b", MOTIVO_CAMBIATO))
+        if elenco:
+            _, bitrate_m4b = Opzioni("m4a", opzioni_m4b.bitrate_kbps).risolvi()
+            attesa, vecchia = _impronta_con_copertina_del_file(
+                ffmpeg, file, lambda c: _impronta_m4b(progetto, bitrate_m4b, opzioni_m4b.normalizza, c, elenco))
+            if attesa != riga_m4b.impronta:
+                da_rifare.append(Obsoleto(None, "m4b", MOTIVO_CAMBIATO))
+            elif vecchia == dati_nuova:
+                a_posto += 1
+            else:
+                esito = riscrivi_copertina(ffmpeg, file, nuova, "m4b", annulla=annulla)
+                progetto.segna_m4b(riga_m4b.file, bitrate_kbps=riga_m4b.bitrate_kbps, byte=esito.byte, durata_s=riga_m4b.durata_s,
+                                   capitoli=riga_m4b.capitoli,
+                                   impronta=_impronta_m4b(progetto, bitrate_m4b, opzioni_m4b.normalizza, nuova, elenco),
+                                   normalizzato=riga_m4b.normalizzato, lufs_dopo=riga_m4b.lufs_dopo)
+                aggiornati.append(None)
+    if avanzamento:
+        avanzamento(totale, totale)
+    return RiepilogoCopertina(aggiornati, a_posto, da_rifare)
 
 
 # ---------------------------------------------------------------- cosa va rifatto
