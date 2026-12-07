@@ -11,6 +11,8 @@ from pathlib import Path
 
 import pytest
 
+from messaggi import t
+
 import project.condivisione as modulo
 from android_importer import importa_come_android
 from extractors.modelli import Book, Chapter
@@ -18,7 +20,7 @@ from project import (CompressioneObsoleta, Configurazione, EsportazioneAnnullata
                      ImpostazioneProgettoNonValida, Progetto, esporta_cartella, esporta_m4b, esporta_zip, nome_zip,
                      percorso_capitolo, percorso_spezzone, leggi_testo_capitolo)
 from project.compressione import FILE_COPERTINA_RIDOTTA, nome_file_capitolo
-from project.condivisione import AVVISO_OPUS, _unita_utf16
+from project.condivisione import _unita_utf16
 from textprep import prepara_libro
 from textprep.modelli import Opzioni
 
@@ -283,7 +285,7 @@ def test_nessun_capitolo_letto(tmp_path):
 def test_opus_ha_estensione_giusta_e_avviso(tmp_path):
     p = costruisci(tmp_path, formati=("opus",))
     e = esporta_zip(p, tmp_path / "out.zip", formato="opus")
-    assert AVVISO_OPUS in e.avvisi
+    assert t("exp_avviso_opus") in e.avvisi
     m = metadata(e.percorso)
     assert [c["audioFile"] for c in m["chapters"]] == ["01_Il_vecchio.opus", "02_Perch____cos_.opus", "03_La_fine.opus"]
     p.chiudi()

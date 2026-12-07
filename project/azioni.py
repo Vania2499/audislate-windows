@@ -37,6 +37,8 @@ from .compressione import (FILE_COPERTINA_RIDOTTA, FILE_COPERTINA_UTENTE, EsitoM
 from .condivisione import EsitoEsportazione, esporta_zip, leggi_testo_capitolo
 from .db import FILE_STATO, Configurazione, Progetto, cartella_progetti
 from .registro import registro
+from messaggi import t
+
 from .errori import (CompressioneObsoleta, ErroreProgetto, EsportazioneAnnullata, ImportazioneAnnullata, LavoroGiaAttivo,
                      LibroIncompleto)
 from .impostazioni import leggi as leggi_impostazioni
@@ -114,7 +116,7 @@ def importa_percorsi(percorsi: Sequence[str | Path], *, radice: str | Path | Non
     """Importa i libri. Se FFmpeg non c'è, solleva l'errore di `trova_ffmpeg` (in italiano) senza importare nulla.
     Un libro con lo stesso id di condivisione di uno già in libreria si importa lo stesso, con un nuovo id e un avviso."""
     if not percorsi:
-        raise ErroreProgetto("Non c'è niente da importare.")
+        raise ErroreProgetto(t("azi_niente_da_importare"))
     radice = Path(radice) if radice is not None else cartella_progetti()
     gruppi = _gruppi(percorsi)
     ff = ffmpeg or trova_ffmpeg()
@@ -130,7 +132,7 @@ def importa_percorsi(percorsi: Sequence[str | Path], *, radice: str | Path | Non
             avvisi = list(libro.avvisi)
             if libro.id_condivisione and libro.id_condivisione in noti:
                 libro.id_condivisione = str(uuid.uuid4())
-                avvisi.append("Hai già in libreria un libro con lo stesso identificativo: questo è stato aggiunto come libro nuovo.")
+                avvisi.append(t("azi_stesso_id"))
             radice.mkdir(parents=True, exist_ok=True)
             cartella = _cartella_nuova(radice, libro.titolo)
             progetto = Progetto.crea_importato(cartella, libro, ff, ora=ora, annulla=annulla)
@@ -145,7 +147,7 @@ def importa_percorsi(percorsi: Sequence[str | Path], *, radice: str | Path | Non
         except ErroreProgetto as e:
             falliti.append(ImportazioneFallita(nome, str(e)))
         except OSError:
-            falliti.append(ImportazioneFallita(nome, "Non riesco a leggere o a scrivere i file (disco pieno o file non accessibile)."))
+            falliti.append(ImportazioneFallita(nome, t("azi_disco_pieno")))
         finally:
             if libro is not None:
                 libro.chiudi()
@@ -164,7 +166,7 @@ def crea_libri_da_testo(percorsi: Sequence[str | Path], *, radice: str | Path | 
     La voce è quella delle Impostazioni, se `configurazione` manca. Un libro che fallisce non ferma gli altri.
     I messaggi sono in italiano e non contengono testo del libro (delle sorgenti si dà solo il nome)."""
     if not percorsi:
-        raise ErroreProgetto("Non c'è niente da importare.")
+        raise ErroreProgetto(t("azi_niente_da_importare"))
     radice = Path(radice) if radice is not None else cartella_progetti()
     configurazione = configurazione or leggi_impostazioni().impostazioni.configurazione_nuovo_libro()
     importati: list[LibroImportato] = []
@@ -179,7 +181,7 @@ def crea_libri_da_testo(percorsi: Sequence[str | Path], *, radice: str | Path | 
             # la lingua viene dalla voce: mai le regole italiane per una voce di un'altra lingua
             preparato = prepara_libro(libro, Opzioni(lingua=lingua_della_voce(configurazione.voce)))
             if not any(c.letto for c in preparato.capitoli):
-                raise ErroreProgetto("Nel libro non c'è testo da leggere.")
+                raise ErroreProgetto(t("azi_nessun_testo"))
             radice.mkdir(parents=True, exist_ok=True)
             cartella = _cartella_nuova(radice, libro.titolo)
             progetto = Progetto.crea(cartella, preparato, configurazione, copertina=libro.copertina, ora=ora)
@@ -192,10 +194,10 @@ def crea_libri_da_testo(percorsi: Sequence[str | Path], *, radice: str | Path | 
             falliti.append(ImportazioneFallita(sorgente.name, str(e)))
             _pulisci_nuova(cartella)
         except OSError:
-            falliti.append(ImportazioneFallita(sorgente.name, "Non riesco a leggere o a scrivere i file (disco pieno o file non accessibile)."))
+            falliti.append(ImportazioneFallita(sorgente.name, t("azi_disco_pieno")))
             _pulisci_nuova(cartella)
         except Exception as e:  # nessun testo del libro: solo il tipo
-            falliti.append(ImportazioneFallita(sorgente.name, f"Il libro non si può leggere ({type(e).__name__})."))
+            falliti.append(ImportazioneFallita(sorgente.name, t("azi_libro_non_leggibile", tipo=type(e).__name__)))
             _pulisci_nuova(cartella)
     return EsitoImportazione(importati, falliti)
 
@@ -262,7 +264,7 @@ def comprimi_libro_azione(cartella: str | Path, *, opzioni: OpzioniCompressione 
     opzioni = opzioni or leggi_impostazioni().impostazioni.opzioni_compressione()
     with Progetto.apri(cartella) as progetto:
         if _solo_audio(progetto):
-            raise ErroreProgetto("Questo libro è solo audio: non si comprime.")
+            raise ErroreProgetto(t("azi_solo_audio"))
         try:
             r = comprimi_libro(progetto, ff, opzioni, rifai_obsoleti=rifai, annulla=annulla, avanzamento=avanzamento)
         except CodificaAnnullata:
@@ -308,16 +310,15 @@ def elimina_libro(cartella: str | Path, *, radice: str | Path | None = None) -> 
         p = Path(cartella).resolve()
         base = radice_p.resolve()
     except OSError:
-        raise ErroreProgetto("Il libro non si trova più.") from None
+        raise ErroreProgetto(t("azi_libro_non_trovato")) from None
     if p.parent != base or not p.is_dir() or not (p / FILE_STATO).is_file():
-        raise ErroreProgetto("Questa cartella non è un libro della libreria: non la elimino.")
+        raise ErroreProgetto(t("azi_non_e_libro"))
     if occupato(p / NOME_BLOCCO):
-        raise ErroreProgetto("C'è una conversione in corso per questo libro: annullala prima di eliminarlo.")
+        raise ErroreProgetto(t("azi_conversione_in_corso"))
     try:
         shutil.rmtree(p)
     except OSError:
-        raise ErroreProgetto("Non riesco a eliminare tutti i file del libro: forse sono aperti in un altro programma. "
-                             "Chiudili e riprova.") from None
+        raise ErroreProgetto(t("azi_eliminazione_fallita")) from None
     registro().info("Libro eliminato")
 
 
@@ -353,7 +354,7 @@ def scegli_copertina_azione(cartella: str | Path, immagine: str | Path, *, ffmpe
         with open(immagine, "rb") as f:
             dati = f.read(MAX_BYTE_COPERTINA + 1)
     except OSError:
-        raise ErroreProgetto("Non riesco a leggere l'immagine scelta.") from None
+        raise ErroreProgetto(t("azi_immagine_illeggibile")) from None
     with Progetto.apri(cartella) as p:
         try:
             normalizza_copertina(ff, dati, p.cartella / FILE_COPERTINA_UTENTE, lato_max=LATO_COPERTINA_UTENTE)
@@ -381,9 +382,9 @@ def leggi_capitolo_azione(cartella: str | Path, ordine: int) -> TestoCapitolo:
         cap = p.capitolo(ordine)
         testo = "" if cap.stato == "escluso" else leggi_testo_capitolo(p, ordine)
     if occupato(Path(cartella) / NOME_BLOCCO):
-        return TestoCapitolo(cap.titolo, testo, False, "C'è una conversione in corso: il testo non si può modificare ora.")
+        return TestoCapitolo(cap.titolo, testo, False, t("azi_conversione_testo"))
     if cap.stato not in ("da_fare", "errore", "escluso"):
-        return TestoCapitolo(cap.titolo, testo, False, "Il capitolo è già convertito: il testo è solo da leggere.")
+        return TestoCapitolo(cap.titolo, testo, False, t("azi_capitolo_gia_convertito"))
     return TestoCapitolo(cap.titolo, testo, True)
 
 
@@ -395,7 +396,7 @@ def _titolo_letto(p: Progetto, titolo: str) -> str:
     try:
         return titolo_parlato(titolo, Opzioni(lingua=lingua_della_voce(p.libro().configurazione.voce)))
     except PacchettoLinguaError:
-        raise ErroreProgetto("Non riesco a preparare il titolo nella lingua di questo libro.") from None
+        raise ErroreProgetto(t("azi_titolo_lingua")) from None
 
 
 def salva_testo_capitolo_azione(cartella: str | Path, ordine: int, testo: str, titolo: str | None = None) -> int:
@@ -403,11 +404,11 @@ def salva_testo_capitolo_azione(cartella: str | Path, ordine: int, testo: str, t
     di spezzoni. `titolo`: il nuovo titolo del capitolo (None = invariato); il titolo parlato si ricalcola con le regole della
     lingua del libro. Rifiuta se una conversione è in corso o se il capitolo è già convertito."""
     if occupato(Path(cartella) / NOME_BLOCCO):
-        raise ErroreProgetto("C'è una conversione in corso: il testo non si può modificare ora.")
+        raise ErroreProgetto(t("azi_conversione_testo"))
     if titolo is not None:
         titolo = " ".join(titolo.split())
         if len(titolo) > MAX_TITOLO:
-            raise ErroreProgetto(f"Il titolo è troppo lungo: al massimo {MAX_TITOLO} caratteri.")
+            raise ErroreProgetto(t("azi_titolo_lungo", max=MAX_TITOLO))
     paragrafi = [" ".join(r.split()) for r in re.split(r"\n\s*\n", testo)]
     paragrafi = [r for r in paragrafi if r]
     spezzoni = spezza(paragrafi, Opzioni().limite_spezzone)
@@ -432,18 +433,18 @@ def attiva_capitoli_azione(cartella: str | Path, ordini: Sequence[int]) -> int:
         raise LavoroGiaAttivo()
     with Progetto.apri(cartella) as p:
         attivi = _da_attivare(p, ordini)
-        vuoti = [o for o, t in attivi.items() if not t.strip()]
+        vuoti = [o for o, testo in attivi.items() if not testo.strip()]
         if vuoti:
-            raise ErroreProgetto(f"Il capitolo {vuoti[0]} non ha né titolo né testo da leggere: togli la spunta o scrivi il testo.")
-        for o, t in attivi.items():
-            p.attiva_capitolo_escluso(o, t)
+            raise ErroreProgetto(t("azi_capitolo_vuoto", n=vuoti[0]))
+        for o, testo in attivi.items():
+            p.attiva_capitolo_escluso(o, testo)
     return len(attivi)
 
 
 def caratteri_titoli_esclusi(cartella: str | Path, ordini: Sequence[int]) -> int:
     """Caratteri dei titoli che si leggeranno per i capitoli esclusi scelti (servono alla quota Google)."""
     with Progetto.apri(cartella) as p:
-        return sum(len(t.strip()) for t in _da_attivare(p, ordini).values())
+        return sum(len(testo.strip()) for testo in _da_attivare(p, ordini).values())
 
 
 def _lancia(comando: list[str]) -> None:
@@ -458,8 +459,8 @@ def mostra_in_esplora(percorso: str | Path, *, lancia: Callable[[list[str]], Non
     elif p.is_file():
         comando = ["explorer", f"/select,{os.path.normpath(p)}"]
     else:
-        raise ErroreProgetto("Il file o la cartella non esiste più.")
+        raise ErroreProgetto(t("azi_percorso_inesistente"))
     try:
         (lancia or _lancia)(comando)
     except OSError:
-        raise ErroreProgetto("Non riesco ad aprire Esplora file.") from None
+        raise ErroreProgetto(t("azi_esplora_fallito")) from None

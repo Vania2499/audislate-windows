@@ -925,15 +925,15 @@ class Progetto:
         stato = {o: s for o, s in self._con.execute("SELECT ordine, stato FROM capitolo")}
         for r in self.compressi():
             if not self.percorso(r.file).is_file():
-                obsoleti.append(Obsoleto(r.capitolo, r.formato, "Il file non c'è più."))
+                obsoleti.append(Obsoleto(r.capitolo, r.formato, t("cmp_motivo_sparito")))
             elif stato.get(r.capitolo) != "completato":
-                obsoleti.append(Obsoleto(r.capitolo, r.formato, "Il capitolo va rifatto: il suo audio non c'è più."))
+                obsoleti.append(Obsoleto(r.capitolo, r.formato, t("prj_motivo_audio_sparito")))
         m = self.m4b()
         if m is not None:
             if not self.percorso(m.file).is_file():
-                obsoleti.append(Obsoleto(None, "m4b", "Il file non c'è più."))
+                obsoleti.append(Obsoleto(None, "m4b", t("cmp_motivo_sparito")))
             elif any(s not in ("completato", "escluso") for s in stato.values()):
-                obsoleti.append(Obsoleto(None, "m4b", "Un capitolo va rifatto: il libro non è più completo."))
+                obsoleti.append(Obsoleto(None, "m4b", t("prj_motivo_libro_incompleto")))
         return obsoleti
 
     # ---------------------------------------------------------------- lavori

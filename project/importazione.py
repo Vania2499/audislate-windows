@@ -39,6 +39,8 @@ from audio.copertina import valida_copertina
 from audio.errori import CopertinaNonValida
 from audio.ffmpeg import Ffmpeg, esegui
 
+from messaggi import t
+
 from .errori import ImportazioneAnnullata, ImportazioneNonValida
 
 ESTENSIONI_AUDIO = (".mp3", ".wav", ".m4a", ".aac", ".ogg")
@@ -87,7 +89,7 @@ class Sorgente:
         try:
             return self._aprire(nome)
         except (OSError, ValueError, KeyError, zipfile.BadZipFile, RuntimeError, NotImplementedError):
-            raise ImportazioneNonValida("Non riesco a leggere un file della sorgente.") from None
+            raise ImportazioneNonValida(t("imp_file_illeggibile")) from None
 
     def leggi(self, nome: str, massimo: int) -> bytes:
         """I byte del file; oltre `massimo` (anche se la sorgente ne dichiara meno) è un errore."""
@@ -95,9 +97,9 @@ class Sorgente:
             try:
                 dati = f.read(massimo + 1)
             except (OSError, zipfile.BadZipFile, RuntimeError, NotImplementedError, EOFError):
-                raise ImportazioneNonValida("Non riesco a leggere un file della sorgente.") from None
+                raise ImportazioneNonValida(t("imp_file_illeggibile")) from None
         if len(dati) > massimo:
-            raise ImportazioneNonValida("Un file della sorgente è più grande del consentito.")
+            raise ImportazioneNonValida(t("imp_file_troppo_grande"))
         return dati
 
     def chiudi(self) -> None:
@@ -142,33 +144,33 @@ def _nome_valido(nome: str) -> bool:
 
 def _controlla_voci(nomi: list[str], byte_dichiarati: int) -> None:
     if len(nomi) > MAX_VOCI:
-        raise ImportazioneNonValida("La sorgente contiene troppi file.")
+        raise ImportazioneNonValida(t("imp_troppi_file"))
     visti: set[str] = set()
     for n in nomi:
         if not _nome_valido(n):
-            raise ImportazioneNonValida("La sorgente contiene un percorso non valido.")
+            raise ImportazioneNonValida(t("imp_percorso_non_valido"))
         k = n.lower()
         if k in visti:
-            raise ImportazioneNonValida("La sorgente contiene due file con lo stesso nome.")
+            raise ImportazioneNonValida(t("imp_nomi_doppi"))
         visti.add(k)
     if byte_dichiarati > MAX_BYTE_TOTALI:
-        raise ImportazioneNonValida("La sorgente è troppo grande (oltre 4 GB).")
+        raise ImportazioneNonValida(t("imp_troppo_grande"))
 
 
 def _da_zip(percorso: Path) -> tuple[Sorgente, str]:
     try:
         z = zipfile.ZipFile(percorso)
     except (zipfile.BadZipFile, OSError):
-        raise ImportazioneNonValida("Il file zip non è leggibile.") from None
+        raise ImportazioneNonValida(t("imp_zip_illeggibile")) from None
     try:
         voci: dict[str, zipfile.ZipInfo] = {}
         for v in z.infolist():
             if v.is_dir():
                 continue
             if v.flag_bits & 0x1:
-                raise ImportazioneNonValida("Lo zip è protetto da password: non si può importare.")
+                raise ImportazioneNonValida(t("imp_zip_password"))
             if v.compress_type not in _COMPRESSIONI:
-                raise ImportazioneNonValida("Lo zip usa una compressione non supportata.")
+                raise ImportazioneNonValida(t("imp_zip_compressione"))
             voci[v.filename] = v
         _controlla_voci(list(voci), sum(v.file_size for v in voci.values()))
     except BaseException:
@@ -188,10 +190,10 @@ def _da_cartella(percorso: Path) -> tuple[Sorgente, str]:
                     continue
                 voci[p.relative_to(percorso).as_posix()] = p
                 if len(voci) > MAX_VOCI:
-                    raise ImportazioneNonValida("La sorgente contiene troppi file.")
+                    raise ImportazioneNonValida(t("imp_troppi_file"))
         dimensioni = {n: p.stat().st_size for n, p in voci.items()}
     except OSError:
-        raise ImportazioneNonValida("Non riesco a leggere la cartella.") from None
+        raise ImportazioneNonValida(t("imp_cartella_illeggibile")) from None
     _controlla_voci(list(voci), sum(dimensioni.values()))
     return Sorgente(dimensioni, lambda n: open(voci[n], "rb")), percorso.name
 
@@ -203,16 +205,16 @@ def _da_file(percorsi: list[Path]) -> tuple[Sorgente, str]:
         if ext in ESTENSIONI_RIFIUTATE:
             raise ImportazioneNonValida(_messaggio_rifiutato(ext))
         if ext not in ESTENSIONI_AUDIO:
-            raise ImportazioneNonValida(f"Il formato {ext or 'del file'} non è supportato: servono file {_elenco_formati()}.")
+            raise ImportazioneNonValida(t("imp_formato_non_supportato", ext=ext or t("imp_del_file"), elenco=_elenco_formati()))
         if not p.is_file() or p.is_symlink():
-            raise ImportazioneNonValida("Uno dei file non esiste o non è un file.")
+            raise ImportazioneNonValida(t("imp_file_inesistente"))
         if p.name in voci:
-            raise ImportazioneNonValida("Due file hanno lo stesso nome.")
+            raise ImportazioneNonValida(t("imp_file_nomi_uguali"))
         voci[p.name] = p
     try:
         dimensioni = {n: p.stat().st_size for n, p in voci.items()}
     except OSError:
-        raise ImportazioneNonValida("Non riesco a leggere uno dei file.") from None
+        raise ImportazioneNonValida(t("imp_file_non_leggibile")) from None
     _controlla_voci(list(voci), sum(dimensioni.values()))
     madri = {p.parent for p in percorsi}
     return Sorgente(dimensioni, lambda n: open(voci[n], "rb")), (next(iter(madri)).name if len(madri) == 1 else "")
@@ -223,8 +225,7 @@ def _elenco_formati() -> str:
 
 
 def _messaggio_rifiutato(ext: str) -> str:
-    return (f"Il formato {ext} non si può importare: l'app Android accetta solo {_elenco_formati()}. "
-            "Converti il file in M4A o MP3 e riprova.")
+    return t("imp_formato_android", ext=ext, elenco=_elenco_formati())
 
 
 # ------------------------------------------------------------------------------------------------ regole Android
@@ -280,7 +281,7 @@ def _controlla_audio(nome: str) -> str:
     if ext in ESTENSIONI_RIFIUTATE:
         raise ImportazioneNonValida(_messaggio_rifiutato(ext))
     if ext not in ESTENSIONI_AUDIO:
-        raise ImportazioneNonValida(f"Un file audio ha un formato non supportato: servono file {_elenco_formati()}.")
+        raise ImportazioneNonValida(t("imp_audio_formato", elenco=_elenco_formati()))
     return ext
 
 
@@ -288,7 +289,7 @@ def _testo_di(sorgente: Sorgente, nome: str) -> tuple[str, int]:
     try:
         testo = sorgente.leggi(nome, MAX_BYTE_TESTO).decode("utf-8")
     except UnicodeDecodeError:
-        raise ImportazioneNonValida("Un file di testo non è in UTF-8.") from None
+        raise ImportazioneNonValida(t("imp_testo_non_utf8")) from None
     return testo, _utf16(testo)
 
 
@@ -296,14 +297,13 @@ def _da_metadata(sorgente: Sorgente, campi, voci, avvisi: list[str]) -> list[Cap
     nomi = set(sorgente.nomi)
     mancanti = [i + 1 for i, v in enumerate(voci) if v[1] not in nomi]
     if mancanti:
-        raise ImportazioneNonValida(f"Mancano {len(mancanti)} file audio indicati nei capitoli ({_elenco(mancanti)}): "
-                                    "lo zip è incompleto, niente è stato importato.")
+        raise ImportazioneNonValida(t("imp_mancano_audio", n=len(mancanti), elenco=_elenco(mancanti)))
     usati: set[str] = set()
     capitoli, senza_testo = [], 0
     for titolo, audio, nome_testo, durata, caratteri in voci:
         ext = _controlla_audio(audio)
         if audio.lower() in usati:
-            raise ImportazioneNonValida("Due capitoli puntano allo stesso file audio.")
+            raise ImportazioneNonValida(t("imp_capitoli_stesso_file"))
         usati.add(audio.lower())
         testo = None
         if nome_testo:
@@ -313,7 +313,7 @@ def _da_metadata(sorgente: Sorgente, campi, voci, avvisi: list[str]) -> list[Cap
                 senza_testo += 1
         capitoli.append(CapitoloDaImportare(titolo, audio, ext, sorgente.dimensione(audio), durata or None, testo, caratteri))
     if senza_testo:
-        avvisi.append(f"{senza_testo} capitoli hanno il testo indicato ma mancante: si importano senza testo.")
+        avvisi.append(t("imp_avviso_senza_testo", n=senza_testo))
     return capitoli
 
 
@@ -358,7 +358,7 @@ def _copertina(sorgente: Sorgente, avvisi: list[str]) -> tuple[bytes, str] | Non
         dati = sorgente.leggi(nome, MAX_BYTE_COPERTINA)
         return dati, valida_copertina(dati).tipo
     except (CopertinaNonValida, ImportazioneNonValida) as e:
-        avvisi.append(f"La copertina non è utilizzabile ({e}): il libro si importa senza copertina.")
+        avvisi.append(t("imp_avviso_copertina", motivo=e))
         return None
 
 
@@ -376,11 +376,11 @@ def leggi_sorgente(percorso: str | Path | Sequence[str | Path]) -> LibroDaImport
         elif p.is_file():
             sorgente, nome_base = _da_file([p])
         else:
-            raise ImportazioneNonValida("La sorgente da importare non esiste.")
+            raise ImportazioneNonValida(t("imp_sorgente_inesistente"))
     else:
         elenco = [Path(x) for x in percorso]
         if not elenco:
-            raise ImportazioneNonValida("Non c'è niente da importare.")
+            raise ImportazioneNonValida(t("imp_niente_da_importare"))
         sorgente, nome_base = _da_file(elenco)
     try:
         avvisi: list[str] = []
@@ -391,14 +391,14 @@ def leggi_sorgente(percorso: str | Path | Sequence[str | Path]) -> LibroDaImport
                 campi = {k: v for k, v in letto[0].items() if v}
                 capitoli = _da_metadata(sorgente, letto[0], letto[1], avvisi)
             else:
-                avvisi.append("Il file metadata.json non è leggibile o non ha capitoli: uso i nomi dei file.")
+                avvisi.append(t("imp_avviso_metadata"))
         if not capitoli:
             capitoli, info = _da_nomi(sorgente)
             campi = {**campi, **info}
         if not capitoli:
-            raise ImportazioneNonValida("Non ho trovato né capitoli né file audio da importare.")
+            raise ImportazioneNonValida(t("imp_nessun_capitolo"))
         if sum(c.byte for c in capitoli) > MAX_BYTE_TOTALI:
-            raise ImportazioneNonValida("Il libro è troppo grande (oltre 4 GB).")
+            raise ImportazioneNonValida(t("imp_libro_troppo_grande"))
         copertina = _copertina(sorgente, avvisi)
         return LibroDaImportare(
             titolo=campi.get("titolo") or _pulito(nome_base) or TITOLO_PREDEFINITO,
@@ -426,13 +426,13 @@ def copia_audio(sorgente: Sorgente, nome: str, destinazione: Path, attesi: int, 
                     raise ImportazioneAnnullata()
                 totale += len(blocco)
                 if totale > limite:
-                    raise ImportazioneNonValida("Un file audio è più grande di quanto dichiarato o del consentito.")
+                    raise ImportazioneNonValida(t("imp_audio_oltre_dichiarato"))
                 dst.write(blocco)
         if totale != attesi:
-            raise ImportazioneNonValida("Un file audio è più corto di quanto dichiarato.")
+            raise ImportazioneNonValida(t("imp_audio_piu_corto"))
         os.replace(parziale, destinazione)
     except (OSError, zipfile.BadZipFile, RuntimeError, EOFError):
-        raise ImportazioneNonValida("Non riesco a copiare un file audio.") from None
+        raise ImportazioneNonValida(t("imp_copia_fallita")) from None
     finally:
         parziale.unlink(missing_ok=True)
     return totale
@@ -447,5 +447,5 @@ def durata_ms_file(ffmpeg: Ffmpeg, file: Path, timeout_s: float = 60.0) -> int:
     except (ValueError, KeyError, TypeError):
         ms = 0
     if codice != 0 or ms <= 0:
-        raise ImportazioneNonValida("Un file audio non è leggibile o è vuoto.")
+        raise ImportazioneNonValida(t("imp_audio_non_leggibile"))
     return ms

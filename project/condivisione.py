@@ -41,13 +41,14 @@ from audio.tag import pulisci
 
 from .compressione import FILE_COPERTINA_RIDOTTA, nome_sicuro
 from .db import Obsoleto, Progetto, RigaCapitolo, RigaCompresso
+from messaggi import t
+
 from .errori import (CompressioneObsoleta, EsportazioneAnnullata, EsportazioneIncompleta, EsportazioneNonValida,
                      ImpostazioneProgettoNonValida)
 
 ESTENSIONI = {"m4a": ".m4a", "opus": ".opus"}
 MAX_TITOLO = 500
 MAX_TITOLO_ZIP = 35
-AVVISO_OPUS = "Opus non è ancora provato sull'app Android: il M4A è il formato sicuro."
 GENERATORE = "Audislate per Windows"
 BLOCCO_COPIA = 1024 * 1024
 
@@ -96,8 +97,8 @@ def _voci_importate(progetto: Progetto, avvisi: list[str]) -> list[_Voce]:
     """Un libro importato si esporta com'è: i file audio con la loro estensione (nessuna ricompressione) e, dove c'è, il testo."""
     righe = progetto.audio_importati()
     if not righe:
-        raise EsportazioneNonValida("Non ci sono capitoli: non c'è niente da esportare.")
-    sparito = [Obsoleto(r.ordine, Path(r.file).suffix.lstrip("."), "Il file non c'è più.")
+        raise EsportazioneNonValida(t("exp_nessun_capitolo"))
+    sparito = [Obsoleto(r.ordine, Path(r.file).suffix.lstrip("."), t("cmp_motivo_sparito"))
                for r in righe if not progetto.percorso(r.file).is_file()]
     if sparito:
         raise CompressioneObsoleta(sparito)
@@ -115,7 +116,7 @@ def _voci_importate(progetto: Progetto, avvisi: list[str]) -> list[_Voce]:
         voci.append(_Voce(posizione, r.file, titolo, base + Path(r.file).suffix, base + ".txt" if testo is not None else None,
                           testo, _unita_utf16(testo) if testo is not None else r.caratteri, r.durata_ms))
     if senza_testo:
-        avvisi.append(f"{senza_testo} testi non si sono potuti leggere: escono senza testo.")
+        avvisi.append(t("exp_avviso_senza_testo", n=senza_testo))
     return voci
 
 
@@ -123,10 +124,10 @@ def _voci(progetto: Progetto, formato: str, solo_pronti: bool, avvisi: list[str]
     if progetto.libro().origine != "creato":
         return _voci_importate(progetto, avvisi), []  # il formato scelto non conta: non si ricomprime
     if formato not in ESTENSIONI:
-        raise ImpostazioneProgettoNonValida(f"Formato non valido: {formato}. Scegli tra {', '.join(ESTENSIONI)}.")
+        raise ImpostazioneProgettoNonValida(t("exp_formato_non_valido", formato=formato, elenco=", ".join(ESTENSIONI)))
     letti = [c for c in progetto.capitoli() if c.stato != "escluso"]
     if not letti:
-        raise EsportazioneNonValida("Non ci sono capitoli letti: non c'è niente da esportare.")
+        raise EsportazioneNonValida(t("exp_nessun_letto"))
     pronti: list[tuple[RigaCapitolo, RigaCompresso]] = []
     mancanti: list[int] = []
     sparito: list[Obsoleto] = []
@@ -135,7 +136,7 @@ def _voci(progetto: Progetto, formato: str, solo_pronti: bool, avvisi: list[str]
         if r is None:
             mancanti.append(c.ordine)
         elif not progetto.percorso(r.file).is_file():
-            sparito.append(Obsoleto(c.ordine, formato, "Il file non c'è più."))
+            sparito.append(Obsoleto(c.ordine, formato, t("cmp_motivo_sparito")))
         else:
             pronti.append((c, r))
     if sparito:
@@ -167,7 +168,7 @@ def _copertina(progetto: Progetto, avvisi: list[str]) -> tuple[str, Path] | None
             continue
         return ("cover.jpg" if tipo == "jpeg" else "cover.png"), f
     if candidati:
-        avvisi.append("La copertina non si può usare: l'esportazione esce senza copertina.")
+        avvisi.append(t("exp_avviso_copertina"))
     return None
 
 
@@ -204,10 +205,10 @@ def _metadata_json(progetto: Progetto, voci: list[_Voce]) -> str:
 
 def _messaggio_errore(e: OSError) -> str:
     if getattr(e, "errno", None) == errno.ENOSPC:
-        return "Spazio insufficiente sul disco di destinazione."
+        return t("exp_spazio_destinazione")
     if isinstance(e, PermissionError):
-        return "Non ho il permesso di scrivere nella destinazione."
-    return "Non riesco a scrivere nella destinazione."
+        return t("exp_permesso")
+    return t("exp_scrittura")
 
 
 def _controlla_spazio(destinazione: Path, necessari: int) -> None:
@@ -220,16 +221,16 @@ def _controlla_spazio(destinazione: Path, necessari: int) -> None:
         return  # non si riesce a misurare: si prova a scrivere, un errore vero arriverà
     margine = necessari + necessari // 50 + 1_000_000
     if liberi < margine:
-        raise EsportazioneNonValida(f"Spazio insufficiente nella destinazione: servono circa {margine // 1_000_000 + 1} MB.")
+        raise EsportazioneNonValida(t("exp_spazio", mb=margine // 1_000_000 + 1))
 
 
 def _prepara(progetto: Progetto, formato: str, solo_pronti: bool, ora: Callable[[], float]):
     avvisi: list[str] = []
     voci, saltati = _voci(progetto, formato, solo_pronti, avvisi)
     if formato == "opus" and progetto.libro().origine == "creato":
-        avvisi.append(AVVISO_OPUS)
+        avvisi.append(t("exp_avviso_opus"))
     if saltati:
-        avvisi.append(f"{len(saltati)} capitoli non sono pronti e non sono stati esportati.")
+        avvisi.append(t("exp_avviso_non_pronti", n=len(saltati)))
     copertina = _copertina(progetto, avvisi)
     testi = [("info.txt", _info_txt(progetto, voci, ora)), ("metadata.json", _metadata_json(progetto, voci))]
     return voci, saltati, avvisi, copertina, testi
@@ -286,7 +287,7 @@ def esporta_cartella(progetto: Progetto, destinazione: str | Path, *, formato: s
     voci, saltati, avvisi, copertina, testi = _prepara(progetto, formato, solo_pronti, ora)
     destinazione = Path(destinazione)
     if destinazione.exists():
-        raise EsportazioneNonValida("La cartella di destinazione esiste già: scegli un nome nuovo.")
+        raise EsportazioneNonValida(t("exp_cartella_esiste"))
     _controlla_spazio(destinazione, _byte(progetto, voci, copertina, testi))
     temporanea = destinazione.with_name(destinazione.name + ".parziale")
     try:
@@ -320,7 +321,7 @@ def esporta_m4b(progetto: Progetto, destinazione: str | Path, *,
     estensione `.m4a` si riproduce (provato a mano nella Fase 5f)."""
     riga = progetto.m4b()
     if riga is None:
-        raise EsportazioneNonValida("Il M4B di questo libro non è stato ancora creato.")
+        raise EsportazioneNonValida(t("exp_m4b_non_creato"))
     segnalati = [o for o in progetto.verifica_compressi() if o.formato == "m4b"]
     if segnalati:
         raise CompressioneObsoleta(segnalati)

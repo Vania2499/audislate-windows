@@ -134,3 +134,17 @@ def test_gli_errori_del_progetto_seguono_la_lingua():
     messaggi.imposta_lingua("en")
     assert "already running" in str(LavoroGiaAttivo())
     assert "2 chapters are still" in str(LibroIncompleto([3, 4], 5))
+
+
+def test_importazione_ed_esportazione_seguono_la_lingua(tmp_path):
+    from project.azioni import importa_percorsi
+    from project.errori import ErroreProgetto
+    with pytest.raises(ErroreProgetto) as e:
+        importa_percorsi([])
+    assert str(e.value) == "Non c'è niente da importare."
+    messaggi.imposta_lingua("es")
+    with pytest.raises(ErroreProgetto) as e:
+        importa_percorsi([])
+    assert str(e.value) == "No hay nada que importar."
+    messaggi.imposta_lingua("de")
+    assert t("cmp_motivo_sparito") == "Die Datei ist nicht mehr da."

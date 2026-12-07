@@ -36,7 +36,9 @@ from audio.normalizzazione import EsitoNormalizzazione, Normalizzazione
 from audio.tag import Tag
 
 from .db import Obsoleto, Progetto
-from .errori import CompressioneObsoleta, LibroIncompleto, StatoNonValido
+from messaggi import t
+
+from .errori import CompressioneObsoleta, LibroIncompleto, StatoNonValido, nome_stato
 
 CARTELLA_AUDIO = "audio"
 FILE_COPERTINA_RIDOTTA = "copertina_800.jpg"
@@ -45,8 +47,6 @@ VERSIONE_IMPRONTA = "c1"
 MAX_TITOLO_FILE = 35  # come l'app Android
 MAX_TITOLO_M4B = 60
 
-MOTIVO_FILE_SPARITO = "Il file non c'è più."
-MOTIVO_CAMBIATO = "Audio, opzioni, tag o copertina sono cambiati: il file è da rifare."
 
 
 @dataclass(frozen=True)
@@ -137,10 +137,10 @@ def _letti(progetto: Progetto) -> list[int]:
 def _wav_del_capitolo(progetto: Progetto, ordine: int) -> Path:
     cap = progetto.capitolo(ordine)
     if cap.stato != "completato" or not cap.file:
-        raise StatoNonValido(f"Il capitolo {ordine} è «{cap.stato}»: si comprime solo un capitolo completato.")
+        raise StatoNonValido(t("prj_stato_comprimi", ordine=ordine, stato=nome_stato(cap.stato)))
     wav = progetto.percorso(cap.file)
     if not wav.is_file():
-        raise StatoNonValido(f"Il file audio del capitolo {ordine} non c'è più: rifai il capitolo.")
+        raise StatoNonValido(t("cmp_wav_sparito", ordine=ordine))
     return wav
 
 
@@ -196,7 +196,7 @@ def prepara_copertina(progetto: Progetto, ffmpeg: Ffmpeg) -> Path | None:
 
 def _avviso_copertina(progetto: Progetto, copertina: Path | None) -> list[str]:
     if copertina is None and progetto.copertina() is not None:
-        return ["La copertina non si può usare: i file escono senza copertina."]
+        return [t("cmp_avviso_copertina")]
     return []
 
 
@@ -204,7 +204,7 @@ def _crea_cartella_audio(progetto: Progetto) -> None:
     try:
         (progetto.cartella / CARTELLA_AUDIO).mkdir(exist_ok=True)
     except OSError:
-        raise CodificaFallita("non riesco a creare la cartella dei file compressi") from None
+        raise CodificaFallita(t("cmp_cartella")) from None
 
 
 def _controlla_annullo(annulla: Callable[[], bool] | None) -> None:
@@ -231,7 +231,7 @@ def comprimi_capitolo(progetto: Progetto, ffmpeg: Ffmpeg, ordine: int, opzioni: 
         if progetto.compresso_valido(ordine, formato.nome, impronta):
             return EsitoCapitolo(ordine, progetto.percorso(precedente.file), True, precedente.byte, precedente.durata_s, 0.0)
         if not rifai:
-            motivo = MOTIVO_CAMBIATO if progetto.percorso(precedente.file).is_file() else MOTIVO_FILE_SPARITO
+            motivo = t("cmp_motivo_cambiato") if progetto.percorso(precedente.file).is_file() else t("cmp_motivo_sparito")
             raise CompressioneObsoleta([Obsoleto(ordine, formato.nome, motivo)])
 
     _crea_cartella_audio(progetto)
@@ -301,7 +301,7 @@ def crea_m4b_libro(progetto: Progetto, ffmpeg: Ffmpeg, opzioni: OpzioniM4b | Non
         if progetto.m4b_valido(impronta):
             return EsitoM4b(progetto.percorso(precedente.file), True, precedente.byte, precedente.durata_s, precedente.capitoli, 0.0)
         if not rifai:
-            motivo = MOTIVO_CAMBIATO if progetto.percorso(precedente.file).is_file() else MOTIVO_FILE_SPARITO
+            motivo = t("cmp_motivo_cambiato") if progetto.percorso(precedente.file).is_file() else t("cmp_motivo_sparito")
             raise CompressioneObsoleta([Obsoleto(None, "m4b", motivo)])
 
     libro = progetto.libro()
@@ -375,21 +375,21 @@ def aggiorna_copertina_libro(progetto: Progetto, ffmpeg: Ffmpeg, opzioni: Opzion
         passo()
         file = progetto.percorso(r.file)
         if not file.is_file():
-            da_rifare.append(Obsoleto(r.capitolo, r.formato, MOTIVO_FILE_SPARITO))
+            da_rifare.append(Obsoleto(r.capitolo, r.formato, t("cmp_motivo_sparito")))
             continue
         if r.formato != formato.nome or stati.get(r.capitolo) != "completato":
-            da_rifare.append(Obsoleto(r.capitolo, r.formato, MOTIVO_CAMBIATO))
+            da_rifare.append(Obsoleto(r.capitolo, r.formato, t("cmp_motivo_cambiato")))
             continue
         try:
             wav = _wav_del_capitolo(progetto, r.capitolo)
         except StatoNonValido:
-            da_rifare.append(Obsoleto(r.capitolo, r.formato, MOTIVO_CAMBIATO))
+            da_rifare.append(Obsoleto(r.capitolo, r.formato, t("cmp_motivo_cambiato")))
             continue
         tag = _tag_capitolo(progetto, r.capitolo, letti)
         attesa, vecchia = _impronta_con_copertina_del_file(
             ffmpeg, file, lambda c: _impronta_capitolo(tag, formato.nome, bitrate, opzioni.normalizza, c, wav))
         if attesa != r.impronta:
-            da_rifare.append(Obsoleto(r.capitolo, r.formato, MOTIVO_CAMBIATO))
+            da_rifare.append(Obsoleto(r.capitolo, r.formato, t("cmp_motivo_cambiato")))
             continue
         if vecchia == dati_nuova:
             a_posto += 1
@@ -405,7 +405,7 @@ def aggiorna_copertina_libro(progetto: Progetto, ffmpeg: Ffmpeg, opzioni: Opzion
         file = progetto.percorso(riga_m4b.file)
         elenco: list[tuple[int, str, Path]] = []
         if not file.is_file():
-            da_rifare.append(Obsoleto(None, "m4b", MOTIVO_FILE_SPARITO))
+            da_rifare.append(Obsoleto(None, "m4b", t("cmp_motivo_sparito")))
         else:
             try:
                 if letti and all(stati[o] == "completato" for o in letti):
@@ -413,13 +413,13 @@ def aggiorna_copertina_libro(progetto: Progetto, ffmpeg: Ffmpeg, opzioni: Opzion
             except StatoNonValido:
                 elenco = []
             if not elenco:
-                da_rifare.append(Obsoleto(None, "m4b", MOTIVO_CAMBIATO))
+                da_rifare.append(Obsoleto(None, "m4b", t("cmp_motivo_cambiato")))
         if elenco:
             _, bitrate_m4b = Opzioni("m4a", opzioni_m4b.bitrate_kbps).risolvi()
             attesa, vecchia = _impronta_con_copertina_del_file(
                 ffmpeg, file, lambda c: _impronta_m4b(progetto, bitrate_m4b, opzioni_m4b.normalizza, c, elenco))
             if attesa != riga_m4b.impronta:
-                da_rifare.append(Obsoleto(None, "m4b", MOTIVO_CAMBIATO))
+                da_rifare.append(Obsoleto(None, "m4b", t("cmp_motivo_cambiato")))
             elif vecchia == dati_nuova:
                 a_posto += 1
             else:
@@ -456,7 +456,7 @@ def da_rifare(progetto: Progetto, ffmpeg: Ffmpeg, opzioni: OpzioniCompressione |
             continue  # il WAV non c'è: lo dice il capitolo stesso, non il file compresso
         attesa = _impronta_capitolo(_tag_capitolo(progetto, r.capitolo, letti), formato.nome, bitrate, opzioni.normalizza, copertina, wav)
         if attesa != r.impronta:
-            trovati[(r.capitolo, r.formato)] = Obsoleto(r.capitolo, r.formato, MOTIVO_CAMBIATO)
+            trovati[(r.capitolo, r.formato)] = Obsoleto(r.capitolo, r.formato, t("cmp_motivo_cambiato"))
     riga_m4b = progetto.m4b()
     if m4b is not None and riga_m4b is not None and (None, "m4b") not in trovati and all(stati[o] == "completato" for o in letti):
         try:
@@ -466,5 +466,5 @@ def da_rifare(progetto: Progetto, ffmpeg: Ffmpeg, opzioni: OpzioniCompressione |
         if elenco:
             _, bitrate_m4b = Opzioni("m4a", m4b.bitrate_kbps).risolvi()
             if _impronta_m4b(progetto, bitrate_m4b, m4b.normalizza, copertina, elenco) != riga_m4b.impronta:
-                trovati[(None, "m4b")] = Obsoleto(None, "m4b", MOTIVO_CAMBIATO)
+                trovati[(None, "m4b")] = Obsoleto(None, "m4b", t("cmp_motivo_cambiato"))
     return sorted(trovati.values(), key=lambda o: (o.capitolo is None, o.capitolo or 0, o.formato))
