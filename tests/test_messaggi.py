@@ -115,3 +115,22 @@ def test_gli_avvisi_di_textprep_seguono_la_lingua():
     assert prepara_libro(libro).avvisi == ["Capitoli che non si leggono: 1 su 1."]
     messaggi.imposta_lingua("en")
     assert prepara_libro(libro).avvisi == ["Chapters that are not read: 1 of 1."]
+
+
+def test_ogni_stato_ha_un_nome_in_ogni_lingua():
+    from project.db import STATI_CAPITOLO, STATI_LAVORO
+    from project.errori import nome_stato
+    for codice in LINGUE:
+        messaggi.imposta_lingua(codice)
+        for stato in {*STATI_CAPITOLO, *STATI_LAVORO}:
+            assert nome_stato(stato)
+    messaggi.imposta_lingua("en")
+    assert nome_stato("da_fare") == "to do"
+
+
+def test_gli_errori_del_progetto_seguono_la_lingua():
+    from project.errori import LavoroGiaAttivo, LibroIncompleto
+    assert "conversione in corso" in str(LavoroGiaAttivo())
+    messaggi.imposta_lingua("en")
+    assert "already running" in str(LavoroGiaAttivo())
+    assert "2 chapters are still" in str(LibroIncompleto([3, 4], 5))

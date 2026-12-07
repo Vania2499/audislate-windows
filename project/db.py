@@ -42,11 +42,12 @@ from audio.ffmpeg import Ffmpeg
 from engines.capitolo import PAUSA_PARAGRAFO_S, PAUSA_SPEZZONE_S, PAUSA_TITOLO_S
 from engines.errori import ImpostazioneNonValida
 from engines.modelli import trova_voce
+from messaggi import t
 from percorsi import radice_dati
 from textprep.modelli import PreparedBook
 
 from .importazione import MAX_BYTE_TOTALI, LibroDaImportare, copia_audio, durata_ms_file
-from .errori import (CapitoloSconosciuto, ErroreProgetto, ImpostazioneProgettoNonValida,LavoroGiaAttivo, ProgettoCorrotto,
+from .errori import (CapitoloSconosciuto, nome_stato, ErroreProgetto, ImpostazioneProgettoNonValida,LavoroGiaAttivo, ProgettoCorrotto,
                      ProgettoGiaEsistente, ProgettoNonTrovato, StatoNonValido, VersioneNonSupportata)
 
 VERSIONE_FORMATO = 2  # 2 (Fase 6): id di condivisione, origine del libro, audio importato; la migrazione da 1 è in _migra
@@ -334,7 +335,7 @@ def _relativo_sicuro(percorso: str) -> str:
     """Solo percorsi relativi dentro la cartella del progetto: niente assoluti, niente «..»."""
     p = Path(percorso)
     if not percorso or p.is_absolute() or p.drive or ".." in p.parts or percorso.startswith(("/", "\\")):
-        raise ImpostazioneProgettoNonValida("Il percorso del file deve essere relativo alla cartella del progetto.")
+        raise ImpostazioneProgettoNonValida(t("prj_percorso_non_relativo"))
     return percorso.replace("\\", "/")
 
 
@@ -392,18 +393,18 @@ class Progetto:
                     os.replace(temporaneo, cartella / file_copertina)
                 except CopertinaNonValida as e:
                     file_copertina = None
-                    p.avvisi.append(f"{e} Il libro si converte senza copertina.")
+                    p.avvisi.append(t("prj_copertina_non_usata", motivo=e))
                 except OSError:
                     file_copertina = None
-                    p.avvisi.append("Non riesco a salvare la copertina. Il libro si converte senza copertina.")
+                    p.avvisi.append(t("prj_copertina_non_salvata"))
             with p._scrittura():
-                t = ora()
+                adesso = ora()
                 con.execute("INSERT INTO libro (id, titolo, autore, lingua, motore, voce, configurazione, creato_il, copertina, id_condivisione) "
                             "VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                             (libro.titolo, libro.autore, libro.lingua, modello.motore, configurazione.voce,
-                             configurazione.a_json(), t, file_copertina, str(uuid.uuid4())))
+                             configurazione.a_json(), adesso, file_copertina, str(uuid.uuid4())))
                 for c in libro.capitoli:
-                    p._inserisci_capitolo(c, configurazione, t)
+                    p._inserisci_capitolo(c, configurazione, adesso)
         except BaseException:
             con.close()
             for suffisso in ("", "-wal", "-shm"):
@@ -478,20 +479,20 @@ class Progetto:
                     pass
             raise
 
-    def _inserisci_capitolo(self, c, configurazione: Configurazione, t: float) -> None:
+    def _inserisci_capitolo(self, c, configurazione: Configurazione, adesso: float) -> None:
         elementi: list[tuple[str, str, int, bool]] = []  # (ruolo, testo, paragrafo, fine_paragrafo)
         if c.letto and c.spezzoni:
             if configurazione.leggi_titolo and c.titolo_parlato.strip():
                 elementi.append(("titolo", c.titolo_parlato, -1, False))
             elementi += [("testo", s.testo, s.paragrafo, s.fine_paragrafo) for s in c.spezzoni]
         if not elementi:
-            motivo = c.motivo_esclusione if not c.letto else "Capitolo senza testo"
+            motivo = c.motivo_esclusione if not c.letto else t("extr_m_senza_testo")
             self._con.execute("INSERT INTO capitolo (ordine, titolo, stato, motivo, aggiornato_il) "
-                              "VALUES (?, ?, 'escluso', ?, ?)", (c.ordine, c.titolo, _taglia(motivo), t))
+                              "VALUES (?, ?, 'escluso', ?, ?)", (c.ordine, c.titolo, _taglia(motivo), adesso))
             return
         self._con.execute(
             "INSERT INTO capitolo (ordine, titolo, stato, spezzoni_totali, caratteri_totali, aggiornato_il) "
-            "VALUES (?, ?, 'da_fare', ?, ?, ?)", (c.ordine, c.titolo, len(elementi), sum(len(e[1]) for e in elementi), t))
+            "VALUES (?, ?, 'da_fare', ?, ?, ?)", (c.ordine, c.titolo, len(elementi), sum(len(e[1]) for e in elementi), adesso))
         ultimo = len(elementi) - 1
         for indice, (ruolo, testo, paragrafo, fine) in enumerate(elementi):
             pausa = _pausa(ruolo, fine, indice == ultimo)
@@ -514,7 +515,7 @@ class Progetto:
                 _migra(con)
                 versione = con.execute("PRAGMA user_version").fetchone()[0]
             if versione != VERSIONE_FORMATO or con.execute("SELECT COUNT(*) FROM libro").fetchone()[0] != 1:
-                raise ProgettoCorrotto("formato non riconosciuto")
+                raise ProgettoCorrotto(t("prj_formato_non_riconosciuto"))
         except sqlite3.DatabaseError as e:
             if con is not None:
                 con.close()
@@ -567,7 +568,7 @@ class Progetto:
     def imposta_copertina(self, nome_file: str) -> None:
         """Collega al libro il file di copertina `nome_file` (relativo alla cartella del progetto, deve esistere)."""
         if not self.percorso(nome_file).is_file():
-            raise ErroreProgetto("Il file della copertina non c'è.")
+            raise ErroreProgetto(t("prj_copertina_assente"))
         with self._scrittura() as con:
             con.execute("UPDATE libro SET copertina = ?", (nome_file,))
 
@@ -597,7 +598,7 @@ class Progetto:
         """Ordini dei primi `n` capitoli ancora da convertire (da_fare, in_corso o in errore da ritentare), in ordine.
         Completati ed esclusi non contano."""
         if n < 0:
-            raise ImpostazioneProgettoNonValida("Il numero di capitoli non può essere negativo.")
+            raise ImpostazioneProgettoNonValida(t("prj_capitoli_negativi"))
         return [r[0] for r in self._con.execute(
             "SELECT ordine FROM capitolo WHERE stato IN ('da_fare', 'in_corso', 'errore') ORDER BY ordine LIMIT ?", (n,))]
 
@@ -640,18 +641,18 @@ class Progetto:
         a in_corso."""
         file = _relativo_sicuro(file)
         if not self.percorso(file).is_file():
-            raise StatoNonValido(f"Il file dello spezzone {indice} del capitolo {ordine} non esiste.")
+            raise StatoNonValido(t("prj_file_spezzone", indice=indice, ordine=ordine))
         if durata_s < 0 or lavoro_s < 0 or not impronta:  # durata 0: sola punteggiatura, audio vuoto lecito
-            raise ImpostazioneProgettoNonValida("Durata, tempo di lavoro e impronta dello spezzone non sono validi.")
+            raise ImpostazioneProgettoNonValida(t("prj_spezzone_non_valido"))
         with self._scrittura() as con:
             cap = self.capitolo(ordine)
             if cap.stato not in ("da_fare", "in_corso", "errore"):
-                raise StatoNonValido(f"Il capitolo {ordine} è «{cap.stato}»: non si registrano spezzoni.")
+                raise StatoNonValido(t("prj_stato_registra", ordine=ordine, stato=nome_stato(cap.stato)))
             cur = con.execute("UPDATE spezzone SET file = ?, durata_s = ?, impronta = ?, lavoro_s = ?, fatto_il = ? "
                               "WHERE capitolo = ? AND indice = ?",
                               (file, durata_s, impronta, lavoro_s, self._ora(), ordine, indice))
             if cur.rowcount != 1:
-                raise StatoNonValido(f"Lo spezzone {indice} del capitolo {ordine} non esiste.")
+                raise StatoNonValido(t("prj_spezzone_assente", indice=indice, ordine=ordine))
             con.execute("UPDATE capitolo SET stato = 'in_corso', errore = '', aggiornato_il = ? WHERE ordine = ?",
                         (self._ora(), ordine))
 
@@ -660,7 +661,7 @@ class Progetto:
         with self._scrittura() as con:
             r = con.execute("SELECT file FROM spezzone WHERE capitolo = ? AND indice = ?", (ordine, indice)).fetchone()
             if r is None:
-                raise StatoNonValido(f"Lo spezzone {indice} del capitolo {ordine} non esiste.")
+                raise StatoNonValido(t("prj_spezzone_assente", indice=indice, ordine=ordine))
             con.execute(f"UPDATE spezzone SET {_AZZERA_SPEZZONE} WHERE capitolo = ? AND indice = ?", (ordine, indice))
         if r[0]:
             self.percorso(r[0]).unlink(missing_ok=True)
@@ -672,7 +673,7 @@ class Progetto:
         with self._scrittura() as con:
             cap = self.capitolo(ordine)
             if cap.stato != "completato":
-                raise StatoNonValido(f"Il capitolo {ordine} è «{cap.stato}»: gli spezzoni si liberano solo a capitolo completato.")
+                raise StatoNonValido(t("prj_stato_libera", ordine=ordine, stato=nome_stato(cap.stato)))
             file = [r[0] for r in con.execute("SELECT file FROM spezzone WHERE capitolo = ? AND file IS NOT NULL", (ordine,))]
             con.execute("UPDATE spezzone SET file = NULL WHERE capitolo = ?", (ordine,))
         for f in file:
@@ -686,15 +687,15 @@ class Progetto:
         """Il WAV del capitolo è scritto (rinomina già fatta) e tutti gli spezzoni hanno il loro audio."""
         file = _relativo_sicuro(file)
         if not self.percorso(file).is_file():
-            raise StatoNonValido(f"Il file del capitolo {ordine} non esiste.")
+            raise StatoNonValido(t("prj_file_capitolo", ordine=ordine))
         with self._scrittura() as con:
             cap = self.capitolo(ordine)
             if cap.stato not in ("da_fare", "in_corso", "errore"):
-                raise StatoNonValido(f"Il capitolo {ordine} è «{cap.stato}»: non si può completare.")
+                raise StatoNonValido(t("prj_stato_completa", ordine=ordine, stato=nome_stato(cap.stato)))
             mancanti, lavoro = con.execute("SELECT COUNT(*) - COUNT(file), COALESCE(SUM(lavoro_s), 0) FROM spezzone "
                                            "WHERE capitolo = ?", (ordine,)).fetchone()
             if mancanti:
-                raise StatoNonValido(f"Al capitolo {ordine} mancano {mancanti} spezzoni: non si può completare.")
+                raise StatoNonValido(t("prj_mancano_spezzoni", ordine=ordine, mancanti=mancanti))
             con.execute("UPDATE capitolo SET stato = 'completato', file = ?, durata_s = ?, lavoro_s = ?, errore = '', "
                         "aggiornato_il = ? WHERE ordine = ?", (file, durata_s, lavoro, self._ora(), ordine))
 
@@ -703,7 +704,7 @@ class Progetto:
         with self._scrittura() as con:
             cap = self.capitolo(ordine)
             if cap.stato in ("completato", "escluso"):
-                raise StatoNonValido(f"Il capitolo {ordine} è «{cap.stato}»: non può andare in errore.")
+                raise StatoNonValido(t("prj_stato_errore", ordine=ordine, stato=nome_stato(cap.stato)))
             con.execute("UPDATE capitolo SET stato = 'errore', errore = ?, aggiornato_il = ? WHERE ordine = ?",
                         (_taglia(messaggio), self._ora(), ordine))
 
@@ -713,7 +714,7 @@ class Progetto:
         with self._scrittura() as con:
             cap = self.capitolo(ordine)
             if cap.stato == "escluso":
-                raise StatoNonValido(f"Il capitolo {ordine} è escluso: non c'è niente da azzerare.")
+                raise StatoNonValido(t("prj_escluso_niente", ordine=ordine))
             file = [r[0] for r in con.execute(
                 "SELECT file FROM spezzone WHERE capitolo = ? AND file IS NOT NULL", (ordine,))]
             if cap.file:
@@ -745,13 +746,13 @@ class Progetto:
         if titolo is not None:
             titolo = " ".join(titolo.split())
             if not titolo:
-                raise StatoNonValido("Il titolo non può essere vuoto.")
+                raise StatoNonValido(t("prj_titolo_vuoto"))
         leggi = self.libro().configurazione.leggi_titolo
         file: list[str] = []
         with self._scrittura() as con:
             cap = self.capitolo(ordine)
             if cap.stato not in ("da_fare", "errore", "escluso"):
-                raise StatoNonValido(f"Il capitolo {ordine} è «{cap.stato}»: il testo si modifica solo se è da fare.")
+                raise StatoNonValido(t("prj_stato_modifica", ordine=ordine, stato=nome_stato(cap.stato)))
             riga_titolo = con.execute("SELECT testo FROM spezzone WHERE capitolo = ? AND ruolo = 'titolo'", (ordine,)).fetchone()
             if titolo_parlato is None:
                 parlato = riga_titolo[0] if riga_titolo else ""
@@ -765,7 +766,7 @@ class Progetto:
             elementi = [("titolo", parlato, -1, False)] if parlato else []
             elementi += [("testo", s.testo, s.paragrafo, s.fine_paragrafo) for s in spezzoni]
             if not elementi:
-                raise StatoNonValido("Il capitolo non ha né titolo né testo da leggere.")
+                raise StatoNonValido(t("prj_senza_titolo_ne_testo"))
             file = [r[0] for r in con.execute(
                 "SELECT file FROM spezzone WHERE capitolo = ? AND file IS NOT NULL", (ordine,))]
             con.execute("DELETE FROM spezzone WHERE capitolo = ?", (ordine,))
@@ -793,11 +794,11 @@ class Progetto:
         with self._scrittura() as con:
             cap = self.capitolo(ordine)
             if cap.stato != "escluso":
-                raise StatoNonValido(f"Il capitolo {ordine} è «{cap.stato}»: non è escluso.")
+                raise StatoNonValido(t("prj_stato_non_escluso", ordine=ordine, stato=nome_stato(cap.stato)))
             if con.execute("SELECT 1 FROM spezzone WHERE capitolo = ?", (ordine,)).fetchone():
-                raise StatoNonValido(f"Il capitolo {ordine} ha già degli spezzoni.")
+                raise StatoNonValido(t("prj_gia_spezzoni", ordine=ordine))
             if not parlato:
-                raise StatoNonValido(f"Il capitolo {ordine} non ha né titolo né testo da leggere.")
+                raise StatoNonValido(t("prj_capitolo_senza_titolo_ne_testo", ordine=ordine))
             con.execute("INSERT INTO spezzone (capitolo, indice, ruolo, testo, paragrafo, fine_paragrafo, pausa_dopo_s) "
                         "VALUES (?, 0, 'titolo', ?, -1, 0, ?)", (ordine, parlato, _pausa("titolo", False, True)))
             con.execute("UPDATE capitolo SET stato = 'da_fare', errore = '', motivo = '', spezzoni_totali = 1, "
@@ -834,14 +835,14 @@ class Progetto:
         """Registra il M4A o Opus di un capitolo (già scritto, rinomina fatta). Solo per un capitolo completato; un
         file registrato prima per lo stesso capitolo e formato si sostituisce."""
         if formato not in FORMATI_COMPRESSI:
-            raise ImpostazioneProgettoNonValida(f"Formato non valido: {formato}.")
+            raise ImpostazioneProgettoNonValida(t("prj_formato_non_valido", formato=formato))
         file = _relativo_sicuro(file)
         if not self.percorso(file).is_file():
-            raise StatoNonValido(f"Il file compresso del capitolo {ordine} non esiste.")
+            raise StatoNonValido(t("prj_file_compresso", ordine=ordine))
         with self._scrittura() as con:
             cap = self.capitolo(ordine)
             if cap.stato != "completato":
-                raise StatoNonValido(f"Il capitolo {ordine} è «{cap.stato}»: si comprime solo un capitolo completato.")
+                raise StatoNonValido(t("prj_stato_comprimi", ordine=ordine, stato=nome_stato(cap.stato)))
             con.execute("INSERT OR REPLACE INTO compresso (capitolo, formato, file, bitrate_kbps, byte, durata_s, "
                         "normalizzato, lufs_dopo, impronta, creato_il) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                         (ordine, formato, file, bitrate_kbps, byte, durata_s, int(normalizzato), lufs_dopo, impronta,
@@ -885,14 +886,14 @@ class Progetto:
         almeno uno; un M4B registrato prima si sostituisce."""
         file = _relativo_sicuro(file)
         if not self.percorso(file).is_file():
-            raise StatoNonValido("Il file M4B non esiste.")
+            raise StatoNonValido(t("prj_file_m4b"))
         with self._scrittura() as con:
             letti, mancanti = con.execute("SELECT COUNT(*), COALESCE(SUM(stato != 'completato'), 0) FROM capitolo "
                                           "WHERE stato != 'escluso'").fetchone()
             if not letti:
-                raise StatoNonValido("Non ci sono capitoli letti: il M4B non si può creare.")
+                raise StatoNonValido(t("prj_m4b_nessun_letto"))
             if mancanti:
-                raise StatoNonValido(f"Mancano {mancanti} capitoli da completare: il M4B si crea a libro finito.")
+                raise StatoNonValido(t("prj_m4b_da_completare", mancanti=mancanti))
             con.execute("INSERT OR REPLACE INTO m4b (id, file, bitrate_kbps, byte, durata_s, capitoli, normalizzato, "
                         "lufs_dopo, impronta, creato_il) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                         (file, bitrate_kbps, byte, durata_s, capitoli, int(normalizzato), lufs_dopo, impronta,
@@ -940,13 +941,13 @@ class Progetto:
     def nuovo_lavoro(self, capitoli: list[int]) -> int:
         """Registra una conversione richiesta. Solo una alla volta: se un'altra è attiva, LavoroGiaAttivo."""
         if self.libro().origine == "importato":
-            raise StatoNonValido("Un libro importato ha solo audio: non si può convertire.")
+            raise StatoNonValido(t("prj_importato_non_converte"))
         if not capitoli or len(set(capitoli)) != len(capitoli):
-            raise ImpostazioneProgettoNonValida("L'elenco dei capitoli deve avere almeno un capitolo, senza ripetizioni.")
+            raise ImpostazioneProgettoNonValida(t("prj_elenco_capitoli_non_valido"))
         for ordine in capitoli:
             cap = self.capitolo(ordine)
             if cap.stato in ("completato", "escluso"):
-                raise StatoNonValido(f"Il capitolo {ordine} è «{cap.stato}»: non si converte.")
+                raise StatoNonValido(t("prj_stato_converti", ordine=ordine, stato=nome_stato(cap.stato)))
         try:
             with self._scrittura() as con:
                 cur = con.execute("INSERT INTO lavoro (creato_il, stato, capitoli) VALUES (?, 'in_attesa', ?)",
@@ -958,7 +959,7 @@ class Progetto:
     def lavoro(self, id_lavoro: int) -> RigaLavoro:
         r = self._con.execute(f"SELECT {_COLONNE_LAVORO} FROM lavoro WHERE id = ?", (id_lavoro,)).fetchone()
         if r is None:
-            raise StatoNonValido(f"La conversione {id_lavoro} non esiste.")
+            raise StatoNonValido(t("prj_conversione_assente", id=id_lavoro))
         return _riga_lavoro(r)
 
     def lavoro_attivo(self) -> RigaLavoro | None:
@@ -969,11 +970,11 @@ class Progetto:
     def aggiorna_lavoro(self, id_lavoro: int, stato: str, *, pid: int | None = None, errore: str = "") -> None:
         """Cambia lo stato di una conversione e fa il battito. Da uno stato finale non si torna indietro."""
         if stato not in STATI_LAVORO:
-            raise ImpostazioneProgettoNonValida(f"Stato di conversione sconosciuto: «{stato}».")
+            raise ImpostazioneProgettoNonValida(t("prj_stato_lavoro_sconosciuto", stato=stato))
         with self._scrittura() as con:
             attuale = self.lavoro(id_lavoro)
             if attuale.stato not in STATI_LAVORO_ATTIVI:
-                raise StatoNonValido(f"La conversione {id_lavoro} è «{attuale.stato}»: non cambia più.")
+                raise StatoNonValido(t("prj_conversione_non_cambia", id=id_lavoro, stato=nome_stato(attuale.stato)))
             con.execute("UPDATE lavoro SET stato = ?, pid = COALESCE(?, pid), battito = ?, errore = ? WHERE id = ?",
                         (stato, pid, self._ora(), _taglia(errore), id_lavoro))
 
