@@ -21,8 +21,12 @@ from .icona import icona_pulsante
 from .conversione import Avanzamento, leggi_avanzamento
 
 INTERVALLO_MS = 1000
-ESITI = {"completato": testi.CONVERTI_FINITO, "annullato": testi.CONVERTI_ANNULLATO,
-         "interrotto": testi.CONVERTI_INTERROTTO}
+
+
+def esiti() -> dict:
+    """Testo di fine lavoro per stato, nella lingua attiva."""
+    return {"completato": testi.CONVERTI_FINITO, "annullato": testi.CONVERTI_ANNULLATO,
+            "interrotto": testi.CONVERTI_INTERROTTO}
 
 
 class _LavoratoreCompressione(QObject):
@@ -267,8 +271,8 @@ class PaginaConverti(QWidget):
         self.timer.stop()
         for w in (self.capitolo, self.dettaglio, self.restante, self.pausa, self.annulla, self.barra):
             w.hide()
-        if stato in ESITI:
-            self._mostra_esito(ESITI[stato])
+        if stato in esiti():
+            self._mostra_esito(esiti()[stato])
         else:
             self._mostra_esito(testi.CONVERTI_ERRORE.format(motivo=errore).strip())
         if self.conversione is not None:

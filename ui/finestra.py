@@ -12,11 +12,13 @@ from .impostazioni import PaginaImpostazioni
 from .libreria import PaginaLibreria
 from .procedura_guidata import ProceduraGuidata
 
-PAGINE = (
-    (testi.NAV_LIBRERIA, testi.TITOLO_LIBRERIA, None),
-    (testi.NAV_CONVERTI, testi.TITOLO_CONVERTI, None),
-    (testi.NAV_IMPOSTAZIONI, testi.TITOLO_IMPOSTAZIONI, None),
-)
+def pagine() -> tuple:
+    """Etichetta di navigazione, titolo e testo vuoto di ogni pagina, nella lingua attiva."""
+    return (
+        (testi.NAV_LIBRERIA, testi.TITOLO_LIBRERIA, None),
+        (testi.NAV_CONVERTI, testi.TITOLO_CONVERTI, None),
+        (testi.NAV_IMPOSTAZIONI, testi.TITOLO_IMPOSTAZIONI, None),
+    )
 
 
 class SezioneLibreria(QStackedWidget):
@@ -85,7 +87,7 @@ class FinestraPrincipale(QMainWindow):
         self.gruppo = QButtonGroup(self)
         self.gruppo.setExclusive(True)
         self.bottoni: list[QPushButton] = []
-        for i, (nav, titolo, vuoto) in enumerate(PAGINE):
+        for i, (nav, titolo, vuoto) in enumerate(pagine()):
             b = QPushButton(nav)
             b.setObjectName("nav")
             b.setIcon(icona_nav(("libreria", "converti", "impostazioni")[i]))

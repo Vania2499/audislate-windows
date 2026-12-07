@@ -13,7 +13,7 @@ pytest.importorskip("PySide6")
 
 from gui import crea_applicazione  # noqa: E402
 from ui import testi  # noqa: E402
-from ui.finestra import PAGINE, FinestraPrincipale  # noqa: E402
+from ui.finestra import FinestraPrincipale, pagine  # noqa: E402
 from ui.icona import icona_app  # noqa: E402
 from ui.tema import foglio_di_stile  # noqa: E402
 
@@ -24,7 +24,7 @@ def app():
 
 
 def test_testi_senza_nomi_ripetuti():
-    albero = ast.parse(Path(testi.__file__).read_text(encoding="utf-8"))
+    albero = ast.parse((Path(testi.__file__).parent / "lingue" / "it.py").read_text(encoding="utf-8"))
     nomi = [t.id for n in albero.body if isinstance(n, ast.Assign) for t in n.targets]
     assert len(nomi) == len(set(nomi))
 
@@ -47,7 +47,7 @@ def test_icona_non_vuota(app):
 def test_finestra_si_apre_sulla_libreria(app):
     f = FinestraPrincipale()
     assert f.windowTitle() == testi.APP_NOME
-    assert len(f.bottoni) == len(PAGINE) == f.pagine.count() == 3
+    assert len(f.bottoni) == len(pagine()) == f.pagine.count() == 3
     assert f.pagine.currentIndex() == 0
     assert f.bottoni[0].isChecked()
 
