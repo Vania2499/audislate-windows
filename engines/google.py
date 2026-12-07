@@ -30,6 +30,7 @@ import numpy as np
 from project import quote
 from project.chiave_google import ErroreChiave, leggi_chiave
 
+from messaggi import t
 from .base import Audio, Impostazioni, TtsEngine, Voce
 from .errori import CaricamentoFallito, ProviderNonDisponibile, SintesiFallita
 from .modelli import GOOGLE, GOOGLE_CLOUD, VOCI_GOOGLE  # noqa: F401  (ri-esportati: li usano i test)
@@ -69,7 +70,7 @@ class GoogleEngine(TtsEngine):
 
     def _provider_disponibile(self, provider: str) -> None:
         if provider != "cpu":
-            raise ProviderNonDisponibile(provider, "Il motore Google lavora in rete e non usa la GPU.")
+            raise ProviderNonDisponibile(provider, t("motivo_google_gpu"))
 
     def _carica(self) -> None:
         chiave = self._chiave_data
@@ -79,7 +80,7 @@ class GoogleEngine(TtsEngine):
             except ErroreChiave as e:
                 raise CaricamentoFallito(self.MODELLO.nome, str(e).rstrip(".")) from None
         if not chiave:
-            raise CaricamentoFallito(self.MODELLO.nome, "manca la chiave API (inseriscila nelle impostazioni)")
+            raise CaricamentoFallito(self.MODELLO.nome, t("motivo_google_chiave_assente"))
         self._chiave = chiave
 
     def _chiudi(self) -> None:
@@ -91,33 +92,32 @@ class GoogleEngine(TtsEngine):
         corpo = json.dumps({"input": {"text": testo}, "voice": {"languageCode": "it-IT", "name": voce.id},
                             "audioConfig": {"audioEncoding": "LINEAR16"}}).encode("utf-8")
         intestazioni = {"Content-Type": "application/json; charset=utf-8", "x-goog-api-key": self._chiave}
-        ultimo = "errore di rete"
+        ultimo = t("google_rete_errore")
         for tentativo in range(TENTATIVI):
             try:
                 stato, risposta = self._http(URL, corpo, intestazioni, TIMEOUT_S)
             except (OSError, TimeoutError):
-                ultimo = "rete non raggiungibile"
+                ultimo = t("google_rete_irraggiungibile")
             else:
                 if stato == 200:
                     return risposta
                 if stato == 429:
-                    ultimo = "Google ha rifiutato per troppe richieste (429)"
+                    ultimo = t("google_troppe_richieste")
                 elif stato >= 500:
-                    ultimo = f"errore del servizio Google ({stato})"
+                    ultimo = t("google_errore_servizio", stato=stato)
                 else:
                     raise SintesiFallita(self._motivo_http(stato), None, None, len(testo))
             if tentativo < TENTATIVI - 1:
                 self._attendi(ATTESE_S[tentativo])
-        raise SintesiFallita(f"{ultimo}, dopo {TENTATIVI} tentativi", None, None, len(testo))
+        raise SintesiFallita(t("google_dopo_tentativi", ultimo=ultimo, n=TENTATIVI), None, None, len(testo))
 
     @staticmethod
     def _motivo_http(stato: int) -> str:
         if stato in (401, 403):
-            return (f"Google non autorizza la chiave ({stato}): controlla che sia valida e che l'API "
-                    "Text-to-Speech sia abilitata")
+            return t("google_non_autorizza", stato=stato)
         if stato == 400:
-            return "Google ha rifiutato la richiesta (400): la chiave potrebbe non essere valida o la voce non è disponibile"
-        return f"Google ha risposto con l'errore {stato}"
+            return t("google_richiesta_rifiutata")
+        return t("google_errore_stato", stato=stato)
 
     def _sintetizza(self, testo: str, voce: Voce) -> Audio:
         risposta = self._richiesta(testo, voce)
@@ -129,7 +129,7 @@ class GoogleEngine(TtsEngine):
                 canali, frequenza = w.getnchannels(), w.getframerate()
                 dati = np.frombuffer(w.readframes(w.getnframes()), dtype="<i2")
         except Exception as e:  # risposta senza audio o in formato inatteso: si dice il tipo, mai il contenuto
-            raise SintesiFallita(f"risposta di Google non valida ({type(e).__name__})", None, None, len(testo)) from None
+            raise SintesiFallita(t("google_risposta_non_valida", tipo=type(e).__name__), None, None, len(testo)) from None
         if canali > 1:
             dati = dati.reshape(-1, canali).mean(axis=1)
         audio = Audio((dati / 32768.0).astype(np.float32), int(frequenza))

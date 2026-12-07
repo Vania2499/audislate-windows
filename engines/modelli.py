@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from messaggi import t
 from .errori import ImpostazioneNonValida
 
 URL_RELEASE = "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models"
@@ -142,7 +143,7 @@ def trova_modello(id_modello: str) -> DefinizioneModello:
     for m in (*CATALOGO, *CATALOGO_ALTRE_LINGUE):
         if m.id == id_modello:
             return m
-    raise ImpostazioneNonValida(f"Modello sconosciuto: «{id_modello}».")
+    raise ImpostazioneNonValida(t("modello_sconosciuto", id=id_modello))
 
 
 def trova_voce(id_voce: str) -> tuple[DefinizioneModello, DefinizioneVoce]:
@@ -150,7 +151,7 @@ def trova_voce(id_voce: str) -> tuple[DefinizioneModello, DefinizioneVoce]:
         for v in (*m.voci, *(VOCI_KOKORO_ALTRE_LINGUE if m is KOKORO_MULTILINGUA else ())):
             if v.id == id_voce:
                 return m, v
-    raise ImpostazioneNonValida(f"Voce sconosciuta: «{id_voce}».")
+    raise ImpostazioneNonValida(t("voce_sconosciuta", id=id_voce))
 
 
 def lingua_della_voce(id_voce: str) -> str:

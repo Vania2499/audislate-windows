@@ -1,0 +1,67 @@
+# Audislate - Copyright (C) 2026 Vania2499 <172030025+Vania2499@users.noreply.github.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Messaggi per l'utente: ogni lingua ha le stesse chiavi e gli stessi segnaposto; ogni t("...") usa un codice vero."""
+import re
+import string
+from pathlib import Path
+
+import pytest
+
+import messaggi
+from messaggi import BASE, LINGUE, catalogo, t
+
+RADICE = Path(__file__).resolve().parent.parent
+PACCHETTI = ("engines", "audio", "extractors", "textprep", "project", "ui")
+
+
+def _segnaposto(testo: str) -> list[str]:
+    return sorted(n for _, n, _, _ in string.Formatter().parse(testo) if n)
+
+
+@pytest.fixture(autouse=True)
+def _ripristina():
+    yield
+    messaggi.imposta_lingua(BASE)
+
+
+@pytest.mark.parametrize("codice", [c for c in LINGUE if c != BASE])
+def test_stesse_chiavi_e_segnaposto_dell_italiano(codice):
+    base, altra = catalogo(BASE), catalogo(codice)
+    assert set(altra) == set(base), set(base) ^ set(altra)
+    for chiave, testo in base.items():
+        assert _segnaposto(altra[chiave]) == _segnaposto(testo), chiave
+        assert altra[chiave].strip(), chiave
+
+
+def test_i_codici_usati_nel_codice_esistono():
+    usati = set()
+    for pacchetto in (*PACCHETTI, "."):
+        cartella = RADICE / pacchetto
+        file = cartella.glob("*.py") if pacchetto == "." else cartella.rglob("*.py")
+        for f in file:
+            if f.name.startswith("test_"):
+                continue
+            usati |= set(re.findall(r'(?<![\w.])t\("([a-z_0-9]+)"', f.read_text(encoding="utf-8")))
+    mancanti = usati - set(catalogo(BASE))
+    assert not mancanti, mancanti
+
+
+def test_codice_inesistente_alza_errore():
+    with pytest.raises(KeyError):
+        t("non_esiste")
+
+
+def test_lingua_sconosciuta_alza_errore():
+    with pytest.raises(ValueError):
+        messaggi.imposta_lingua("xx")
+    assert messaggi.lingua_attiva == BASE
+
+
+def test_il_testo_segue_la_lingua():
+    from engines.errori import ModelloMancante, SintesiFallita
+    assert "non è scaricato" in str(ModelloMancante("X"))
+    messaggi.imposta_lingua("en")
+    assert "is not downloaded" in str(ModelloMancante("X"))
+    assert "(piece 2 of 5), 40 characters" in str(SintesiFallita("m", 2, 5, 40))
+    messaggi.imposta_lingua("de")
+    assert "Abschnitt 2 von 5" in str(SintesiFallita("m", 2, 5, 40))

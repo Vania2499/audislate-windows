@@ -7,6 +7,8 @@ I testi non si leggono all'importazione di un modulo, ma solo quando servono. I 
 ui/lingue/<codice>.py; qui restano solo le funzioni che non dipendono dalla lingua."""
 import importlib
 
+import messaggi
+
 from .lingue import BASE, lingue_disponibili
 
 lingua_attiva = ""
@@ -19,6 +21,7 @@ def imposta_lingua(codice: str) -> None:
         raise ValueError(f"Lingua dell'interfaccia non disponibile: {codice!r}.")
     modulo = importlib.import_module(f"{__package__}.lingue.{codice}")
     globals().update({k: v for k, v in vars(modulo).items() if not k.startswith("_")})
+    messaggi.imposta_lingua(codice)  # errori e avvisi nella stessa lingua dell'interfaccia
     lingua_attiva = codice
 
 

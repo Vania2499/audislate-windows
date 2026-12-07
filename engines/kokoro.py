@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import numpy as np
 
+from messaggi import t
 from .base import Audio, TtsEngine, Voce
 from .errori import CaricamentoFallito
 from .modelli import KOKORO_MULTILINGUA, VOCI_KOKORO_ALTRE_LINGUE
@@ -53,7 +54,7 @@ class KokoroEngine(TtsEngine):
                                            provider=self.impostazioni.provider)
         config = so.OfflineTtsConfig(model=modello)
         if not config.validate():
-            raise CaricamentoFallito(self.MODELLO.nome, "configurazione non valida")
+            raise CaricamentoFallito(self.MODELLO.nome, t("motivo_configurazione"))
         self._tts = so.OfflineTts(config)
         self._lang = lang
 

@@ -32,6 +32,7 @@ from typing import Callable, Protocol
 
 from percorsi import radice_dati
 
+from messaggi import t
 from .errori import ErroreScarico, ModelloCorrotto, ScaricoAnnullato, StrumentoCorrotto
 from .modelli import DefinizioneModello
 
@@ -102,8 +103,7 @@ def _spazio_sufficiente(radice: Path, d: Archivio, gia_scaricati: int) -> None:
     servono = int((d.byte_archivio - gia_scaricati + d.byte_estratti) * MARGINE_SPAZIO)
     liberi = shutil.disk_usage(radice).free
     if liberi < servono:
-        raise ErroreScarico(f"Spazio insufficiente per «{d.nome}»: servono circa {_megabyte(servono)}, "
-                            f"ne restano {_megabyte(liberi)}. Libera spazio e riprova.")
+        raise ErroreScarico(t("spazio_insufficiente", nome=d.nome, servono=_megabyte(servono), restano=_megabyte(liberi)))
 
 
 def _inizio_content_range(valore: str | None) -> int | None:
@@ -136,20 +136,18 @@ def _scarica(url: str, parziale: Path, d: Archivio, avanzamento: FunzioneAvanzam
             if e.code == 416 and fatti and tentativo == 0:  # il server non accetta il punto di ripresa
                 parziale.unlink(missing_ok=True)
                 fatti = 0
-                avvisa(0, "Il server non accetta la ripresa: riparto dall'inizio.")
+                avvisa(0, t("ripresa_non_accettata"))
                 continue
-            raise ErroreScarico(f"Il server ha risposto con errore {e.code} scaricando «{d.nome}». "
-                                "Riprova più tardi.") from None
+            raise ErroreScarico(t("server_errore", codice=e.code, nome=d.nome)) from None
         except (urllib.error.URLError, OSError, http.client.HTTPException):
-            raise ErroreScarico(f"Connessione non riuscita scaricando «{d.nome}». Controlla la rete e riprova: "
-                                "lo scarico riprenderà da dove era arrivato.") from None
+            raise ErroreScarico(t("connessione_fallita", nome=d.nome)) from None
         break
     with risposta:
         if fatti and risposta.status == 206 and _inizio_content_range(risposta.headers.get("Content-Range")) == fatti:
             modo = "ab"
         else:
             if fatti:  # il server ha ignorato la ripresa (risposta completa)
-                avvisa(0, "Il server non supporta la ripresa: riparto dall'inizio.")
+                avvisa(0, t("ripresa_non_supportata"))
             modo, fatti = "wb", 0
         try:
             with open(parziale, modo) as f:
@@ -164,13 +162,12 @@ def _scarica(url: str, parziale: Path, d: Archivio, avanzamento: FunzioneAvanzam
                     if fatti > d.byte_archivio:
                         break
         except (OSError, http.client.HTTPException):
-            raise ErroreScarico(f"Scarico di «{d.nome}» interrotto. Riprova: riprenderà da dove era arrivato.") from None
+            raise ErroreScarico(t("scarico_interrotto", nome=d.nome)) from None
     if fatti > d.byte_archivio:
         parziale.unlink(missing_ok=True)
-        raise _corrotto(d, "il file scaricato è più grande del previsto")
+        raise _corrotto(d, t("file_piu_grande"))
     if fatti < d.byte_archivio:
-        raise ErroreScarico(f"Scarico di «{d.nome}» incompleto ({_megabyte(fatti)} di {_megabyte(d.byte_archivio)}). "
-                            "Riprova: riprenderà da dove era arrivato.")
+        raise ErroreScarico(t("scarico_incompleto", nome=d.nome, fatti=_megabyte(fatti), totale=_megabyte(d.byte_archivio)))
 
 
 def _verifica(parziale: Path, d: Archivio, avanzamento: FunzioneAvanzamento | None,
@@ -186,39 +183,39 @@ def _verifica(parziale: Path, d: Archivio, avanzamento: FunzioneAvanzamento | No
                 avanzamento(Avanzamento("verifica", fatti, d.byte_archivio))
     if h.hexdigest() != d.sha256_archivio.lower():
         parziale.unlink(missing_ok=True)  # un archivio sbagliato non si riprende: si riscarica da zero
-        raise _corrotto(d, "il file scaricato non corrisponde allo SHA-256 atteso")
+        raise _corrotto(d, t("sha_diverso"))
 
 
 def _controlla_nome(nome: str, d: Archivio) -> None:
     if nome.startswith(("/", "\\")) or "\\" in nome or ":" in nome:
-        raise _corrotto(d, "l'archivio contiene percorsi non ammessi")
+        raise _corrotto(d, t("archivio_percorsi"))
     parti = PurePosixPath(nome).parts
     if not parti or ".." in parti or parti[0] != d.cartella:
-        raise _corrotto(d, "l'archivio contiene file fuori dalla cartella prevista")
+        raise _corrotto(d, t("archivio_fuori_cartella"))
 
 
 def _controlla_membro(m: tarfile.TarInfo, d: Archivio) -> None:
     _controlla_nome(m.name, d)
     if not (m.isfile() or m.isdir()):
-        raise _corrotto(d, "l'archivio contiene elementi non ammessi (link o file speciali)")
+        raise _corrotto(d, t("archivio_elementi"))
 
 
 def _estrai_tar(parziale: Path, temporanea: Path, d: Archivio, avanzamento: FunzioneAvanzamento | None,
                 annulla: FunzioneAnnulla | None) -> None:
     fatti = 0
     try:
-        with tarfile.open(parziale, "r:bz2") as t:
-            for m in t:
+        with tarfile.open(parziale, "r:bz2") as tar:
+            for m in tar:
                 _controlla_annulla(annulla)
                 _controlla_membro(m, d)
                 fatti += m.size
                 if fatti > d.byte_estratti:
-                    raise _corrotto(d, "l'archivio si espande più del previsto")
-                t.extract(m, temporanea, filter="data")
+                    raise _corrotto(d, t("archivio_troppo_grande"))
+                tar.extract(m, temporanea, filter="data")
                 if avanzamento:
                     avanzamento(Avanzamento("estrazione", fatti, d.byte_estratti))
     except (tarfile.TarError, EOFError, OSError):
-        raise _corrotto(d, "l'archivio non si legge") from None
+        raise _corrotto(d, t("archivio_illeggibile")) from None
 
 
 def _estrai_zip(parziale: Path, temporanea: Path, d: Archivio, avanzamento: FunzioneAvanzamento | None,
@@ -233,11 +230,11 @@ def _estrai_zip(parziale: Path, temporanea: Path, d: Archivio, avanzamento: Funz
                 _controlla_nome(v.filename, d)
                 tipo = (v.external_attr >> 16) & 0o170000
                 if v.flag_bits & 0x1:
-                    raise _corrotto(d, "l'archivio è cifrato")
+                    raise _corrotto(d, t("archivio_cifrato"))
                 if tipo not in (0, 0o100000, 0o040000) or (tipo == 0 and v.external_attr & 0x400):  # 0x400: reparse point
-                    raise _corrotto(d, "l'archivio contiene elementi non ammessi (link o file speciali)")
+                    raise _corrotto(d, t("archivio_elementi"))
             if sum(v.file_size for v in voci) > d.byte_estratti:
-                raise _corrotto(d, "l'archivio si espande più del previsto")
+                raise _corrotto(d, t("archivio_troppo_grande"))
             radice_sicura = temporanea.resolve()
             for v in voci:
                 _controlla_annulla(annulla)
@@ -245,7 +242,7 @@ def _estrai_zip(parziale: Path, temporanea: Path, d: Archivio, avanzamento: Funz
                 # difesa in più: _controlla_nome già esclude «..», percorsi assoluti e radici diverse, quindi qui non dovrebbe
                 # scattare mai (nessun test la raggiunge: è voluto)
                 if radice_sicura not in destinazione.parents and destinazione != radice_sicura:
-                    raise _corrotto(d, "l'archivio contiene file fuori dalla cartella prevista")
+                    raise _corrotto(d, t("archivio_fuori_cartella"))
                 if v.is_dir():
                     destinazione.mkdir(parents=True, exist_ok=True)
                     continue
@@ -255,12 +252,12 @@ def _estrai_zip(parziale: Path, temporanea: Path, d: Archivio, avanzamento: Funz
                         _controlla_annulla(annulla)
                         fatti += len(blocco)
                         if fatti > d.byte_estratti:
-                            raise _corrotto(d, "l'archivio si espande più del previsto")
+                            raise _corrotto(d, t("archivio_troppo_grande"))
                         f.write(blocco)
                         if avanzamento:
                             avanzamento(Avanzamento("estrazione", fatti, d.byte_estratti))
     except (zipfile.BadZipFile, EOFError, OSError, NotImplementedError, RuntimeError):
-        raise _corrotto(d, "l'archivio non si legge") from None
+        raise _corrotto(d, t("archivio_illeggibile")) from None
 
 
 def _estrai(parziale: Path, radice: Path, d: Archivio, avanzamento: FunzioneAvanzamento | None,
@@ -279,7 +276,7 @@ def _estrai(parziale: Path, radice: Path, d: Archivio, avanzamento: FunzioneAvan
         estratta = temporanea / d.cartella
         mancanti = [f for f in d.file_attesi if not (estratta / f).exists()]
         if mancanti:
-            raise _corrotto(d, "mancano file dopo l'estrazione: " + ", ".join(mancanti))
+            raise _corrotto(d, t("mancano_file", elenco=", ".join(mancanti)))
         finale = radice / d.cartella
         if finale.exists():  # cartella incompleta di un tentativo precedente
             shutil.rmtree(finale)
@@ -301,7 +298,7 @@ def scarica_archivio(definizione: Archivio, radice: str | Path | None = None, *,
     try:
         radice.mkdir(parents=True, exist_ok=True)
     except OSError:
-        raise ErroreScarico(f"Non riesco a creare la cartella di destinazione ({radice.name}).") from None
+        raise ErroreScarico(t("cartella_destinazione", nome=radice.name)) from None
     parziale = radice / f"{definizione.cartella}.{_formato(definizione)}.part"
     _spazio_sufficiente(radice, definizione, parziale.stat().st_size if parziale.exists() else 0)
     _scarica(url or definizione.url, parziale, definizione, avanzamento, annulla, timeout)

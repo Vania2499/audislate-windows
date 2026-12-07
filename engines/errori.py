@@ -7,6 +7,8 @@ silenzio al suo posto.
 """
 from __future__ import annotations
 
+from messaggi import t
+
 
 class ErroreMotore(Exception):
     """Base di tutti gli errori dei motori."""
@@ -21,7 +23,7 @@ class ModelloMancante(ErroreMotore):
 
     def __init__(self, nome_modello: str):
         self.nome_modello = nome_modello
-        super().__init__(f"Il modello «{nome_modello}» non è scaricato. Scaricalo prima di avviare la conversione.")
+        super().__init__(t("modello_mancante", nome=nome_modello))
 
 
 class ModelloCorrotto(ErroreMotore):
@@ -29,14 +31,14 @@ class ModelloCorrotto(ErroreMotore):
 
     def __init__(self, nome_modello: str, dettaglio: str):
         self.nome_modello = nome_modello
-        super().__init__(f"Il modello «{nome_modello}» non è integro: {dettaglio}. Riscaricalo.")
+        super().__init__(t("modello_corrotto", nome=nome_modello, dettaglio=dettaglio))
 
 
 class StrumentoCorrotto(ModelloCorrotto):
     """Come ModelloCorrotto, ma per uno strumento scaricato (per esempio FFmpeg): stesso significato, testo adatto."""
 
     def __init__(self, nome: str, dettaglio: str):
-        ErroreMotore.__init__(self, f"Lo strumento «{nome}» non è integro: {dettaglio}. Riscaricalo.")
+        ErroreMotore.__init__(self, t("strumento_corrotto", nome=nome, dettaglio=dettaglio))
         self.nome_modello = nome
 
 
@@ -45,7 +47,7 @@ class CaricamentoFallito(ErroreMotore):
 
     def __init__(self, nome_modello: str, motivo: str):
         self.nome_modello = nome_modello
-        super().__init__(f"Non riesco a caricare «{nome_modello}»: {motivo}.")
+        super().__init__(t("caricamento_fallito", nome=nome_modello, motivo=motivo))
 
 
 class ErroreScarico(ErroreMotore):
@@ -56,14 +58,14 @@ class ScaricoAnnullato(ErroreMotore):
     """L'utente ha annullato lo scarico. Il file parziale resta, così si può riprendere."""
 
     def __init__(self):
-        super().__init__("Scarico annullato. Potrai riprenderlo da dove era arrivato.")
+        super().__init__(t("scarico_annullato"))
 
 
 class SintesiAnnullata(ErroreMotore):
     """La sintesi di un capitolo è stata annullata dall'utente. Non resta nessun file parziale."""
 
     def __init__(self):
-        super().__init__("Sintesi annullata.")
+        super().__init__(t("sintesi_annullata"))
 
 
 class CapitoloNonLetto(ErroreMotore):
@@ -71,7 +73,7 @@ class CapitoloNonLetto(ErroreMotore):
 
     def __init__(self, motivo: str):
         self.motivo = motivo
-        super().__init__(f"Questo capitolo non si legge ad alta voce: {motivo or 'senza testo'}.")
+        super().__init__(t("capitolo_non_letto", motivo=motivo or t("capitolo_senza_testo")))
 
 
 class ProviderNonDisponibile(ErroreMotore):
@@ -80,8 +82,7 @@ class ProviderNonDisponibile(ErroreMotore):
     def __init__(self, provider: str, dettaglio: str = ""):
         self.provider = provider
         extra = f" {dettaglio}" if dettaglio else ""
-        super().__init__(f"Il provider «{provider}» non è disponibile su questo computer.{extra} "
-                         "Scegli la CPU nelle impostazioni.")
+        super().__init__(t("provider_non_disponibile", provider=provider, extra=extra))
 
 
 class SintesiFallita(ErroreMotore):
@@ -91,6 +92,6 @@ class SintesiFallita(ErroreMotore):
         self.motivo, self.indice, self.totale, self.caratteri = motivo, indice, totale, caratteri
         dove = ""
         if indice is not None:
-            dove = f" (spezzone {indice}" + (f" di {totale}" if totale is not None else "") + ")"
-        quanti = f", {caratteri} caratteri" if caratteri is not None else ""
-        super().__init__(f"Sintesi non riuscita{dove}{quanti}: {motivo}. Mi fermo senza cambiare voce.")
+            dove = t("sintesi_dove", indice=indice) if totale is None else t("sintesi_dove_di", indice=indice, totale=totale)
+        quanti = t("sintesi_caratteri", n=caratteri) if caratteri is not None else ""
+        super().__init__(t("sintesi_fallita", dove=dove, quanti=quanti, motivo=motivo))

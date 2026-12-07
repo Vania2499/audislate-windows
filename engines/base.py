@@ -21,6 +21,7 @@ from pathlib import Path
 
 import numpy as np
 
+from messaggi import t
 from .errori import (CaricamentoFallito, ErroreMotore, ImpostazioneNonValida, ModelloMancante, ProviderNonDisponibile,
                      SintesiFallita)
 from .modelli import DefinizioneModello
@@ -66,9 +67,9 @@ class Impostazioni:
 
     def __post_init__(self):
         if self.thread is not None and self.thread < 1:
-            raise ImpostazioneNonValida(f"I thread devono essere almeno 1, non {self.thread}.")
+            raise ImpostazioneNonValida(t("thread_non_validi", thread=self.thread))
         if self.provider not in PROVIDER:
-            raise ImpostazioneNonValida(f"Provider «{self.provider}» sconosciuto: scegli tra {', '.join(PROVIDER)}.")
+            raise ImpostazioneNonValida(t("provider_sconosciuto", provider=self.provider, scelte=", ".join(PROVIDER)))
 
 
 class TtsEngine(ABC):
@@ -104,7 +105,7 @@ class TtsEngine(ABC):
         """Solleva ProviderNonDisponibile se il provider non si può usare. Per ora solo la CPU (Fase 0: DirectML non
         è nella wheel pip). Le sottoclassi o il passo 3g possono estenderlo."""
         if provider != "cpu":
-            raise ProviderNonDisponibile(provider, "La versione installata di sherpa-onnx non lo include.")
+            raise ProviderNonDisponibile(provider, t("motivo_sherpa_provider"))
 
     # ---- interfaccia pubblica ----
 
@@ -132,7 +133,7 @@ class TtsEngine(ABC):
         for v in elenco:
             if v.id == id_voce:
                 return v
-        raise ImpostazioneNonValida(f"La voce «{id_voce}» non appartiene al modello «{self.MODELLO.nome}».")
+        raise ImpostazioneNonValida(t("voce_non_del_modello", voce=id_voce, modello=self.MODELLO.nome))
 
     def _controlla_modello(self) -> None:
         if not self.RICHIEDE_MODELLO:
@@ -153,14 +154,14 @@ class TtsEngine(ABC):
         except ErroreMotore:
             raise
         except Exception as e:  # errore del motore sottostante: si dice il tipo
-            raise CaricamentoFallito(self.MODELLO.nome, f"errore del motore ({type(e).__name__})") from None
+            raise CaricamentoFallito(self.MODELLO.nome, t("motivo_errore_motore", tipo=type(e).__name__)) from None
         self._caricato = True
 
     def sintetizza(self, testo: str, voce_id: str | None = None, indice: int | None = None,
                    totale: int | None = None) -> Audio:
         """Sintetizza uno spezzone. `indice` e `totale` (1-based) servono solo ai messaggi d'errore."""
         if not self._caricato:
-            raise ErroreMotore("Il motore non è caricato: chiama carica() prima di sintetizzare.")
+            raise ErroreMotore(t("motore_non_caricato"))
         voce = self._voce(voce_id)
         alfanumerici = sum(1 for c in testo if c.isalnum())
         try:
@@ -168,13 +169,13 @@ class TtsEngine(ABC):
         except ErroreMotore:
             raise
         except Exception as e:  # errore del motore sottostante: si dice il tipo, mai il testo
-            raise SintesiFallita(f"errore del motore ({type(e).__name__})", indice, totale, len(testo)) from None
+            raise SintesiFallita(t("motivo_errore_motore", tipo=type(e).__name__), indice, totale, len(testo)) from None
         if len(audio.campioni) == 0:
             if alfanumerici:  # solo punteggiatura = nessun audio, ed è lecito
-                raise SintesiFallita("il motore non ha prodotto audio", indice, totale, len(testo))
+                raise SintesiFallita(t("motivo_nessun_audio"), indice, totale, len(testo))
             return audio
         if alfanumerici >= CARATTERI_MINIMI_PER_CONTROLLO and audio.durata < alfanumerici * S_PER_CAR_MINIMO:
-            raise SintesiFallita("l'audio è troppo breve per il testo (fonemi non riconosciuti)", indice, totale,
+            raise SintesiFallita(t("motivo_audio_breve"), indice, totale,
                                  len(testo))
         return audio
 
