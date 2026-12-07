@@ -23,11 +23,13 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Sequence
 
+from messaggi import t
+
 from .codifica import SUFFISSO_TEMPORANEO, InfoWav, Opzioni, _estrai_copertina, _lancia, classifica_errore, leggi_wav
 from .copertina import valida_copertina
 from .errori import CodificaFallita, CopertinaNonValida, ImpostazioneAudioNonValida, WavNonValido
 from .ffmpeg import Ffmpeg, esegui
-from .normalizzazione import (MOTIVO_NON_MISURABILE, TOLLERANZA_PICCO_DB, EsitoNormalizzazione, Normalizzazione, catena_applica, controlla_volume,
+from .normalizzazione import (TOLLERANZA_PICCO_DB, EsitoNormalizzazione, Normalizzazione, catena_applica, controlla_volume,
                               filtro_misura, interpreta_misura, misura_volume, modo_usato)
 from .tag import GENERE, escape_ffmetadata, lingua_iso3, pulisci
 
@@ -73,7 +75,7 @@ class RisultatoM4b:
 def calcola_capitoli(capitoli: Sequence[CapitoloM4b]) -> tuple[int, list[PuntoCapitolo], float]:
     """(frequenza comune, capitoli con inizio e fine in ms, durata totale in secondi). Tempi dai campioni esatti, contigui."""
     if not capitoli:
-        raise ImpostazioneAudioNonValida("Serve almeno un capitolo per fare il M4B.")
+        raise ImpostazioneAudioNonValida(t("audio_m4b_nessun_capitolo"))
     frequenza: int | None = None
     punti: list[PuntoCapitolo] = []
     cumulati = 0
@@ -81,11 +83,11 @@ def calcola_capitoli(capitoli: Sequence[CapitoloM4b]) -> tuple[int, list[PuntoCa
         try:
             info: InfoWav = leggi_wav(Path(c.wav))
         except WavNonValido as e:
-            raise WavNonValido(f"capitolo {n}, {str(e).split(': ', 1)[-1].rstrip('.')}") from None
+            raise WavNonValido(t("audio_wav_capitolo", n=n, motivo=e.motivo)) from None
         if frequenza is None:
             frequenza = info.frequenza
         elif info.frequenza != frequenza:
-            raise WavNonValido(f"i capitoli non hanno tutti la stessa frequenza (il {n} è diverso: servirebbe la stessa voce per tutto il libro)")
+            raise WavNonValido(t("audio_wav_frequenze", n=n))
         inizio = round(cumulati * 1000 / frequenza)
         cumulati += info.frame
         punti.append(PuntoCapitolo(inizio, round(cumulati * 1000 / frequenza), pulisci(c.titolo) or f"Capitolo {n}"))
@@ -161,42 +163,42 @@ def _controlla_m4b(ffmpeg: Ffmpeg, file: Path, frequenza: int, durata_s: float, 
         dati = json.loads(uscita)
         flussi, durata = dati["streams"], float(dati["format"]["duration"])
     except (ValueError, KeyError, TypeError):
-        raise CodificaFallita("il file prodotto non è valido") from None
+        raise CodificaFallita(t("audio_out_non_valido")) from None
     audio = next((f for f in flussi if f.get("codec_type") == "audio"), None)
     if (codice != 0 or audio is None or audio.get("codec_name") != "aac" or int(audio.get("channels", 0)) != 1
             or int(audio.get("sample_rate", 0)) != frequenza):
-        raise CodificaFallita("il file prodotto non è valido")
+        raise CodificaFallita(t("audio_out_non_valido"))
     if abs(durata - durata_s) > TOLLERANZA_DURATA_S:
-        raise CodificaFallita("il file prodotto ha una durata diversa da quella dei capitoli")
+        raise CodificaFallita(t("audio_m4b_durata"))
     letti = dati.get("chapters", [])
     if len(letti) != len(punti):
-        raise CodificaFallita("i capitoli nel file prodotto non sono quelli attesi")
+        raise CodificaFallita(t("audio_m4b_capitoli_attesi"))
     for c, p in zip(letti, punti):
         try:
             inizio, fine = round(float(c["start_time"]) * 1000), round(float(c["end_time"]) * 1000)
         except (KeyError, ValueError, TypeError):
-            raise CodificaFallita("i capitoli nel file prodotto non sono leggibili") from None
+            raise CodificaFallita(t("audio_m4b_capitoli_illeggibili")) from None
         if (abs(inizio - p.inizio_ms) > TOLLERANZA_CAPITOLO_MS or abs(fine - p.fine_ms) > TOLLERANZA_CAPITOLO_MS
                 or c.get("tags", {}).get("title") != p.titolo):
-            raise CodificaFallita("un capitolo nel file prodotto è fuori posto o ha un titolo diverso")
+            raise CodificaFallita(t("audio_m4b_capitolo_fuori_posto"))
     tag_formato = {k.lower(): v for k, v in dati["format"].get("tags", {}).items()}
     if tag_formato.get("major_brand", "").strip() != "M4B":
-        raise CodificaFallita("il file prodotto non ha il marchio M4B")
+        raise CodificaFallita(t("audio_m4b_marchio"))
     titolo, autore, genere = pulisci(tag.titolo), pulisci(tag.autore), pulisci(tag.genere)
     attesi = {"title": titolo, "album": titolo, "artist": autore, "album_artist": autore, "genre": genere, "media_type": "2"}
     if any(v and tag_formato.get(k) != v for k, v in attesi.items()):
-        raise CodificaFallita("i tag nel file prodotto non coincidono con quelli dati")
+        raise CodificaFallita(t("audio_out_tag_diversi"))
     lingua = lingua_iso3(tag.lingua)
     if lingua and audio.get("tags", {}).get("language") != lingua:
-        raise CodificaFallita("la lingua nel file prodotto non coincide con quella data")
+        raise CodificaFallita(t("audio_out_lingua"))
     if copertina is not None:
         if not any(f.get("codec_type") == "video" and f.get("disposition", {}).get("attached_pic") == 1 for f in flussi):
-            raise CodificaFallita("la copertina non è nel file prodotto")
+            raise CodificaFallita(t("audio_out_copertina_assente"))
         if _estrai_copertina(ffmpeg, file, appoggio, timeout_s) != copertina:
-            raise CodificaFallita("la copertina nel file prodotto non coincide con quella data")
+            raise CodificaFallita(t("audio_out_copertina_diversa"))
     codice, _, errori = esegui([str(ffmpeg.ffmpeg), "-hide_banner", "-nostdin", "-v", "error", "-i", str(file), "-f", "null", "-"], timeout_s)
     if codice != 0 or errori.strip():
-        raise CodificaFallita("il file prodotto non si decodifica fino in fondo")
+        raise CodificaFallita(t("audio_out_non_decodifica"))
     return durata
 
 
@@ -214,19 +216,19 @@ def crea_m4b(ffmpeg: Ffmpeg, capitoli: Sequence[CapitoloM4b], destinazione: str 
         try:
             dati_copertina = copertina.read_bytes()
         except OSError:
-            raise CopertinaNonValida("il file della copertina non si legge") from None
+            raise CopertinaNonValida(t("audio_copertina_non_si_legge")) from None
         if valida_copertina(dati_copertina).tipo != "jpeg":
-            raise CopertinaNonValida("da incorporare serve un JPEG: usa normalizza_copertina")
+            raise CopertinaNonValida(t("audio_copertina_non_jpeg"))
     if any(Path(c.wav).resolve() == destinazione.resolve() for c in capitoli):
-        raise ImpostazioneAudioNonValida("La destinazione non può essere uno dei file di partenza.")
+        raise ImpostazioneAudioNonValida(t("audio_m4b_destinazione"))
     try:
         destinazione.parent.mkdir(parents=True, exist_ok=True)
         servono = max(int(durata_s * bitrate * 1000 / 8 * FATTORE_SPAZIO), 2_000_000)
         liberi = shutil.disk_usage(destinazione.parent).free
     except OSError:
-        raise CodificaFallita("non riesco a usare la cartella di destinazione") from None
+        raise CodificaFallita(t("audio_cartella_destinazione")) from None
     if liberi < servono:
-        raise CodificaFallita(f"spazio su disco insufficiente: servono circa {servono // 1_048_576 + 1} MB")
+        raise CodificaFallita(t("audio_spazio_insufficiente", mb=servono // 1_048_576 + 1))
     nome = destinazione.name
     parziale, lista, metadati, progresso, appoggio = (destinazione.with_name(f"{nome}{suffisso}{SUFFISSO_TEMPORANEO}")
                                                       for suffisso in ("", ".lista", ".meta", ".progresso", ".cop"))
@@ -260,7 +262,7 @@ def crea_m4b(ffmpeg: Ffmpeg, capitoli: Sequence[CapitoloM4b], destinazione: str 
                 raise CodificaFallita(classifica_errore(codice, uscita_misura))
             misura = interpreta_misura(uscita_misura)
             if misura is None:
-                esito = EsitoNormalizzazione(False, motivo=MOTIVO_NON_MISURABILE)
+                esito = EsitoNormalizzazione(False, motivo=t("audio_norm_non_misurabile"))
             else:
                 filtro = catena_applica(normalizza, misura, frequenza)
             scala.update(da=0.6 if filtro else 0.0, per=0.4 if filtro else 1.0)
@@ -283,7 +285,7 @@ def crea_m4b(ffmpeg: Ffmpeg, capitoli: Sequence[CapitoloM4b], destinazione: str 
         byte = parziale.stat().st_size
         os.replace(parziale, destinazione)
     except OSError:
-        raise CodificaFallita("non riesco a salvare il file M4B") from None
+        raise CodificaFallita(t("audio_m4b_salvataggio")) from None
     finally:
         for avanzo in (parziale, lista, metadati, progresso, appoggio):
             avanzo.unlink(missing_ok=True)

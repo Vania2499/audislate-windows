@@ -20,6 +20,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
+from messaggi import t
+
 from .codifica import (FORMATI, SUFFISSO_TEMPORANEO, _controlla_tag_e_copertina, _estrai_copertina, _lancia, classifica_errore)
 from .copertina import blocco_immagine_base64, valida_copertina
 from .errori import CodificaFallita, CopertinaNonValida, ImpostazioneAudioNonValida
@@ -42,7 +44,7 @@ def _impronta_audio(ffmpeg: Ffmpeg, file: Path, timeout_s: float) -> str:
     codice, uscita, _ = esegui([str(ffmpeg.ffmpeg), "-hide_banner", "-nostdin", "-loglevel", "error", "-i", str(file), "-map", "0:a:0",
                                 "-c", "copy", "-f", "md5", "-"], timeout_s)
     if codice != 0 or not uscita.strip().startswith("MD5="):
-        raise CodificaFallita("non riesco a leggere l'audio del file")
+        raise CodificaFallita(t("audio_cf_audio"))
     return uscita.strip()
 
 
@@ -53,9 +55,9 @@ def _sonda(ffmpeg: Ffmpeg, file: Path, timeout_s: float) -> dict:
         dati = json.loads(uscita)
         dati["streams"], dati["format"]
     except (ValueError, KeyError, TypeError):
-        raise CodificaFallita("non riesco a leggere il file compresso") from None
+        raise CodificaFallita(t("audio_cf_file")) from None
     if codice != 0:
-        raise CodificaFallita("non riesco a leggere il file compresso")
+        raise CodificaFallita(t("audio_cf_file"))
     return dati
 
 
@@ -63,7 +65,7 @@ def _durata(dati: dict) -> float:
     try:
         return float(dati["format"]["duration"])
     except (KeyError, ValueError, TypeError):
-        raise CodificaFallita("non riesco a leggere la durata del file compresso") from None
+        raise CodificaFallita(t("audio_cf_durata")) from None
 
 
 def _tag_audio(dati: dict) -> dict[str, str]:
@@ -81,7 +83,7 @@ def comando_riscrittura(ffmpeg: Ffmpeg, file: Path, copertina: Path, uscita: Pat
     base = [str(ffmpeg.ffmpeg), "-hide_banner", "-nostdin", "-loglevel", "error", "-nostats", "-y", "-i", str(file)]
     if formato == "opus":
         if metadati is None:
-            raise ImpostazioneAudioNonValida("Per un file Opus servono i tag da riscrivere.")
+            raise ImpostazioneAudioNonValida(t("audio_opus_servono_tag"))
         return [*base, "-f", "ffmetadata", "-i", str(metadati), "-map", "0:a:0", "-map_metadata", "1", "-map_chapters", "-1",
                 "-c", "copy", "-f", FORMATI["opus"].contenitore, str(uscita)]
     comando = [*base, "-i", str(copertina), "-map", "0:a:0", "-map", "1:v:0", "-map_metadata", "0", "-map_chapters", "0",
@@ -98,27 +100,27 @@ def riscrivi_copertina(ffmpeg: Ffmpeg, file: str | Path, copertina: str | Path, 
     Errori: CopertinaNonValida, CodificaFallita, CodificaAnnullata, ImpostazioneAudioNonValida; il file non cambia se falliscono."""
     file, copertina = Path(file), Path(copertina)
     if formato not in FORMATI_RISCRIVIBILI:
-        raise ImpostazioneAudioNonValida(f"Formato audio non adatto: «{formato}». Scegli tra {', '.join(FORMATI_RISCRIVIBILI)}.")
+        raise ImpostazioneAudioNonValida(t("audio_formato_non_adatto", formato=formato, elenco=", ".join(FORMATI_RISCRIVIBILI)))
     if formato == "opus" and tag is None:
-        raise ImpostazioneAudioNonValida("Per un file Opus servono i tag da riscrivere.")
+        raise ImpostazioneAudioNonValida(t("audio_opus_servono_tag"))
     try:
         dati_copertina = copertina.read_bytes()
     except OSError:
-        raise CopertinaNonValida("il file della copertina non si legge") from None
+        raise CopertinaNonValida(t("audio_copertina_non_si_legge")) from None
     info = valida_copertina(dati_copertina)
     if info.tipo != "jpeg":
-        raise CopertinaNonValida("da incorporare serve un JPEG: usa normalizza_copertina")
+        raise CopertinaNonValida(t("audio_copertina_non_jpeg"))
     if not file.is_file():
-        raise CodificaFallita("il file compresso non si trova")
+        raise CodificaFallita(t("audio_cf_non_trovato"))
 
     try:
         dimensione = file.stat().st_size
         liberi = shutil.disk_usage(file.parent).free
     except OSError:
-        raise CodificaFallita("non riesco a usare la cartella del file compresso") from None
+        raise CodificaFallita(t("audio_cf_cartella")) from None
     servono = int((dimensione + len(dati_copertina)) * 1.2) + 1_000_000
     if liberi < servono:
-        raise CodificaFallita(f"spazio su disco insufficiente: servono circa {servono // 1_048_576 + 1} MB")
+        raise CodificaFallita(t("audio_spazio_insufficiente", mb=servono // 1_048_576 + 1))
 
     parziale = file.with_name(file.name + SUFFISSO_TEMPORANEO)
     metadati = file.with_name(file.name + ".meta" + SUFFISSO_TEMPORANEO)
@@ -137,25 +139,25 @@ def riscrivi_copertina(ffmpeg: Ffmpeg, file: str | Path, copertina: str | Path, 
 
         dopo = _sonda(ffmpeg, parziale, limite)
         if abs(_durata(dopo) - _durata(prima)) > TOLLERANZA_DURATA_S:
-            raise CodificaFallita("il file prodotto ha una durata diversa da quella di prima")
+            raise CodificaFallita(t("audio_cf_durata_diversa"))
         if _impronta_audio(ffmpeg, parziale, limite) != impronta_prima:
-            raise CodificaFallita("l'audio del file prodotto non coincide con quello di prima")
+            raise CodificaFallita(t("audio_cf_audio_diverso"))
         codice, _, errori = esegui([str(ffmpeg.ffmpeg), "-hide_banner", "-nostdin", "-v", "error", "-i", str(parziale), "-f", "null", "-"],
                                    limite)
         if codice != 0 or errori.strip():
-            raise CodificaFallita("il file prodotto non si decodifica fino in fondo")
+            raise CodificaFallita(t("audio_out_non_decodifica"))
         if formato == "opus":
             _controlla_tag_e_copertina(ffmpeg, parziale, FORMATI["opus"], tag, dati_copertina, appoggio, limite)
         else:
             _controlla_tag_e_copertina(ffmpeg, parziale, FORMATI["m4a"], None, dati_copertina, appoggio, limite)
             if _tag_audio(dopo) != _tag_audio(prima):
-                raise CodificaFallita("i tag del file prodotto non coincidono con quelli di prima")
+                raise CodificaFallita(t("audio_cf_tag_diversi"))
             if _capitoli(dopo) != _capitoli(prima):
-                raise CodificaFallita("i capitoli del file prodotto non coincidono con quelli di prima")
+                raise CodificaFallita(t("audio_cf_capitoli_diversi"))
         byte = parziale.stat().st_size
         os.replace(parziale, file)
     except OSError:
-        raise CodificaFallita("non riesco a salvare il file compresso") from None
+        raise CodificaFallita(t("audio_salvataggio")) from None
     finally:
         for avanzo in (parziale, metadati, appoggio):
             avanzo.unlink(missing_ok=True)

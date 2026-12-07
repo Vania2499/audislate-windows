@@ -11,6 +11,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from messaggi import t
+
 import audio.codifica as cod
 import audio.m4b as m4b
 import audio.normalizzazione as modulo
@@ -18,7 +20,7 @@ from audio import (CodificaAnnullata, CodificaFallita, FfmpegMancante, FfmpegNon
                    Opzioni, Tag, comprimi_wav, normalizza_copertina, trova_ffmpeg)
 from audio.codifica import FORMATI, SUFFISSO_TEMPORANEO, comando_codifica
 from audio.m4b import CapitoloM4b, TagLibro, crea_m4b
-from audio.normalizzazione import (EsitoNormalizzazione, MOTIVO_NON_MISURABILE, MisuraLoudnorm, catena_applica, controlla_volume, filtro_applica,
+from audio.normalizzazione import (EsitoNormalizzazione, MisuraLoudnorm, catena_applica, controlla_volume, filtro_applica,
                                    filtro_misura, interpreta_misura, misura_volume, modo_usato, _blocco_json)
 
 N = Normalizzazione()                                     # -18 LUFS, -1,5 dBTP, 11 LU
@@ -220,7 +222,7 @@ def test_audio_non_misurabile_si_codifica_com_e(ff, tmp_path):
     scrivi_wav(tmp_path / "quasi.wav", forma_parlato(6) * 0.0001)                                  # circa -80 dBFS
     for nome in ("muto", "breve", "quasi"):
         r = comprimi_wav(ff, tmp_path / f"{nome}.wav", tmp_path / f"{nome}.m4a", normalizza=N)
-        assert r.percorso.is_file() and r.normalizzazione == EsitoNormalizzazione(False, motivo=MOTIVO_NON_MISURABILE)
+        assert r.percorso.is_file() and r.normalizzazione == EsitoNormalizzazione(False, motivo=t("audio_norm_non_misurabile"))
         assert r.byte > 0 and abs(r.durata_s - r.durata_wav_s) <= 0.05
 
 
@@ -341,7 +343,7 @@ def test_m4b_senza_normalizzazione_resta_come_prima(ff, tmp_path, tre_capitoli):
 def test_m4b_muto_si_fa_senza_normalizzare(ff, tmp_path):
     muto = scrivi_wav(tmp_path / "m.wav", np.zeros(4 * FREQ))
     r = crea_m4b(ff, [CapitoloM4b(muto, "A"), CapitoloM4b(muto, "B")], tmp_path / "libro.m4b", TagLibro("Libro"), normalizza=N)
-    assert r.percorso.is_file() and r.normalizzazione == EsitoNormalizzazione(False, motivo=MOTIVO_NON_MISURABILE)
+    assert r.percorso.is_file() and r.normalizzazione == EsitoNormalizzazione(False, motivo=t("audio_norm_non_misurabile"))
 
 
 @pytest.mark.ffmpeg

@@ -5,6 +5,8 @@ non si mostra mai: contiene percorsi e titoli. Lo scarico di FFmpeg usa gli erro
 StrumentoCorrotto, ScaricoAnnullato)."""
 from __future__ import annotations
 
+from messaggi import t
+
 
 class ErroreAudio(Exception):
     """Base degli errori di audio."""
@@ -12,18 +14,18 @@ class ErroreAudio(Exception):
 
 class FfmpegMancante(ErroreAudio):
     def __init__(self):
-        super().__init__("FFmpeg non è stato trovato. Scaricalo dalle impostazioni oppure indica dove si trova.")
+        super().__init__(t("audio_ffmpeg_mancante"))
 
 
 class FfmpegNonAdatto(ErroreAudio):
     def __init__(self, motivo: str):
         self.motivo = motivo
-        super().__init__(f"Questo FFmpeg non va bene: {motivo}.")
+        super().__init__(t("audio_ffmpeg_non_adatto", motivo=motivo))
 
 
 class FfmpegNonParte(ErroreAudio):
     def __init__(self, motivo: str):
-        super().__init__(f"FFmpeg non si avvia o non risponde ({motivo}).")
+        super().__init__(t("audio_ffmpeg_non_parte", motivo=motivo))
 
 
 class ImpostazioneAudioNonValida(ErroreAudio):
@@ -32,7 +34,8 @@ class ImpostazioneAudioNonValida(ErroreAudio):
 
 class WavNonValido(ErroreAudio):
     def __init__(self, motivo: str):
-        super().__init__(f"Il file audio del capitolo non è valido: {motivo}.")
+        self.motivo = motivo
+        super().__init__(t("audio_wav_non_valido", motivo=motivo))
 
 
 class CodificaFallita(ErroreAudio):
@@ -40,15 +43,15 @@ class CodificaFallita(ErroreAudio):
 
     def __init__(self, motivo: str):
         self.motivo = motivo
-        super().__init__(f"Compressione non riuscita: {motivo}.")
+        super().__init__(t("audio_codifica_fallita", motivo=motivo))
 
 
 class CodificaAnnullata(ErroreAudio):
     def __init__(self):
-        super().__init__("Compressione annullata: nessun file è stato creato.")
+        super().__init__(t("audio_codifica_annullata"))
 
 
 class CopertinaNonValida(ErroreAudio):
     def __init__(self, motivo: str):
         self.motivo = motivo
-        super().__init__(f"La copertina non si può usare: {motivo}.")
+        super().__init__(t("audio_copertina_non_valida", motivo=motivo))

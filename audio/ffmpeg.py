@@ -27,6 +27,8 @@ from typing import Callable
 from engines.scarico import FunzioneAnnulla, FunzioneAvanzamento, scarica_archivio
 from percorsi import radice_dati
 
+from messaggi import t
+
 from .errori import FfmpegMancante, FfmpegNonAdatto, FfmpegNonParte
 
 RADICE_APP = Path(__file__).resolve().parent.parent
@@ -96,7 +98,7 @@ def esegui(comando: list[str], timeout: float = TIMEOUT_S) -> tuple[int, str, st
         r = subprocess.run(comando, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout,
                            creationflags=CREATE_NO_WINDOW if sys.platform == "win32" else 0, stdin=subprocess.DEVNULL)
     except subprocess.TimeoutExpired:
-        raise FfmpegNonParte("troppo lento") from None
+        raise FfmpegNonParte(t("audio_ff_non_risponde")) from None
     except OSError as e:
         raise FfmpegNonParte(type(e).__name__) from None
     return r.returncode, r.stdout, r.stderr
@@ -106,7 +108,7 @@ def esegui(comando: list[str], timeout: float = TIMEOUT_S) -> tuple[int, str, st
 def leggi_versione(uscita: str) -> str:
     m = re.search(r"^ffmpeg version (\S+)", uscita, re.M)
     if not m:
-        raise FfmpegNonAdatto("non riconosco la versione")
+        raise FfmpegNonAdatto(t("audio_ff_versione"))
     return m.group(1)
 
 
@@ -114,10 +116,10 @@ def leggi_licenza(uscita: str) -> str:
     """Dalla riga «configuration:». nonfree = rifiutato; gpl = si può provare; altrimenti LGPL."""
     m = re.search(r"^configuration:(.*)$", uscita, re.M)
     if not m:
-        raise FfmpegNonAdatto("non riconosco la configurazione")
+        raise FfmpegNonAdatto(t("audio_ff_configurazione"))
     flag = set(m.group(1).split())
     if "--enable-nonfree" in flag:
-        raise FfmpegNonAdatto("è una build «nonfree» (non ridistribuibile)")
+        raise FfmpegNonAdatto(t("audio_ff_nonfree"))
     return GPL if "--enable-gpl" in flag else LGPL
 
 
@@ -135,7 +137,7 @@ def verifica_ffmpeg(percorso: str | Path, *, esecutore: Esecutore | None = None)
     p = Path(percorso)
     ffprobe = p.with_name("ffprobe" + p.suffix)
     if not p.is_file() or not ffprobe.is_file():
-        raise FfmpegNonAdatto("mancano ffmpeg o ffprobe")
+        raise FfmpegNonAdatto(t("audio_ff_mancano_exe"))
     usa_cache = esecutore is None  # con un esecutore dato (prove) non si usa né si riempie la cache
     esecutore = esecutore or esegui
     chiave = (str(p.resolve()), p.stat().st_mtime_ns, p.stat().st_size)
@@ -144,20 +146,20 @@ def verifica_ffmpeg(percorso: str | Path, *, esecutore: Esecutore | None = None)
     base = [str(p), "-hide_banner"]
     codice, uscita, _ = esecutore(base + ["-version"], TIMEOUT_S)
     if codice != 0:
-        raise FfmpegNonParte(f"codice {codice}")
+        raise FfmpegNonParte(t("audio_ff_codice", codice=codice))
     versione, licenza = leggi_versione(uscita), leggi_licenza(uscita)
     codice, uscita, _ = esecutore(base + ["-encoders"], TIMEOUT_S)
     codificatori = leggi_nomi(uscita) if codice == 0 else set()
     mancanti = [c for c in CODIFICATORI_NECESSARI if c not in codificatori]
     if mancanti:
-        raise FfmpegNonAdatto("mancano i codificatori " + ", ".join(mancanti))
+        raise FfmpegNonAdatto(t("audio_ff_mancano_codificatori", elenco=", ".join(mancanti)))
     codice, uscita, _ = esecutore(base + ["-filters"], TIMEOUT_S)
     filtri = frozenset(f for f in FILTRI_UTILI if codice == 0 and f in leggi_nomi(uscita))
     for codificatore in CODIFICATORI_NECESSARI:  # una codifica vera, di mezzo secondo di silenzio
         codice, _, _ = esecutore(base + ["-loglevel", "error", "-f", "lavfi", "-i", "anullsrc=r=24000:cl=mono", "-t", "0.5",
                                           "-c:a", codificatore, "-f", "null", "-"], TIMEOUT_S)
         if codice != 0:
-            raise FfmpegNonAdatto(f"la codifica di prova con «{codificatore}» non riesce")
+            raise FfmpegNonAdatto(t("audio_ff_prova_fallita", codificatore=codificatore))
     trovato = Ffmpeg(p, ffprobe, versione, licenza, filtri)
     if usa_cache:
         _verificati[chiave] = trovato

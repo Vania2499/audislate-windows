@@ -20,6 +20,8 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
+from messaggi import t
+
 from .errori import ImpostazioneAudioNonValida
 from .ffmpeg import Ffmpeg, esegui
 
@@ -29,7 +31,6 @@ LRA_PREDEFINITO = 11.0
 SOGLIA_ASSOLUTA_LUFS = -70.0  # sotto questa soglia EBU R128 non misura
 TOLLERANZA_VOLUME_LU = 1.0  # il volume del file prodotto deve stare entro 1 LU dal bersaglio
 TOLLERANZA_PICCO_DB = 1.0  # la codifica AAC/Opus aggiunge un po' di picco: oltre 1 dB sopra quello richiesto si segnala (non si scarta)
-MOTIVO_NON_MISURABILE = "audio troppo silenzioso o troppo breve per misurarne il volume"
 
 
 @dataclass(frozen=True)
@@ -39,10 +40,10 @@ class Normalizzazione:
     lra: float = LRA_PREDEFINITO
 
     def __post_init__(self):
-        for nome, valore, minimo, massimo in (("Il volume", self.obiettivo_lufs, -30.0, -10.0), ("Il picco", self.picco_dbtp, -9.0, 0.0),
-                                              ("L'intervallo", self.lra, 1.0, 20.0)):
+        for chiave, valore, minimo, massimo in (("audio_norm_volume", self.obiettivo_lufs, -30.0, -10.0), ("audio_norm_picco", self.picco_dbtp, -9.0, 0.0),
+                                                ("audio_norm_intervallo", self.lra, 1.0, 20.0)):
             if isinstance(valore, bool) or not isinstance(valore, (int, float)) or not math.isfinite(valore) or not minimo <= valore <= massimo:
-                raise ImpostazioneAudioNonValida(f"{nome} per la normalizzazione deve essere un numero tra {minimo:g} e {massimo:g}.")
+                raise ImpostazioneAudioNonValida(t(chiave, minimo=f"{minimo:g}", massimo=f"{massimo:g}"))
 
 
 @dataclass(frozen=True)
@@ -132,8 +133,8 @@ def controlla_volume(misurato: tuple[float, float] | None, n: Normalizzazione) -
     libro). Un volume sbagliato è un guasto: il file si scarta. Un picco un po' alto NO: la codifica AAC/Opus lo alza (circa 0,4 dB sui
     capitoli veri, di più con picchi isolati di un solo campione) e scartare il capitolo sarebbe sproporzionato: si segnala nell'esito."""
     if misurato is None:
-        raise ValueError("non riesco a misurare il volume del file prodotto")
+        raise ValueError(t("audio_norm_volume_non_misurato"))
     i, tp = misurato
     if abs(i - n.obiettivo_lufs) > TOLLERANZA_VOLUME_LU:
-        raise ValueError("il volume del file prodotto non è quello atteso")
+        raise ValueError(t("audio_norm_volume_diverso"))
     return i, tp

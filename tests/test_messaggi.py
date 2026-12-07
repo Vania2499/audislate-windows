@@ -65,3 +65,18 @@ def test_il_testo_segue_la_lingua():
     assert "(piece 2 of 5), 40 characters" in str(SintesiFallita("m", 2, 5, 40))
     messaggi.imposta_lingua("de")
     assert "Abschnitt 2 von 5" in str(SintesiFallita("m", 2, 5, 40))
+
+
+def test_gli_errori_di_audio_seguono_la_lingua(tmp_path):
+    from audio import CodificaFallita, FfmpegMancante, WavNonValido
+    from audio.codifica import classifica_errore, leggi_wav
+    assert "non è stato trovato" in str(FfmpegMancante())
+    messaggi.imposta_lingua("en")
+    assert "was not found" in str(FfmpegMancante())
+    assert "Compression failed: x." == str(CodificaFallita("x"))
+    assert classifica_errore(1, "No space left on device") == "the disk is full"
+    with pytest.raises(WavNonValido) as e:
+        leggi_wav(tmp_path / "manca.wav")
+    assert e.value.motivo == "the file cannot be found"
+    messaggi.imposta_lingua("fr")
+    assert str(CodificaFallita("x")) == "La compression a échoué : x."

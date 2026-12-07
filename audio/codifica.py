@@ -25,10 +25,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
+from messaggi import t
+
 from .copertina import InfoCopertina, blocco_immagine_base64, valida_copertina
 from .errori import CodificaAnnullata, CodificaFallita, CopertinaNonValida, ImpostazioneAudioNonValida, WavNonValido
 from .ffmpeg import CREATE_NO_WINDOW, Ffmpeg, esegui
-from .normalizzazione import (MOTIVO_NON_MISURABILE, TOLLERANZA_PICCO_DB, EsitoNormalizzazione, Normalizzazione, catena_applica, controlla_volume,
+from .normalizzazione import (TOLLERANZA_PICCO_DB, EsitoNormalizzazione, Normalizzazione, catena_applica, controlla_volume,
                               filtro_misura, interpreta_misura, misura_volume, modo_usato)
 from .tag import Tag, argomenti_m4a, campi, campi_vorbis, lingua_iso3, testo_ffmetadata
 
@@ -67,12 +69,12 @@ class Opzioni:
 
     def risolvi(self) -> tuple[FormatoAudio, int]:
         if self.formato not in FORMATI:
-            raise ImpostazioneAudioNonValida(f"Formato audio sconosciuto: «{self.formato}». Scegli tra {', '.join(FORMATI)}.")
+            raise ImpostazioneAudioNonValida(t("audio_formato_sconosciuto", formato=self.formato, elenco=", ".join(FORMATI)))
         f = FORMATI[self.formato]
         b = f.predefinito_kbps if self.bitrate_kbps is None else self.bitrate_kbps
         if not isinstance(b, int) or isinstance(b, bool) or not f.minimo_kbps <= b <= f.massimo_kbps:
             raise ImpostazioneAudioNonValida(
-                f"Il bitrate per {f.nome} deve essere tra {f.minimo_kbps} e {f.massimo_kbps} kbps.")
+                t("audio_bitrate_fuori", formato=f.nome, minimo=f.minimo_kbps, massimo=f.massimo_kbps))
         return f, b
 
 
@@ -106,15 +108,15 @@ def leggi_wav(percorso: Path) -> InfoWav:
             canali, larghezza, frequenza, frame, compressione = (w.getnchannels(), w.getsampwidth(), w.getframerate(),
                                                                  w.getnframes(), w.getcomptype())
     except FileNotFoundError:
-        raise WavNonValido("il file non si trova") from None
+        raise WavNonValido(t("audio_wav_non_trovato")) from None
     except (wave.Error, EOFError, OSError):
-        raise WavNonValido("non è un WAV leggibile") from None
+        raise WavNonValido(t("audio_wav_illeggibile")) from None
     if compressione != "NONE" or larghezza != 2:
-        raise WavNonValido("deve essere PCM a 16 bit")
+        raise WavNonValido(t("audio_wav_non_pcm16"))
     if canali != 1:
-        raise WavNonValido("deve essere mono")
+        raise WavNonValido(t("audio_wav_non_mono"))
     if frequenza <= 0 or frame <= 0:
-        raise WavNonValido("non contiene audio")
+        raise WavNonValido(t("audio_wav_vuoto"))
     return InfoWav(frequenza, frame)
 
 
@@ -143,16 +145,16 @@ def comando_codifica(ffmpeg: Ffmpeg, wav: Path, uscita: Path, formato: FormatoAu
 
 def classifica_errore(codice: int, stderr: str) -> str:
     """Un motivo scritto da noi: l'errore di FFmpeg contiene percorsi e titoli e non si mostra mai."""
-    t = stderr.lower()
-    if "no space left" in t:
-        return "lo spazio su disco è esaurito"
-    if "permission denied" in t or "access is denied" in t:
-        return "non riesco a scrivere il file di destinazione"
-    if "invalid data found" in t or "could not find codec parameters" in t:
-        return "il file WAV non è valido"
-    if "no such file or directory" in t:
-        return "un file necessario non si trova"
-    return f"FFmpeg ha dato errore (codice {codice})"
+    testo = stderr.lower()
+    if "no space left" in testo:
+        return t("audio_ff_disco_esaurito")
+    if "permission denied" in testo or "access is denied" in testo:
+        return t("audio_ff_non_scrivibile")
+    if "invalid data found" in testo or "could not find codec parameters" in testo:
+        return t("audio_ff_wav_non_valido")
+    if "no such file or directory" in testo:
+        return t("audio_ff_file_mancante")
+    return t("audio_ff_errore_codice", codice=codice)
 
 
 def _lancia(comando: list[str], timeout_s: float, annulla: Callable[[], bool] | None,
@@ -168,7 +170,7 @@ def _lancia(comando: list[str], timeout_s: float, annulla: Callable[[], bool] | 
                 if annulla is not None and annulla():
                     raise CodificaAnnullata()
                 if time.monotonic() - inizio > timeout_s:
-                    raise CodificaFallita("FFmpeg è troppo lento")
+                    raise CodificaFallita(t("audio_ff_troppo_lento"))
                 if al_passo is not None:
                     al_passo()
                 time.sleep(PASSO_CONTROLLO_S)
@@ -188,17 +190,17 @@ def _controlla_risultato(ffmpeg: Ffmpeg, file: Path, formato: FormatoAudio, wav:
         dati = json.loads(uscita)
         flusso, durata = dati["streams"][0], float(dati["format"]["duration"])
     except (ValueError, KeyError, IndexError, TypeError):
-        raise CodificaFallita("il file prodotto non è valido") from None
+        raise CodificaFallita(t("audio_out_non_valido")) from None
     if codice != 0 or flusso.get("codec_name") != formato.nome_codec or int(flusso.get("channels", 0)) != 1:
-        raise CodificaFallita("il file prodotto non è valido")
+        raise CodificaFallita(t("audio_out_non_valido"))
     if formato.nome == "m4a" and int(flusso.get("sample_rate", 0)) != wav.frequenza:
-        raise CodificaFallita("il file prodotto ha una frequenza diversa da quella attesa")
+        raise CodificaFallita(t("audio_out_frequenza"))
     if abs(durata - wav.durata_s) > TOLLERANZA_DURATA_S:
-        raise CodificaFallita("il file prodotto ha una durata diversa da quella del capitolo")
+        raise CodificaFallita(t("audio_out_durata_capitolo"))
     codice, _, errori = esegui([str(ffmpeg.ffmpeg), "-hide_banner", "-nostdin", "-v", "error", "-i", str(file), "-f", "null", "-"],
                                timeout_s)
     if codice != 0 or errori.strip():
-        raise CodificaFallita("il file prodotto non si decodifica fino in fondo")
+        raise CodificaFallita(t("audio_out_non_decodifica"))
     return durata
 
 
@@ -218,9 +220,9 @@ def _controlla_tag_e_copertina(ffmpeg: Ffmpeg, file: Path, formato: FormatoAudio
         dati = json.loads(uscita)
         flussi = dati["streams"]
     except (ValueError, KeyError, TypeError):
-        raise CodificaFallita("non riesco a rileggere i tag del file prodotto") from None
+        raise CodificaFallita(t("audio_out_tag_non_leggibili")) from None
     if codice != 0:
-        raise CodificaFallita("non riesco a rileggere i tag del file prodotto")
+        raise CodificaFallita(t("audio_out_tag_non_leggibili"))
     audio = next((f for f in flussi if f.get("codec_type") == "audio"), {})
     trovati = {k.lower(): v for k, v in {**dati.get("format", {}).get("tags", {}), **audio.get("tags", {})}.items()}
     if tag is not None:
@@ -232,12 +234,12 @@ def _controlla_tag_e_copertina(ffmpeg: Ffmpeg, file: Path, formato: FormatoAudio
         else:
             attesi = {_NOME_LETTO_DA_FFMPEG.get(k.lower(), k.lower()): v for k, v in campi_vorbis(tag).items()}
         if any(trovati.get(k) != v for k, v in attesi.items()):
-            raise CodificaFallita("i tag nel file prodotto non coincidono con quelli dati")
+            raise CodificaFallita(t("audio_out_tag_diversi"))
     if copertina is not None:
         if not any(f.get("codec_type") == "video" and f.get("disposition", {}).get("attached_pic") == 1 for f in flussi):
-            raise CodificaFallita("la copertina non è nel file prodotto")
+            raise CodificaFallita(t("audio_out_copertina_assente"))
         if _estrai_copertina(ffmpeg, file, appoggio, timeout_s) != copertina:
-            raise CodificaFallita("la copertina nel file prodotto non coincide con quella data")
+            raise CodificaFallita(t("audio_out_copertina_diversa"))
 
 
 def comprimi_wav(ffmpeg: Ffmpeg, wav: str | Path, destinazione: str | Path, opzioni: Opzioni | None = None, *,
@@ -257,20 +259,20 @@ def comprimi_wav(ffmpeg: Ffmpeg, wav: str | Path, destinazione: str | Path, opzi
         try:
             dati_copertina = copertina.read_bytes()
         except OSError:
-            raise CopertinaNonValida("il file della copertina non si legge") from None
+            raise CopertinaNonValida(t("audio_copertina_non_si_legge")) from None
         info_copertina = valida_copertina(dati_copertina)
         if info_copertina.tipo != "jpeg":
-            raise CopertinaNonValida("da incorporare serve un JPEG: usa normalizza_copertina")
+            raise CopertinaNonValida(t("audio_copertina_non_jpeg"))
     if wav.resolve() == destinazione.resolve():
-        raise ImpostazioneAudioNonValida("La destinazione non può essere il file di partenza.")
+        raise ImpostazioneAudioNonValida(t("audio_destinazione_uguale"))
     try:
         destinazione.parent.mkdir(parents=True, exist_ok=True)
         servono = max(int(info.durata_s * bitrate * 1000 / 8 * MARGINE_SPAZIO), 1_000_000)
         liberi = shutil.disk_usage(destinazione.parent).free
     except OSError:
-        raise CodificaFallita("non riesco a usare la cartella di destinazione") from None
+        raise CodificaFallita(t("audio_cartella_destinazione")) from None
     if liberi < servono:
-        raise CodificaFallita(f"spazio su disco insufficiente: servono circa {servono // 1_048_576 + 1} MB")
+        raise CodificaFallita(t("audio_spazio_insufficiente", mb=servono // 1_048_576 + 1))
     parziale = destinazione.with_name(destinazione.name + SUFFISSO_TEMPORANEO)
     parziale.unlink(missing_ok=True)  # avanzo di un'interruzione brutale
     metadati = destinazione.with_name(destinazione.name + ".meta" + SUFFISSO_TEMPORANEO)
@@ -291,7 +293,7 @@ def comprimi_wav(ffmpeg: Ffmpeg, wav: str | Path, destinazione: str | Path, opzi
                 raise CodificaFallita(classifica_errore(codice, uscita_misura))
             misura = interpreta_misura(uscita_misura)
             if misura is None:
-                esito = EsitoNormalizzazione(False, motivo=MOTIVO_NON_MISURABILE)
+                esito = EsitoNormalizzazione(False, motivo=t("audio_norm_non_misurabile"))
             else:
                 filtro = catena_applica(normalizza, misura, frequenza_uscita)
         comando = comando_codifica(ffmpeg, wav, parziale, formato, bitrate, tag=tag, copertina=copertina,
@@ -314,7 +316,7 @@ def comprimi_wav(ffmpeg: Ffmpeg, wav: str | Path, destinazione: str | Path, opzi
         byte = parziale.stat().st_size
         os.replace(parziale, destinazione)
     except OSError:
-        raise CodificaFallita("non riesco a salvare il file compresso") from None
+        raise CodificaFallita(t("audio_salvataggio")) from None
     finally:
         for avanzo in (parziale, metadati, appoggio):
             avanzo.unlink(missing_ok=True)

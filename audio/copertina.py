@@ -19,6 +19,8 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
+from messaggi import t
+
 from .errori import CopertinaNonValida
 from .ffmpeg import CREATE_NO_WINDOW, Ffmpeg
 
@@ -52,7 +54,7 @@ def _dimensioni_jpeg(d: bytes) -> tuple[int, int]:
     i = 2
     while i + 4 <= len(d):
         if d[i] != 0xFF:
-            raise CopertinaNonValida("il JPEG è danneggiato")
+            raise CopertinaNonValida(t("audio_cop_jpeg_danneggiato"))
         marcatore = d[i + 1]
         if marcatore == 0xFF:  # riempimento
             i += 1
@@ -69,32 +71,32 @@ def _dimensioni_jpeg(d: bytes) -> tuple[int, int]:
         if marcatore == 0xDA:  # dati dell'immagine: le dimensioni dovevano essere già comparse
             break
         i += 2 + lunghezza
-    raise CopertinaNonValida("non trovo le dimensioni del JPEG")
+    raise CopertinaNonValida(t("audio_cop_jpeg_dimensioni"))
 
 
 def valida_copertina(dati: bytes) -> InfoCopertina:
     """Solo JPEG e PNG interi, di dimensioni ragionevoli. Non decodifica l'immagine."""
     if not isinstance(dati, (bytes, bytearray)) or not dati:
-        raise CopertinaNonValida("la copertina è vuota")
+        raise CopertinaNonValida(t("audio_cop_vuota"))
     if len(dati) > MAX_BYTE:
-        raise CopertinaNonValida("la copertina è troppo grande (oltre 10 MB)")
+        raise CopertinaNonValida(t("audio_cop_grande"))
     if dati[:3] == b"\xff\xd8\xff":
         tipo = "jpeg"
         larghezza, altezza = _dimensioni_jpeg(bytes(dati))
         fine = dati.rfind(b"\xff\xd9")  # marcatore di fine immagine: deve esserci, in coda (qualche byte di coda si tollera)
         if fine == -1 or fine < len(dati) - 64:
-            raise CopertinaNonValida("il JPEG è troncato")
+            raise CopertinaNonValida(t("audio_cop_jpeg_troncato"))
     elif dati[:8] == _FIRMA_PNG:
         tipo = "png"
         if len(dati) < 33 or dati[12:16] != b"IHDR":
-            raise CopertinaNonValida("il PNG è danneggiato")
+            raise CopertinaNonValida(t("audio_cop_png_danneggiato"))
         larghezza, altezza = struct.unpack(">II", dati[16:24])
         if not dati.endswith(_FINE_PNG):
-            raise CopertinaNonValida("il PNG è troncato")
+            raise CopertinaNonValida(t("audio_cop_png_troncato"))
     else:
-        raise CopertinaNonValida("la copertina deve essere un'immagine JPEG o PNG")
+        raise CopertinaNonValida(t("audio_cop_formato"))
     if not (1 <= larghezza <= MAX_LATO and 1 <= altezza <= MAX_LATO) or larghezza * altezza > MAX_AREA:
-        raise CopertinaNonValida("le dimensioni della copertina non sono ragionevoli")
+        raise CopertinaNonValida(t("audio_cop_dimensioni"))
     return InfoCopertina(tipo, larghezza, altezza)
 
 
@@ -122,16 +124,16 @@ def normalizza_copertina(ffmpeg: Ffmpeg, dati: bytes, destinazione: str | Path, 
                 r = subprocess.run(comando, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=err, timeout=timeout_s,
                                    creationflags=CREATE_NO_WINDOW if sys.platform == "win32" else 0)
             except subprocess.TimeoutExpired:
-                raise CopertinaNonValida("la riduzione della copertina è troppo lenta") from None
+                raise CopertinaNonValida(t("audio_cop_lenta")) from None
         if r.returncode != 0 or not uscita.is_file():
-            raise CopertinaNonValida("non riesco a ridurre la copertina")
+            raise CopertinaNonValida(t("audio_cop_riduzione"))
         info = valida_copertina(uscita.read_bytes())
         if info.tipo != "jpeg" or max(info.larghezza, info.altezza) > lato_max:
-            raise CopertinaNonValida("la copertina ridotta non è valida")
+            raise CopertinaNonValida(t("audio_cop_ridotta_non_valida"))
         os.replace(uscita, destinazione)
         return info
     except OSError:
-        raise CopertinaNonValida("non riesco a salvare la copertina") from None
+        raise CopertinaNonValida(t("audio_cop_salvataggio")) from None
     finally:
         ingresso.unlink(missing_ok=True)
         uscita.unlink(missing_ok=True)
