@@ -408,3 +408,15 @@ def test_google_conferma_visibile_dopo_il_salvataggio(app, banco):
     assert p.campo_chiave.placeholderText() == testi.IMPOSTAZIONI_GOOGLE_CHIAVE_SEGNAPOSTO_SALVATA
     assert p.stato_chiave.objectName() == "stato_ok"
     assert "AIza" not in p.esito_chiave.text()
+
+
+def test_lingua_si_sceglie_si_salva_e_avvisa_del_riavvio(app, banco):
+    from project.impostazioni import leggi
+    p = pagina(banco)
+    assert p.lingua.itemData(0) == "" and p.lingua.currentData() == ""
+    assert p.lingua.findData("it") > 0
+    p.lingua.setCurrentIndex(p.lingua.findData("it"))
+    assert leggi(banco[2]).impostazioni.lingua == "it"
+    assert p.lingua.currentData() == "it"
+    p.lingua.setCurrentIndex(0)
+    assert leggi(banco[2]).impostazioni.lingua == ""

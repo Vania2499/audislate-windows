@@ -5,6 +5,7 @@ import sys
 
 from PySide6.QtWidgets import QApplication
 
+from project.impostazioni import leggi
 from ui import testi
 from ui.finestra import FinestraPrincipale
 from ui.icona import icona_app
@@ -20,7 +21,13 @@ def crea_applicazione(argv: list[str]) -> QApplication:
     return app
 
 
+def applica_lingua() -> None:
+    """Imposta la lingua dell'interfaccia dalle impostazioni, una volta all'avvio (il cambio vale dal riavvio)."""
+    testi.imposta_lingua(leggi().impostazioni.lingua_effettiva())
+
+
 def esegui(argv: list[str] | None = None) -> int:
+    applica_lingua()
     app = crea_applicazione(argv if argv is not None else sys.argv)
     finestra = FinestraPrincipale()
     finestra.show()

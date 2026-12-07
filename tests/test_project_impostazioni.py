@@ -43,7 +43,8 @@ def test_un_campo_non_valido_non_butta_gli_altri(tmp_path):
 
 
 @pytest.mark.parametrize("campo,valore", [("voce", "boh"), ("formato", "mp3"), ("normalizza", 1),
-                                           ("cartella_progetti", "relativa/qui"), ("cartella_modelli", 5)])
+                                           ("cartella_progetti", "relativa/qui"), ("cartella_modelli", 5),
+                                           ("lingua", "xx"), ("lingua", 3)])
 def test_valori_non_validi_alzano_errore_in_italiano(campo, valore):
     with pytest.raises(ImpostazioneProgettoNonValida):
         Impostazioni(**{campo: valore})
@@ -71,3 +72,20 @@ def test_salvataggio_fallito_da_errore_in_italiano(tmp_path):
     bloccato.write_text("x")
     with pytest.raises(ImpostazioneProgettoNonValida):
         salva(Impostazioni(), bloccato / "i.json")
+
+
+def test_lingua_predefinita_segue_windows_e_si_salva(tmp_path):
+    from ui.lingue import lingua_di_sistema, lingue_disponibili
+    assert Impostazioni().lingua == "" and Impostazioni().lingua_effettiva() == lingua_di_sistema()
+    f = tmp_path / "i.json"
+    salva(Impostazioni(lingua="it"), f)
+    assert leggi(f).impostazioni.lingua_effettiva() == "it"
+    assert "it" in lingue_disponibili()
+
+
+def test_lingua_non_valida_nel_file_torna_predefinita_con_avviso(tmp_path):
+    f = tmp_path / "i.json"
+    f.write_text(json.dumps({"lingua": "klingon", "formato": "opus"}), encoding="utf-8")
+    e = leggi(f)
+    assert e.impostazioni.lingua == "" and e.impostazioni.formato == "opus"
+    assert len(e.avvisi) == 1 and "lingua" in e.avvisi[0] and "klingon" not in e.avvisi[0]

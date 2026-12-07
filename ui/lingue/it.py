@@ -18,6 +18,9 @@ TITOLO_IMPOSTAZIONI = "Impostazioni"
 # Testi provvisori delle schermate vuote (7a)
 
 # Impostazioni (7e)
+IMPOSTAZIONI_LINGUA = "Lingua"
+IMPOSTAZIONI_LINGUA_AUTO = "Come Windows"
+IMPOSTAZIONI_LINGUA_NOTA = "La lingua cambia al prossimo avvio di Audislate."
 IMPOSTAZIONI_VOCE = "Voce"
 IMPOSTAZIONI_VOCE_NOTA = "Vale per i libri nuovi. Un libro già creato tiene la sua voce."
 IMPOSTAZIONI_VOCE_ETICHETTA = "{nome} · {motore}"

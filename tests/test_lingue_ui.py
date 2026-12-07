@@ -72,3 +72,13 @@ def test_lingua_sconosciuta_alza_errore():
 
 def test_lingua_di_sistema_e_una_disponibile():
     assert lingua_di_sistema() in lingue_disponibili()
+
+
+def test_applica_lingua_dalle_impostazioni(tmp_path, monkeypatch):
+    import gui
+    from project.impostazioni import Impostazioni, salva
+    f = tmp_path / "i.json"
+    salva(Impostazioni(lingua="it"), f)
+    monkeypatch.setattr("project.impostazioni.percorso_impostazioni", lambda: f)
+    gui.applica_lingua()
+    assert testi.lingua_attiva == "it"

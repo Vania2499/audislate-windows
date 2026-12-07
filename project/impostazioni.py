@@ -18,6 +18,7 @@ from audio.normalizzazione import Normalizzazione
 from engines.errori import ImpostazioneNonValida
 from engines.modelli import trova_voce
 from percorsi import radice_dati
+from ui.lingue import lingua_di_sistema, lingue_disponibili  # solo elenco, senza Qt
 
 from .compressione import OpzioniCompressione
 from .db import Configurazione
@@ -45,6 +46,7 @@ class Impostazioni:
     normalizza: bool = False  # bersaglio -18 LUFS quando è accesa
     cartella_progetti: str = ""  # vuoto = quella predefinita
     cartella_modelli: str = ""  # vuoto = quella predefinita
+    lingua: str = ""  # lingua dell'interfaccia; vuoto = quella di Windows (vale dal prossimo avvio)
 
     def __post_init__(self) -> None:
         try:
@@ -55,6 +57,8 @@ class Impostazioni:
             raise ImpostazioneProgettoNonValida(f"Formato audio non valido: scegli tra {', '.join(FORMATI)}.")
         if not isinstance(self.normalizza, bool):
             raise ImpostazioneProgettoNonValida("La normalizzazione deve essere accesa o spenta.")
+        if not isinstance(self.lingua, str) or (self.lingua and self.lingua not in lingue_disponibili()):
+            raise ImpostazioneProgettoNonValida("Lingua dell'interfaccia non disponibile.")
         for nome, valore in (("dei progetti", self.cartella_progetti), ("dei modelli", self.cartella_modelli)):
             if not isinstance(valore, str) or (valore and not Path(valore).is_absolute()):
                 raise ImpostazioneProgettoNonValida(f"La cartella {nome} deve essere un percorso completo.")
@@ -65,6 +69,10 @@ class Impostazioni:
 
     def opzioni_compressione(self) -> OpzioniCompressione:
         return OpzioniCompressione(self.formato, None, Normalizzazione() if self.normalizza else None)
+
+    def lingua_effettiva(self) -> str:
+        """La lingua scelta, o quella di Windows se non ne è stata scelta una."""
+        return self.lingua or lingua_di_sistema()
 
     def con(self, **modifiche) -> "Impostazioni":
         return replace(self, **modifiche)

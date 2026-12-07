@@ -29,6 +29,7 @@ from project.errori import ErroreProgetto
 from project.impostazioni import FORMATI, Impostazioni, leggi, salva
 
 from . import testi
+from .lingue import NOMI
 
 
 class _LavoratoreScarico(QObject):
@@ -130,6 +131,18 @@ class PaginaImpostazioni(QWidget):
         v.setContentsMargins(0, 0, 12, 0)
         area.setWidget(corpo)
         esterno.addWidget(area, 1)
+
+        # Lingua (in cima, per ritrovarla anche se non si capisce la lingua attuale)
+        v.addWidget(self._sezione(testi.IMPOSTAZIONI_LINGUA))
+        self.lingua = QComboBox()
+        self.lingua.addItem(testi.IMPOSTAZIONI_LINGUA_AUTO, "")
+        for codice, nome in NOMI.items():
+            self.lingua.addItem(nome, codice)
+        v.addWidget(self.lingua)
+        nota = QLabel(testi.IMPOSTAZIONI_LINGUA_NOTA)
+        nota.setObjectName("sottotitolo")
+        nota.setWordWrap(True)
+        v.addWidget(nota)
 
         # Voce
         v.addWidget(self._sezione(testi.IMPOSTAZIONI_VOCE))
@@ -247,6 +260,7 @@ class PaginaImpostazioni(QWidget):
         self._mostra_impostazioni()
         self._aggiorna_google()
         self.voce.currentIndexChanged.connect(lambda _: self._cambia(voce=self.voce.currentData()))
+        self.lingua.currentIndexChanged.connect(lambda _: self._cambia(lingua=self.lingua.currentData()))
         self.formato.currentIndexChanged.connect(lambda _: self._cambia(formato=self.formato.currentData()))
         self.normalizza.toggled.connect(lambda c: self._cambia(normalizza=c))
         self._mostra([*esito.avvisi])
@@ -299,7 +313,7 @@ class PaginaImpostazioni(QWidget):
 
     def _mostra_impostazioni(self) -> None:
         i = self.impostazioni
-        for w, valore in ((self.voce, i.voce), (self.formato, i.formato)):
+        for w, valore in ((self.voce, i.voce), (self.formato, i.formato), (self.lingua, i.lingua)):
             w.blockSignals(True)
             w.setCurrentIndex(max(0, w.findData(valore)))
             w.blockSignals(False)
