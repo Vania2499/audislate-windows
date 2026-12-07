@@ -6,7 +6,7 @@ import sys
 
 BASE = "it"
 # Nome di ogni lingua scritto nella propria lingua. Ci sono solo le lingue con un modulo completo.
-NOMI = {"it": "Italiano"}
+NOMI = {"it": "Italiano", "en": "English", "es": "Español", "fr": "Français", "de": "Deutsch"}
 
 
 def lingue_disponibili() -> tuple[str, ...]:

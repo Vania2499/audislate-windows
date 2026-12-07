@@ -82,3 +82,37 @@ def test_applica_lingua_dalle_impostazioni(tmp_path, monkeypatch):
     monkeypatch.setattr("project.impostazioni.percorso_impostazioni", lambda: f)
     gui.applica_lingua()
     assert testi.lingua_attiva == "it"
+
+
+@pytest.mark.parametrize("codice", [c for c in lingue_disponibili() if c != BASE])
+def test_le_traduzioni_non_sono_copie_dell_italiano(codice):
+    base, altra = _testi(BASE), _testi(codice)
+    uguali = [k for k, v in base.items() if isinstance(v, str) and altra[k] == v]
+    # nomi propri e sigle restano uguali (Audislate, FFmpeg, Google TTS, ...): pochi, mai la maggioranza
+    assert len(uguali) < 10, uguali
+
+
+def test_tutte_le_lingue_sono_disponibili():
+    assert set(lingue_disponibili()) == {"it", "en", "es", "fr", "de"}
+
+
+@pytest.mark.parametrize("codice", lingue_disponibili())
+def test_ogni_lingua_si_carica_e_formatta(codice):
+    testi.imposta_lingua(codice)
+    assert testi.lingua_attiva == codice
+    assert testi.CONVERTI_CAPITOLO.format(n=1, tot=2, titolo="x")
+    assert testi.capitoli_testo(2).startswith("2")
+
+
+@pytest.mark.parametrize("codice", lingue_disponibili())
+def test_finestra_si_costruisce_in_ogni_lingua(codice, tmp_path, monkeypatch):
+    import os
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    pytest.importorskip("PySide6")
+    monkeypatch.setattr("project.impostazioni.percorso_impostazioni", lambda: tmp_path / "i.json")
+    from gui import crea_applicazione
+    from ui.finestra import FinestraPrincipale
+    crea_applicazione(["prova"])
+    testi.imposta_lingua(codice)
+    f = FinestraPrincipale()
+    assert [b.text().strip() for b in f.bottoni][0] == testi.NAV_LIBRERIA
