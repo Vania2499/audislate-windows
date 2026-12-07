@@ -30,11 +30,31 @@ def test_legge_il_testo_e_dice_che_e_modificabile(cartella):
     assert t.modificabile and t.motivo == ""
 
 
-def test_capitolo_escluso_e_in_sola_lettura(cartella):
+def test_capitolo_escluso_e_modificabile_con_testo_vuoto(cartella):
     with Progetto.apri(cartella) as p:
         o = [c.ordine for c in p.capitoli() if c.stato == "escluso"][0]
     t = leggi_capitolo_azione(cartella, o)
-    assert not t.modificabile and t.motivo and t.testo == ""
+    assert t.modificabile and t.motivo == "" and t.testo == ""
+
+
+def test_testo_in_un_capitolo_escluso_lo_rende_da_fare(cartella):
+    with Progetto.apri(cartella) as p:
+        o = [c.ordine for c in p.capitoli() if c.stato == "escluso"][0]
+    n = salva_testo_capitolo_azione(cartella, o, "Un po' di testo.\n\nEcco un secondo paragrafo.")
+    with Progetto.apri(cartella) as p:
+        cap = p.capitolo(o)
+        assert cap.stato == "da_fare" and cap.motivo == ""
+        assert cap.spezzoni_totali == n and cap.caratteri_totali > 0
+        assert leggi_testo_capitolo(p, o) == "Un po' di testo.\n\nEcco un secondo paragrafo."
+
+
+def test_testo_vuoto_in_un_capitolo_escluso_resta_escluso(cartella):
+    with Progetto.apri(cartella) as p:
+        o = [c.ordine for c in p.capitoli() if c.stato == "escluso"][0]
+    with pytest.raises(StatoNonValido):
+        salva_testo_capitolo_azione(cartella, o, "  \n\n ")
+    with Progetto.apri(cartella) as p:
+        assert p.capitolo(o).stato == "escluso"
 
 
 def test_capitolo_completato_e_in_sola_lettura_e_non_si_salva(cartella):

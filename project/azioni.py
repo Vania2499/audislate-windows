@@ -374,16 +374,14 @@ def scegli_copertina_azione(cartella: str | Path, immagine: str | Path, *, ffmpe
 
 
 def leggi_capitolo_azione(cartella: str | Path, ordine: int) -> TestoCapitolo:
-    """Il testo letto di un capitolo, per mostrarlo. Modificabile solo se il capitolo è «da fare» o «in errore» e nessuna
+    """Il testo letto di un capitolo, per mostrarlo. Modificabile solo se il capitolo è «da fare», «in errore» o escluso (senza testo) e nessuna
     conversione tiene il libro. Gli errori sono in italiano e senza testo del libro."""
     with Progetto.apri(cartella) as p:
         cap = p.capitolo(ordine)
-        if cap.stato == "escluso":
-            return TestoCapitolo(cap.titolo, "", False, "Questo capitolo non ha testo da leggere.")
-        testo = leggi_testo_capitolo(p, ordine)
+        testo = "" if cap.stato == "escluso" else leggi_testo_capitolo(p, ordine)
     if occupato(Path(cartella) / NOME_BLOCCO):
         return TestoCapitolo(cap.titolo, testo, False, "C'è una conversione in corso: il testo non si può modificare ora.")
-    if cap.stato not in ("da_fare", "errore"):
+    if cap.stato not in ("da_fare", "errore", "escluso"):
         return TestoCapitolo(cap.titolo, testo, False, "Il capitolo è già convertito: il testo è solo da leggere.")
     return TestoCapitolo(cap.titolo, testo, True)
 

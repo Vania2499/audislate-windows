@@ -734,13 +734,14 @@ class Progetto:
     def sostituisci_testo_capitolo(self, ordine: int, spezzoni: list) -> None:
         """Sostituisce il testo letto di un capitolo ancora da fare (o in errore) con nuovi spezzoni (`textprep.modelli.Spezzone`).
         Il titolo parlato, se c'è, resta com'è. Cancella l'audio parziale e rinumera gli spezzoni; aggiorna i totali.
-        Completati, esclusi e in corso non si toccano (StatoNonValido); un testo vuoto è un errore."""
+        Un capitolo escluso (senza testo o non letto) con un testo nuovo diventa «da fare» e il motivo si cancella.
+        Completati e in corso non si toccano (StatoNonValido); un testo vuoto è un errore."""
         spezzoni = [s for s in spezzoni if s.testo.strip()]
         if not spezzoni:
             raise StatoNonValido("Il testo del capitolo non può essere vuoto: per saltarlo, togli la spunta.")
         with self._scrittura() as con:
             cap = self.capitolo(ordine)
-            if cap.stato not in ("da_fare", "errore"):
+            if cap.stato not in ("da_fare", "errore", "escluso"):
                 raise StatoNonValido(f"Il capitolo {ordine} è «{cap.stato}»: il testo si modifica solo se è da fare.")
             file = [r[0] for r in con.execute(
                 "SELECT file FROM spezzone WHERE capitolo = ? AND file IS NOT NULL", (ordine,))]
@@ -754,7 +755,7 @@ class Progetto:
                     "INSERT INTO spezzone (capitolo, indice, ruolo, testo, paragrafo, fine_paragrafo, pausa_dopo_s) "
                     "VALUES (?, ?, ?, ?, ?, ?, ?)",
                     (ordine, indice, ruolo, testo, paragrafo, int(fine), _pausa(ruolo, fine, indice == ultimo)))
-            con.execute("UPDATE capitolo SET stato = 'da_fare', errore = '', spezzoni_totali = ?, caratteri_totali = ?, "
+            con.execute("UPDATE capitolo SET stato = 'da_fare', errore = '', motivo = '', spezzoni_totali = ?, caratteri_totali = ?, "
                         f"{_AZZERA_CAPITOLO}, aggiornato_il = ? WHERE ordine = ?",
                         (len(elementi), sum(len(e[1]) for e in elementi), self._ora(), ordine))
         for f in file:
