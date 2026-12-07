@@ -23,6 +23,8 @@ from .comuni import (
     SOGLIA_LUNGO, SOGLIA_TITOLO_BREVE, TIPI_DA_TITOLO as _TIPO_TITOLO, lunghezza_paragrafi as _lung,
     parti_per_paragrafi as _parti_per_paragrafi,
 )
+from messaggi import t
+
 from .modelli import Book, Chapter, ExtractionError
 
 MAX_DECOMPRESSO = 500 * 1024 * 1024  # protezione dagli archivi "bomba"
@@ -136,11 +138,11 @@ def _risolvi(base: str, href: str) -> tuple[str, str]:
 
 # ---------- pacchetto OPF ----------
 
-def _xml(dati: bytes, cosa: str):
+def _xml(dati: bytes, chiave: str):
     try:
         return etree.fromstring(dati, _parser())
     except etree.XMLSyntaxError:
-        raise ExtractionError(f"EPUB non valido: {cosa} è danneggiato.") from None
+        raise ExtractionError(t(chiave)) from None
 
 
 def _controlla_drm(zz: _Zip) -> None:
@@ -149,22 +151,22 @@ def _controlla_drm(zz: _Zip) -> None:
         return
     algoritmi = re.findall(rb'Algorithm="([^"]+)"', dati)
     if any(a.decode("utf-8", "replace") not in _OFFUSCAMENTO_FONT for a in algoritmi):
-        raise ExtractionError("Il file è protetto da DRM e non può essere letto.")
+        raise ExtractionError(t("extr_epub_drm"))
 
 
 def _leggi_opf(zz: _Zip):
     cont = zz.leggi("META-INF/container.xml")
     if cont is None:
-        raise ExtractionError("EPUB non valido: manca META-INF/container.xml.")
-    rf = _xml(cont, "container.xml").find(".//{*}rootfile")
+        raise ExtractionError(t("extr_epub_manca_container"))
+    rf = _xml(cont, "extr_epub_container_danneggiato").find(".//{*}rootfile")
     percorso_opf = rf.get("full-path") if rf is not None else None
     if not percorso_opf:
-        raise ExtractionError("EPUB non valido: container.xml non indica il file del pacchetto.")
+        raise ExtractionError(t("extr_epub_container_senza_pacchetto"))
     percorso_opf = unquote(percorso_opf)
     dati = zz.leggi(percorso_opf)
     if dati is None:
-        raise ExtractionError("EPUB non valido: manca il file del pacchetto (OPF).")
-    return percorso_opf, _xml(dati, "il file del pacchetto (OPF)")
+        raise ExtractionError(t("extr_epub_manca_opf"))
+    return percorso_opf, _xml(dati, "extr_epub_opf_danneggiato")
 
 
 def _manifest(opf, percorso_opf: str) -> dict[str, dict]:
@@ -498,7 +500,7 @@ def _marca_titoli_brevi(caps: list[_Cap]) -> None:
         if j < len(caps) and caps[j].tipo == "capitolo":  # la serie finisce su un capitolo normale
             for c in caps[i:j]:
                 c.tipo = "frontespizio"
-                c.motivi.append("Capitolo molto breve prima di un capitolo vero: probabile titolo di parte")
+                c.motivi.append(t("extr_m_titolo_di_parte"))
         i = j
 
 
@@ -509,12 +511,12 @@ def extract(percorso: str | Path) -> Book:
     try:
         z = zipfile.ZipFile(percorso)
     except FileNotFoundError:
-        raise ExtractionError(f"File non trovato: {percorso.name}") from None
+        raise ExtractionError(t("extr_file_non_trovato", nome=percorso.name)) from None
     except (zipfile.BadZipFile, OSError):
-        raise ExtractionError(f"Il file «{percorso.name}» non è un EPUB valido o è danneggiato.") from None
+        raise ExtractionError(t("extr_epub_non_valido", nome=percorso.name)) from None
     with z:
         if sum(i.file_size for i in z.infolist()) > MAX_DECOMPRESSO:
-            raise ExtractionError("L'EPUB è troppo grande una volta decompresso (oltre 500 MB).")
+            raise ExtractionError(t("extr_epub_troppo_grande"))
         return _estrai(_Zip(z), percorso)
 
 
@@ -527,7 +529,7 @@ def _estrai(zz: _Zip, percorso: Path) -> Book:
     spine_ids = [r.get("idref") for r in opf.iterfind(".//{*}spine/{*}itemref")]
     spine = [manifest[i] for i in spine_ids if i in manifest and manifest[i]["media"] in _XHTML]
     if not spine:
-        raise ExtractionError("EPUB non valido: non contiene file di testo da leggere (spine vuoto).")
+        raise ExtractionError(t("extr_epub_spine_vuoto"))
 
     guide = {}
     for ref in opf.iterfind(".//{*}guide/{*}reference"):
@@ -549,15 +551,15 @@ def _estrai(zz: _Zip, percorso: Path) -> Book:
             continue
         docs.append(_leggi_doc(dati, m["path"], ancore.get(m["path"], set()), "nav" in m["props"]))
     if mancanti:
-        avvisi.append("File non leggibili o mancanti nell'EPUB, saltati: " + ", ".join(mancanti))
+        avvisi.append(t("extr_epub_file_mancanti", elenco=", ".join(mancanti)))
     if not docs or sum(d.n for d in docs) == 0:
-        raise ExtractionError("Questo EPUB non contiene testo (forse è fatto solo di immagini).")
+        raise ExtractionError(t("extr_epub_senza_testo"))
 
     nello_spine = {s["path"] for s in spine}
     fuori = sorted({m["path"] for m in manifest.values()
                     if m["media"] in _XHTML and "nav" not in m["props"] and m["path"] not in nello_spine})
     if fuori:
-        avvisi.append("File di contenuto fuori dall'ordine di lettura, ignorati: " + ", ".join(fuori))
+        avvisi.append(t("extr_epub_fuori_ordine", elenco=", ".join(fuori)))
 
     # indice utilizzabile?
     presenti = {d.path for d in docs}
@@ -571,13 +573,12 @@ def _estrai(zz: _Zip, percorso: Path) -> Book:
         metodo = "indice"
         if not ordine_ok:
             for c in caps:
-                c.motivi.append("Ordine dell'indice diverso da quello dei file")
-            avvisi.append("L'ordine dell'indice non coincide con quello dei file: capitoli in ordine di lettura.")
+                c.motivi.append(t("extr_m_ordine_indice"))
+            avvisi.append(t("extr_epub_ordine_indice"))
     else:
         caps = _dividi_lunghi(_capitoli_da_file(docs, guide))
         metodo = "file_interni"
-        avvisi.append("Indice del libro assente o insufficiente: capitoli ricavati dai file interni. "
-                      "Controllali prima di convertire.")
+        avvisi.append(t("extr_epub_indice_assente"))
 
     _marca_titoli_brevi(caps)
     capitoli = []
@@ -585,7 +586,7 @@ def _estrai(zz: _Zip, percorso: Path) -> Book:
         testo = "\n\n".join(c.paras).strip()
         motivi = list(c.motivi)
         if not testo and c.tipo != "copertina":
-            motivi.append("Capitolo senza testo")
+            motivi.append(t("extr_m_senza_testo"))
         capitoli.append(Chapter(
             c.titolo, testo, len(capitoli), "epub:" + "+".join(c.origini), tipo=c.tipo,
             incerto=bool(motivi), motivo_incerto="; ".join(motivi),
@@ -594,22 +595,22 @@ def _estrai(zz: _Zip, percorso: Path) -> Book:
     # controllo: nessun carattere perso
     for d in docs:
         if _conta("".join(d.paras)) != d.ref:
-            avvisi.append(f"Controllo caratteri: il testo estratto da {d.path} non coincide con il file originale.")
+            avvisi.append(t("extr_epub_controllo_file", percorso=d.path))
     if sum(_conta(c.testo) for c in capitoli) != totale:
-        avvisi.append("Controllo caratteri: la somma dei capitoli non coincide con quella dei file.")
+        avvisi.append(t("extr_epub_controllo_somma"))
 
     # metadati
     titolo_el = opf.find(f".//{_DC}title")
     titolo = _collassa(titolo_el.text or "") if titolo_el is not None else ""
     if not titolo or _ESADECIMALE.search(titolo):
         if titolo:
-            avvisi.append(f"Titolo nei metadati non valido («{titolo}»): uso il nome del file.")
+            avvisi.append(t("extr_titolo_meta_non_valido", titolo=titolo))
         titolo = percorso.stem
     autori = [_collassa(a.text or "") for a in opf.iterfind(f".//{_DC}creator") if (a.text or "").strip()]
     lingua_el = opf.find(f".//{_DC}language")
     lingua = _collassa(lingua_el.text or "") if lingua_el is not None else ""
     if lingua and lingua.lower().split("-")[0] != "it":
-        avvisi.append(f"Lingua dichiarata nel file: {lingua}.")
+        avvisi.append(t("extr_lingua_dichiarata", lingua=lingua))
 
     return Book(
         titolo=titolo, autore=", ".join(autori), lingua=lingua,

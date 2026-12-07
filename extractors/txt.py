@@ -10,6 +10,8 @@ from .comuni import (
     DIM_BLOCCO, TitoloRilevato, a_righe, avviso_codifica, capitoli_a_blocchi,
     costruisci_capitoli, decodifica, leggi_byte,
 )
+from messaggi import t
+
 from .modelli import Book, ExtractionError
 
 _NUM = (
@@ -46,9 +48,9 @@ def _titoli_deboli(righe: list[str]) -> list[TitoloRilevato]:
         if not s or not _vuota(righe, i - 1) or not _vuota(righe, i + 1):
             continue
         if _ROMANO.match(s):
-            out.append(TitoloRilevato(i, i + 1, s, True, "Titolo riconosciuto da numero romano"))
+            out.append(TitoloRilevato(i, i + 1, s, True, t("extr_m_romano")))
         elif 3 <= len(s) <= 60 and s == s.upper() and sum(c.isalpha() for c in s) >= 3:
-            out.append(TitoloRilevato(i, i + 1, s, True, "Titolo riconosciuto da riga in maiuscolo"))
+            out.append(TitoloRilevato(i, i + 1, s, True, t("extr_m_maiuscolo")))
     return out
 
 
@@ -56,7 +58,7 @@ def extract(percorso: str | Path, dimensione_blocco: int = DIM_BLOCCO) -> Book:
     percorso = Path(percorso)
     testo, codifica = decodifica(leggi_byte(percorso), percorso.name)
     if not testo.strip():
-        raise ExtractionError(f"Il file «{percorso.name}» è vuoto o non contiene testo.")
+        raise ExtractionError(t("extr_testo_vuoto", nome=percorso.name))
     righe = a_righe(testo.lstrip("﻿"))
 
     book = Book(titolo=percorso.stem, avvisi=avviso_codifica(codifica))
@@ -72,14 +74,12 @@ def extract(percorso: str | Path, dimensione_blocco: int = DIM_BLOCCO) -> Book:
         book.capitoli = costruisci_capitoli(righe, titoli, "txt")
         book.metodo_capitoli = metodo
         if metodo == "titoli_incerti":
-            book.avvisi.append("Capitoli riconosciuti in modo incerto: controllali prima di convertire.")
+            book.avvisi.append(t("extr_capitoli_incerti"))
     else:
         book.capitoli = capitoli_a_blocchi(righe, "txt", dimensione_blocco)
         if len(book.capitoli) == 1:
             book.metodo_capitoli = "unico"
         else:
             book.metodo_capitoli = "blocchi"
-            book.avvisi.append(
-                f"Nessun capitolo trovato: il testo è stato diviso in {len(book.capitoli)} blocchi."
-            )
+            book.avvisi.append(t("extr_txt_blocchi", n=len(book.capitoli)))
     return book

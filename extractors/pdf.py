@@ -26,6 +26,8 @@ from .comuni import (
     DIM_BLOCCO, SOGLIA_LUNGO, SOGLIA_TESTO_INIZIALE, dividi_capitoli_lunghi, marca_titoli_brevi, parti_per_paragrafi,
     tipo_da_titolo,
 )
+from messaggi import t
+
 from .modelli import Book, Chapter, ExtractionError
 
 _FINE_FRASE = tuple(".!?…:;»\"”)")
@@ -122,24 +124,24 @@ def _controlla_intestazione(percorso: Path) -> None:
         with percorso.open("rb") as f:
             inizio = f.read(1024)
     except FileNotFoundError:
-        raise ExtractionError(f"File non trovato: {percorso.name}") from None
+        raise ExtractionError(t("extr_file_non_trovato", nome=percorso.name)) from None
     except OSError as e:
-        raise ExtractionError(f"Impossibile leggere il file «{percorso.name}»: {e.strerror or e}") from None
+        raise ExtractionError(t("extr_file_illeggibile", nome=percorso.name, motivo=e.strerror or e)) from None
     if b"%PDF-" not in inizio:
-        raise ExtractionError(f"Il file «{percorso.name}» non è un PDF valido.")
+        raise ExtractionError(t("extr_pdf_non_valido", nome=percorso.name))
 
 
 def _apri(percorso: Path) -> PdfReader:
     try:
         r = PdfReader(str(percorso))
         if r.is_encrypted and not r.decrypt(""):
-            raise ExtractionError(f"Il PDF «{percorso.name}» è protetto da password e non può essere letto.")
+            raise ExtractionError(t("extr_pdf_password", nome=percorso.name))
         len(r.pages)  # forza la lettura dell'elenco delle pagine
         return r
     except ExtractionError:
         raise
     except (PyPdfError, ValueError, KeyError, OSError, NotImplementedError):
-        raise ExtractionError(f"Il PDF «{percorso.name}» è danneggiato o non leggibile.") from None
+        raise ExtractionError(t("extr_pdf_danneggiato", nome=percorso.name)) from None
 
 
 def _togli_doppie(pag: _Pagina) -> None:
@@ -172,13 +174,13 @@ def _leggi_pagine(percorso: Path) -> list[_Pagina]:
                     for r in el:
                         if not isinstance(r, LTTextLine):
                             continue
-                        t = r.get_text().strip()
-                        if not t:
+                        testo_riga = r.get_text().strip()
+                        if not testo_riga:
                             continue
                         corpi = [c.size for c in r if isinstance(c, LTChar)]
-                        righe.append(_Riga(t, r.x0, r.x1, r.y1, r.y0,
+                        righe.append(_Riga(testo_riga, r.x0, r.x1, r.y1, r.y0,
                                            round(sum(corpi) / len(corpi), 1) if corpi else 0.0,
-                                           _x_testo(r, t)))
+                                           _x_testo(r, testo_riga)))
                     if righe:
                         pag.box.append(righe)
                 elif isinstance(el, LTFigure):
@@ -186,9 +188,9 @@ def _leggi_pagine(percorso: Path) -> list[_Pagina]:
             _togli_doppie(pag)
             pagine.append(pag)
     except (PDFPasswordIncorrect, PDFEncryptionError):
-        raise ExtractionError(f"Il PDF «{percorso.name}» è protetto da password e non può essere letto.") from None
+        raise ExtractionError(t("extr_pdf_password", nome=percorso.name)) from None
     except (PDFSyntaxError, PSException, ValueError, KeyError, TypeError, EOFError):
-        raise ExtractionError(f"Il PDF «{percorso.name}» è danneggiato o non leggibile.") from None
+        raise ExtractionError(t("extr_pdf_danneggiato", nome=percorso.name)) from None
     return pagine
 
 
@@ -467,11 +469,11 @@ def _capitoli_da_segnalibri(paragrafi: list[_Paragrafo], scelte: list[tuple[str,
         fine = inizi[k + 1][0] if k + 1 < len(inizi) else len(paragrafi)
         pars = paragrafi[idx:fine]
         tipo = tipo_da_titolo(titolo) or "capitolo"
-        motivi = [m for m in (motivo, "Tipo dedotto dal titolo" if tipo != "capitolo" else "",
-                              "Ordine dei segnalibri diverso da quello delle pagine" if ordine_diverso else "") if m]
+        motivi = [m for m in (motivo, t("extr_m_tipo_da_titolo") if tipo != "capitolo" else "",
+                              t("extr_m_ordine_segnalibri") if ordine_diverso else "") if m]
         testo = "\n\n".join(p.testo for p in pars)
         if not testo:
-            motivi.append("Capitolo senza testo")
+            motivi.append(t("extr_m_senza_testo"))
         capitoli.append(Chapter(titolo or "Senza titolo", testo, len(capitoli),
                                 _origine(pars) if pars else f"pdf:p.{pagina}", tipo, bool(motivi), "; ".join(motivi)))
     return capitoli
@@ -555,7 +557,7 @@ def _origine(paragrafi: list[_Paragrafo]) -> str:
 
 def _elenco_pagine(numeri: list[int], max_n: int = 20) -> str:
     testo = ", ".join(str(n) for n in numeri[:max_n])
-    return testo + (f" e altre {len(numeri) - max_n}" if len(numeri) > max_n else "")
+    return testo + (t("extr_pagine_altre", n=len(numeri) - max_n) if len(numeri) > max_n else "")
 
 
 # ---------- punto d'ingresso ----------
@@ -568,33 +570,28 @@ def extract(percorso: str | Path) -> Book:
 
     car_pagine = [sum(_conta(r.testo) for box in p.box for r in box) for p in pagine]
     if not pagine or sum(car_pagine) == 0:
-        raise ExtractionError(
-            f"Il PDF «{percorso.name}» non contiene testo: probabilmente è fatto di immagini (una scansione). "
-            "Serve l'OCR, che non è supportato.")
+        raise ExtractionError(t("extr_pdf_scansione", nome=percorso.name))
 
     avvisi: list[str] = []
     vuote = [p.numero for p, n in zip(pagine, car_pagine) if n == 0]
     if vuote:
-        avvisi.append(f"Pagine senza testo (vuote, solo immagini o scansioni): {_elenco_pagine(vuote)}.")
+        avvisi.append(t("extr_pdf_pagine_vuote", elenco=_elenco_pagine(vuote)))
     cid = [p.numero for p in pagine if any("(cid:" in r.testo for box in p.box for r in box)]
     if cid:
-        avvisi.append("Caratteri illeggibili «(cid:…)» (font senza tabella dei caratteri) nelle pagine: "
-                      f"{_elenco_pagine(cid)}.")
+        avvisi.append(t("extr_pdf_cid", elenco=_elenco_pagine(cid)))
     doppie = sum(p.doppie for p in pagine)
     if doppie:
-        avvisi.append(f"Testo stampato due volte nello stesso punto (finto grassetto), contato una volta: "
-                      f"{doppie} righe.")
+        avvisi.append(t("extr_pdf_doppie", n=doppie))
     car_figure = sum(p.car_figure for p in pagine)
     if car_figure:
-        avvisi.append(f"Testo dentro figure o disegni non letto: {car_figure} caratteri.")
+        avvisi.append(t("extr_pdf_figure", n=car_figure))
 
     n_num, n_int, car_tolti = _togli_margini(pagine)
     if n_num or n_int:
-        avvisi.append(f"Tolti dal testo: {n_num} numeri di pagina e {n_int} righe di intestazione o piè di pagina "
-                      f"({car_tolti} caratteri).")
+        avvisi.append(t("extr_pdf_tolti", numeri=n_num, righe=n_int, caratteri=car_tolti))
     voci, n_errati = _segnalibri(reader)
     if n_errati:
-        avvisi.append(f"Segnalibri non utilizzabili (destinazione non valida): {n_errati}.")
+        avvisi.append(t("extr_pdf_segnalibri_errati", n=n_errati))
     scelte, titolo_da_segnalibro, ordine_diverso = _scegli_livello(voci)
     # un capitolo non comincia a metà di un paragrafo: nessuna unione verso le pagine dei segnalibri
     paragrafi = _unisci_tra_pagine([_paragrafi_pagina(p) for p in pagine], {p for _, p in scelte})
@@ -604,7 +601,7 @@ def extract(percorso: str | Path) -> Book:
     titolo = " ".join(str(meta.get("/Title") or "").split())
     if not titolo or _ESADECIMALE.search(titolo) or _TITOLO_SPAZZATURA.fullmatch(titolo):
         if titolo:
-            avvisi.append(f"Titolo nei metadati non valido («{titolo}»): uso il nome del file.")
+            avvisi.append(t("extr_titolo_meta_non_valido", titolo=titolo))
         titolo = titolo_da_segnalibro or percorso.stem
     autore = " ".join(str(meta.get("/Author") or "").split())
     try:
@@ -612,7 +609,7 @@ def extract(percorso: str | Path) -> Book:
     except (PyPdfError, KeyError, TypeError, ValueError):
         lingua = ""
     if lingua and lingua.lower().split("-")[0] != "it":
-        avvisi.append(f"Lingua dichiarata nel file: {lingua}.")
+        avvisi.append(t("extr_lingua_dichiarata", lingua=lingua))
 
     da_aspetto = None if len(scelte) >= 2 else _capitoli_da_aspetto(paragrafi)
     if len(scelte) >= 2:
@@ -621,13 +618,12 @@ def extract(percorso: str | Path) -> Book:
         capitoli = dividi_capitoli_lunghi(capitoli)
         metodo = "segnalibri"
         if ordine_diverso:
-            avvisi.append("L'ordine dei segnalibri non coincide con quello delle pagine: capitoli in ordine di pagina.")
+            avvisi.append(t("extr_pdf_ordine_segnalibri"))
     elif da_aspetto:
         marca_titoli_brevi(da_aspetto)
         capitoli = dividi_capitoli_lunghi(da_aspetto)
         metodo = "titoli_aspetto"
-        avvisi.append("Segnalibri assenti o insufficienti: capitoli ricavati dai titoli in carattere grande. "
-                      "Controllali prima di convertire.")
+        avvisi.append(t("extr_pdf_aspetto"))
     else:
         # nessun segnalibro utilizzabile: un capitolo unico o blocchi di circa DIM_BLOCCO caratteri
         blocchi = parti_per_paragrafi([p.testo for p in paragrafi], DIM_BLOCCO)
@@ -637,17 +633,16 @@ def extract(percorso: str | Path) -> Book:
                 "Testo" if unico else f"Blocco {k}",
                 "\n\n".join(p.testo for p in paragrafi[a:b]), k - 1, _origine(paragrafi[a:b]),
                 incerto=True,
-                motivo_incerto="Nessun capitolo trovato nel file" if unico
-                else "Capitoli non trovati: testo diviso in blocchi di dimensione fissa",
+                motivo_incerto=t("extr_m_nessun_capitolo") if unico
+                else t("extr_m_blocchi"),
             )
             for k, (a, b) in enumerate(blocchi, 1)
         ]
         metodo = "unico" if unico else "blocchi"
-        avvisi.append("Segnalibri assenti o insufficienti: il file è un unico capitolo." if unico
-                      else "Segnalibri assenti o insufficienti: testo diviso in blocchi di dimensione fissa.")
+        avvisi.append(t("extr_pdf_unico") if unico else t("extr_pdf_blocchi"))
 
     if sum(_conta(c.testo) for c in capitoli) + car_tolti != sum(car_pagine):
-        avvisi.append("Controllo caratteri: la somma dei capitoli non coincide con il testo delle pagine.")
+        avvisi.append(t("extr_pdf_controllo_somma"))
 
     return Book(
         titolo=titolo, autore=autore, lingua=lingua, capitoli=capitoli, avvisi=avvisi, metodo_capitoli=metodo,

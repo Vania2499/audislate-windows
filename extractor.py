@@ -6,6 +6,7 @@ from __future__ import annotations
 import importlib
 from pathlib import Path
 
+from messaggi import t
 from extractors.modelli import Book, Chapter, ExtractionError
 
 __all__ = ["extract", "Book", "Chapter", "ExtractionError", "FORMATI"]
@@ -20,23 +21,18 @@ FORMATI = {
 }
 
 # Formati riconosciuti ma non letti: messaggio dedicato, e non figurano tra i formati accettati.
-RIFIUTATI = {
-    ".doc": "I file .doc (il vecchio formato di Word) non sono supportati. "
-            "Aprilo in Word e salvalo come .docx, poi riprova.",
-}
+RIFIUTATI = {".doc": "extr_doc_rifiutato"}  # estensione -> chiave del messaggio (messaggi/)
 
 
 def extract(percorso: str | Path) -> Book:
     percorso = Path(percorso)
     if not percorso.is_file():
-        raise ExtractionError(f"File non trovato: {percorso.name}")
+        raise ExtractionError(t("extr_file_non_trovato", nome=percorso.name))
     estensione = percorso.suffix.lower()
     if estensione in RIFIUTATI:
-        raise ExtractionError(RIFIUTATI[estensione])
+        raise ExtractionError(t(RIFIUTATI[estensione]))
     modulo = FORMATI.get(estensione)
     if modulo is None:
         accettati = ", ".join(sorted(FORMATI))
-        raise ExtractionError(
-            f"Formato «{estensione or 'senza estensione'}» non supportato. Formati accettati: {accettati}."
-        )
+        raise ExtractionError(t("extr_formato_non_supportato", estensione=estensione or t("extr_senza_estensione"), accettati=accettati))
     return importlib.import_module(modulo).extract(percorso)

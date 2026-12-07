@@ -19,8 +19,10 @@ from docx.text.paragraph import Paragraph
 from lxml import etree
 
 from .comuni import (
-    DIM_BLOCCO, MOTIVO_TIPO_DA_TITOLO, TitoloRilevato, capitoli_a_blocchi, costruisci_capitoli, dividi_capitoli_lunghi, leggi_byte,
+    DIM_BLOCCO, TitoloRilevato, capitoli_a_blocchi, costruisci_capitoli, dividi_capitoli_lunghi, leggi_byte, motivo_tipo_da_titolo,
 )
+from messaggi import t
+
 from .modelli import Book, ExtractionError
 
 MAX_DECOMPRESSO = 500 * 1024 * 1024  # protezione dagli archivi "bomba"
@@ -75,17 +77,15 @@ def _avvisi_contenuto_non_letto(doc, zf: zipfile.ZipFile) -> list[str]:
     avvisi: list[str] = []
     corpo = doc.element.body
     if corpo.xpath(".//w:ins | .//w:moveTo"):
-        avvisi.append("Il documento ha modifiche non accettate: il testo inserito potrebbe mancare. "
-                      "Accettale in Word e riprova.")
+        avvisi.append(t("extr_docx_modifiche"))
     if corpo.xpath("./w:sdt"):
-        avvisi.append("Il documento ha controlli di contenuto (per esempio un indice automatico): "
-                      "il loro testo non è stato letto.")
-    for nome, etichetta in (("word/footnotes.xml", "note a piè di pagina"), ("word/endnotes.xml", "note di chiusura")):
+        avvisi.append(t("extr_docx_controlli"))
+    for nome, etichetta in (("word/footnotes.xml", "extr_docx_note_piede"), ("word/endnotes.xml", "extr_docx_note_chiusura")):
         if nome in zf.namelist():
             dati = zf.read(nome)
-            veri = [t for t in re.findall(rb"<w:(?:foot|end)note\b[^>]*>", dati) if b"w:type=" not in t]
+            veri = [m for m in re.findall(rb"<w:(?:foot|end)note\b[^>]*>", dati) if b"w:type=" not in m]
             if veri:
-                avvisi.append(f"Il documento ha {etichetta} ({len(veri)}): non sono incluse nel testo.")
+                avvisi.append(t(etichetta, n=len(veri)))
     try:
         con_testo = any(
             p.text.strip()
@@ -96,10 +96,10 @@ def _avvisi_contenuto_non_letto(doc, zf: zipfile.ZipFile) -> list[str]:
     except Exception:
         con_testo = False
     if con_testo:
-        avvisi.append("Intestazioni e piè di pagina non incluse nel testo.")
+        avvisi.append(t("extr_docx_intestazioni"))
     n_img = len(doc.inline_shapes)
     if n_img:
-        avvisi.append(f"Immagini ignorate: {n_img} (nessun OCR).")
+        avvisi.append(t("extr_immagini_ignorate", n=n_img))
     return avvisi
 
 
@@ -107,26 +107,24 @@ def extract(percorso: str | Path) -> Book:
     percorso = Path(percorso)
     dati = leggi_byte(percorso)
     if dati.startswith(_OLE):
-        raise ExtractionError(
-            f"Il file «{percorso.name}» è protetto da password oppure è un vecchio file .doc rinominato. "
-            "Toglila o salvalo come .docx da Word e riprova.")
+        raise ExtractionError(t("extr_docx_protetto", nome=percorso.name))
     try:
         zf = zipfile.ZipFile(io.BytesIO(dati))
     except zipfile.BadZipFile:
-        raise ExtractionError(f"Il file «{percorso.name}» non è un DOCX valido o è danneggiato.") from None
+        raise ExtractionError(t("extr_docx_non_valido", nome=percorso.name)) from None
     with zf:
         if sum(i.file_size for i in zf.infolist()) > MAX_DECOMPRESSO:
-            raise ExtractionError("Il documento è troppo grande una volta decompresso (oltre 500 MB).")
+            raise ExtractionError(t("extr_docx_troppo_grande"))
         try:
             doc = Document(io.BytesIO(dati))
         except (PackageNotFoundError, KeyError, etree.XMLSyntaxError, ValueError):
-            raise ExtractionError(f"Il file «{percorso.name}» non è un DOCX valido o è danneggiato.") from None
+            raise ExtractionError(t("extr_docx_non_valido", nome=percorso.name)) from None
         avvisi = _avvisi_contenuto_non_letto(doc, zf)
         blocchi = _blocchi(doc, set())
         props = doc.core_properties
 
     if not blocchi:
-        raise ExtractionError(f"Il documento «{percorso.name}» non contiene testo.")
+        raise ExtractionError(t("extr_docx_senza_testo", nome=percorso.name))
 
     # Testo di lavoro: un paragrafo ogni due righe (riga vuota in mezzo), come negli altri estrattori.
     righe: list[str] = []
@@ -144,11 +142,11 @@ def extract(percorso: str | Path) -> Book:
     titolo_meta = (props.title or "").strip()
     if not titolo_meta or _ESADECIMALE.search(titolo_meta):
         if titolo_meta:
-            avvisi.append(f"Titolo nei metadati non valido («{titolo_meta}»): uso il nome del file.")
+            avvisi.append(t("extr_titolo_meta_non_valido", titolo=titolo_meta))
         titolo_meta = ""
     lingua = (props.language or "").strip()
     if lingua and lingua.lower().split("-")[0] != "it":
-        avvisi.append(f"Lingua dichiarata nel file: {lingua}.")
+        avvisi.append(t("extr_lingua_dichiarata", lingua=lingua))
     book = Book(
         titolo=titolo_meta or percorso.stem, autore=(props.author or "").strip(), lingua=lingua, avvisi=avvisi,
     )
@@ -157,13 +155,12 @@ def extract(percorso: str | Path) -> Book:
         book.capitoli = capitoli_a_blocchi(righe, "docx", DIM_BLOCCO)
         if len(book.capitoli) == 1:
             c = book.capitoli[0]
-            c.incerto, c.motivo_incerto = True, "Nessun titolo trovato nel file"
+            c.incerto, c.motivo_incerto = True, t("extr_m_nessun_titolo")
             book.metodo_capitoli = "unico"
-            book.avvisi.append("Nessun titolo (stile «Titolo 1» o simili) trovato: il file è un unico capitolo.")
+            book.avvisi.append(t("extr_docx_nessun_titolo_unico"))
         else:
             book.metodo_capitoli = "blocchi"
-            book.avvisi.append("Nessun titolo (stile «Titolo 1» o simili) trovato: "
-                               "testo diviso in blocchi di dimensione fissa.")
+            book.avvisi.append(t("extr_docx_nessun_titolo_blocchi"))
     else:
         livello = min(livelli)
         if livelli.count(livello) == 1 and len(set(livelli)) > 1:
@@ -194,7 +191,7 @@ def extract(percorso: str | Path) -> Book:
             m = re.match(r"docx:righe (\d+)-", c.origine)
             if m and int(m.group(1)) in inizi_indice:
                 c.tipo = "indice"  # deciso dallo stile del documento: certo, non dedotto dal titolo
-                motivi = [x for x in c.motivo_incerto.split("; ") if x and x != MOTIVO_TIPO_DA_TITOLO]
+                motivi = [x for x in c.motivo_incerto.split("; ") if x and x != motivo_tipo_da_titolo()]
                 c.motivo_incerto, c.incerto = "; ".join(motivi), bool(motivi)
         book.metodo_capitoli = "titoli"
 

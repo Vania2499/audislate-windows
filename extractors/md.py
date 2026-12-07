@@ -11,6 +11,8 @@ from markdown_it import MarkdownIt
 from .comuni import (
     TitoloRilevato, a_righe, avviso_codifica, costruisci_capitoli, decodifica, leggi_byte,
 )
+from messaggi import t
+
 from .modelli import Book, Chapter, ExtractionError
 
 _CHIAVE = re.compile(r"^[\w-]+\s*:")
@@ -52,7 +54,7 @@ def extract(percorso: str | Path) -> Book:
     percorso = Path(percorso)
     testo, codifica = decodifica(leggi_byte(percorso), percorso.name)
     if not testo.strip():
-        raise ExtractionError(f"Il file «{percorso.name}» è vuoto o non contiene testo.")
+        raise ExtractionError(t("extr_testo_vuoto", nome=percorso.name))
     righe = a_righe(testo.lstrip("﻿"))
 
     n_fm, meta = _front_matter(righe)
@@ -75,10 +77,10 @@ def extract(percorso: str | Path) -> Book:
     if not titoli:
         book.capitoli = [Chapter(
             "Testo", "\n".join(righe).strip(), 0, f"md:righe 1-{len(righe)}",
-            incerto=True, motivo_incerto="Nessun titolo trovato nel file",
+            incerto=True, motivo_incerto=t("extr_m_nessun_titolo"),
         )]
         book.metodo_capitoli = "unico"
-        book.avvisi.append("Nessun titolo trovato: il file è un unico capitolo.")
+        book.avvisi.append(t("extr_nessun_titolo_unico"))
         return book
 
     livello = min(livelli)

@@ -14,6 +14,8 @@ from pathlib import Path
 
 from charset_normalizer import from_bytes
 
+from messaggi import t
+
 from .modelli import Chapter, ExtractionError
 
 SOGLIA_TESTO_INIZIALE = 500  # caratteri: oltre, il testo prima del primo titolo è "incerto"
@@ -38,7 +40,6 @@ TIPI_DA_TITOLO = [
 ]
 
 
-MOTIVO_TIPO_DA_TITOLO = "Tipo dedotto dal titolo"
 
 
 def tipo_da_titolo(titolo: str) -> str:
@@ -65,13 +66,17 @@ class TitoloRilevato:
     motivo: str = ""
 
 
+def motivo_tipo_da_titolo() -> str:
+    return t("extr_m_tipo_da_titolo")
+
+
 def leggi_byte(percorso: Path) -> bytes:
     try:
         return percorso.read_bytes()
     except FileNotFoundError:
-        raise ExtractionError(f"File non trovato: {percorso.name}") from None
+        raise ExtractionError(t("extr_file_non_trovato", nome=percorso.name)) from None
     except OSError as e:
-        raise ExtractionError(f"Impossibile leggere il file «{percorso.name}»: {e.strerror or e}") from None
+        raise ExtractionError(t("extr_file_illeggibile", nome=percorso.name, motivo=e.strerror or e)) from None
 
 
 # Codifiche a 8 bit: charset_normalizer dà spesso chaos 0 a più codifiche (cp1252, cp1250, cp1257, cp1258...) e ne sceglie
@@ -116,14 +121,14 @@ def decodifica(dati: bytes, nome: str) -> tuple[str, str]:
             try:
                 return dati.decode(codifica), codifica
             except UnicodeDecodeError:
-                raise ExtractionError(f"Il file «{nome}» ha una codifica non valida.") from None
+                raise ExtractionError(t("extr_codifica_non_valida", nome=nome)) from None
 
     if b"\x00" in dati:
         # Testo UTF-16/32 senza BOM, oppure file binario.
         m = from_bytes(dati).best()
         if m is not None and m.encoding.startswith(("utf_16", "utf_32")):
             return str(m), m.encoding
-        raise ExtractionError(f"Il file «{nome}» non sembra un file di testo.")
+        raise ExtractionError(t("extr_non_e_testo", nome=nome))
 
     try:
         return dati.decode("utf-8"), "utf-8"
@@ -136,16 +141,13 @@ def decodifica(dati: bytes, nome: str) -> tuple[str, str]:
     try:
         return dati.decode("cp1252"), "cp1252"
     except UnicodeDecodeError:
-        raise ExtractionError(
-            f"Non riesco a riconoscere la codifica del file «{nome}». "
-            "Salvalo come UTF-8 e riprova."
-        ) from None
+        raise ExtractionError(t("extr_codifica_sconosciuta", nome=nome)) from None
 
 
 def avviso_codifica(codifica: str) -> list[str]:
     if codifica.lower().replace("_", "-") in ("utf-8", "utf-8-sig", "ascii"):
         return []
-    return [f"Codifica del file rilevata: {codifica}. Controlla che accenti e apostrofi siano corretti."]
+    return [t("extr_codifica_rilevata", codifica=codifica)]
 
 
 def a_righe(testo: str) -> list[str]:
@@ -165,22 +167,22 @@ def costruisci_capitoli(righe: list[str], titoli: list[TitoloRilevato], prefisso
         capitoli.append(Chapter(
             "Testo iniziale", iniziale, 0, f"{prefisso}:righe 1-{primo}", tipo="altro",
             incerto=lungo,
-            motivo_incerto="Testo lungo prima del primo titolo" if lungo else "",
+            motivo_incerto=t("extr_m_testo_lungo_prima") if lungo else "",
         ))
 
-    for k, t in enumerate(titoli):
+    for k, tit in enumerate(titoli):
         fine = titoli[k + 1].inizio if k + 1 < len(titoli) else n
-        testo = "\n".join(righe[t.fine:fine]).strip()
-        incerto, motivo = t.incerto, t.motivo
-        tipo = tipo_da_titolo(t.titolo)  # «Indice dei Capitoli», «Note»...: come per EPUB e PDF
+        testo = "\n".join(righe[tit.fine:fine]).strip()
+        incerto, motivo = tit.incerto, tit.motivo
+        tipo = tipo_da_titolo(tit.titolo)  # «Indice dei Capitoli», «Note»...: come per EPUB e PDF
         if tipo:
-            motivo = f"{motivo}; {MOTIVO_TIPO_DA_TITOLO}" if motivo else MOTIVO_TIPO_DA_TITOLO
+            motivo = f"{motivo}; {motivo_tipo_da_titolo()}" if motivo else motivo_tipo_da_titolo()
             incerto = True
         if not testo:
-            motivo = f"{motivo}; capitolo senza testo" if motivo else "Capitolo senza testo"
+            motivo = f"{motivo}; {t('extr_m_senza_testo')}" if motivo else t("extr_m_senza_testo")
             incerto = True
         capitoli.append(Chapter(
-            t.titolo, testo, len(capitoli), f"{prefisso}:righe {t.inizio + 1}-{fine}",
+            tit.titolo, testo, len(capitoli), f"{prefisso}:righe {tit.inizio + 1}-{fine}",
             tipo=tipo or "capitolo", incerto=incerto, motivo_incerto=motivo,
         ))
     return capitoli
@@ -267,7 +269,7 @@ def dividi_capitoli_lunghi(capitoli: list[Chapter]) -> list[Chapter]:
         if len(parti) < 2:
             out.append(c)
             continue
-        motivo = "Capitolo molto lungo diviso a confini di paragrafo (circa 40.000 caratteri)"
+        motivo = t("extr_m_capitolo_lungo")
         for n, (a, b) in enumerate(parti, 1):
             out.append(Chapter(
                 f"{c.titolo} – Parte {n}", "\n\n".join(paras[a:b]).strip(), 0,
@@ -286,7 +288,7 @@ def capitoli_a_blocchi(righe: list[str], prefisso: str, dimensione: int) -> list
             "Testo" if unico else f"Blocco {k}",
             "\n".join(righe[a:b]).strip(), k - 1, f"{prefisso}:righe {a + 1}-{b}",
             incerto=not unico,
-            motivo_incerto="" if unico else "Capitoli non trovati: testo diviso in blocchi di dimensione fissa",
+            motivo_incerto="" if unico else t("extr_m_blocchi"),
         )
         for k, (a, b) in enumerate(blocchi, 1)
     ]

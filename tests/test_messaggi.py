@@ -80,3 +80,29 @@ def test_gli_errori_di_audio_seguono_la_lingua(tmp_path):
     assert e.value.motivo == "the file cannot be found"
     messaggi.imposta_lingua("fr")
     assert str(CodificaFallita("x")) == "La compression a échoué : x."
+
+
+def test_gli_errori_e_gli_avvisi_degli_estrattori_seguono_la_lingua(tmp_path):
+    from extractor import ExtractionError, extract
+    manca = tmp_path / "manca.txt"
+    vuoto = tmp_path / "vuoto.txt"
+    vuoto.write_text("   ", encoding="utf-8")
+    sconosciuto = tmp_path / "libro.xyz"
+    sconosciuto.write_text("x", encoding="utf-8")
+    with pytest.raises(ExtractionError) as e:
+        extract(manca)
+    assert str(e.value) == "File non trovato: manca.txt"
+    messaggi.imposta_lingua("en")
+    with pytest.raises(ExtractionError) as e:
+        extract(manca)
+    assert str(e.value) == "File not found: manca.txt"
+    with pytest.raises(ExtractionError) as e:
+        extract(vuoto)
+    assert "is empty or contains no text" in str(e.value)
+    with pytest.raises(ExtractionError) as e:
+        extract(sconosciuto)
+    assert "is not supported" in str(e.value)
+    messaggi.imposta_lingua("de")
+    with pytest.raises(ExtractionError) as e:
+        extract(tmp_path / "a.doc")
+    assert "nicht gefunden" in str(e.value)
