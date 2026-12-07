@@ -446,7 +446,8 @@ class ProceduraGuidata(QWidget):
             voce = QListWidgetItem()
             voce.setData(RUOLO_ORDINE, c.ordine)
             voce.setFlags(voce.flags() | Qt.ItemIsUserCheckable)
-            voce.setCheckState(Qt.Checked)
+            # un capitolo senza testo (escluso) parte non spuntato: spuntato, si legge solo il suo titolo
+            voce.setCheckState(Qt.Unchecked if c.stato == "escluso" else Qt.Checked)
             self._scrivi_riga(voce, c.titolo, c.caratteri_totali)
             self.elenco.addItem(voce)
         self.elenco.blockSignals(False)
@@ -512,7 +513,7 @@ class ProceduraGuidata(QWidget):
             self._mostra_errore(testi.TESTO_CAPITOLO_ILLEGGIBILE)
 
     def _testo_salvato(self, ordine: int) -> None:
-        """Aggiorna i caratteri della riga; un capitolo che era vuoto (escluso) si spunta; ricalcola la quota."""
+        """Aggiorna titolo e caratteri della riga; un capitolo che era vuoto (escluso) e ora ha testo si spunta; ricalcola la quota."""
         try:
             riga = next(c for c in self.procedura.capitoli() if c.ordine == ordine)
         except (ErroreProgetto, StopIteration):
@@ -522,7 +523,8 @@ class ProceduraGuidata(QWidget):
             if voce.data(RUOLO_ORDINE) == ordine:
                 self.elenco.blockSignals(True)
                 self._scrivi_riga(voce, riga.titolo, riga.caratteri_totali)
-                voce.setCheckState(Qt.Checked)
+                if riga.stato != "escluso":  # ora ha del testo: si spunta; solo il titolo cambiato: la spunta resta com'è
+                    voce.setCheckState(Qt.Checked)
                 self.elenco.blockSignals(False)
                 break
         self._aggiorna_quota()

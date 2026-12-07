@@ -362,12 +362,12 @@ def test_capitolo_a_zero_caratteri_accetta_testo_e_si_spunta(app, tmp_path, mode
     porta_al_passo_3(g, documento)
     o = _svuota_primo_capitolo(g, pr)
     assert g.elenco.item(0).text().endswith("· 0 car.")
-    g.elenco.item(0).setCheckState(Qt.Unchecked)
+    assert g.elenco.item(0).checkState() == Qt.Unchecked and o not in g.selezionati()  # escluso: non spuntato
     g.elenco.setCurrentRow(0)
     assert not g.pannello.editor.isReadOnly() and g.pannello.editor.toPlainText() == ""
     g.pannello.editor.setPlainText("Testo inserito a mano.")
     assert g.pannello.salva_testo()
-    assert g.elenco.item(0).text().endswith("· 22 car.") and g.elenco.item(0).checkState() == Qt.Checked
+    assert g.elenco.item(0).text().endswith("· 37 car.") and g.elenco.item(0).checkState() == Qt.Checked
     assert pr.capitoli()[0].stato == "da_fare"
 
 
@@ -396,3 +396,34 @@ def test_modifiche_non_salvate_si_chiedono_cambiando_capitolo_o_passo(app, tmp_p
         assert leggi_testo_capitolo(p, g.selezionati()[0]) == "Testo salvato dalla domanda."
     aspetta(lambda: (app.processEvents(), g.converti.aggiorna(), bool(finali))[2], 90)
     aspetta(lambda: (app.processEvents(), not g.converti.compressione_in_corso())[1], 30)
+
+
+def test_titolo_modificabile_nel_pannello_e_nell_elenco(app, tmp_path, modelli, documento):
+    g, pr, _ = guidata(tmp_path, modelli)
+    porta_al_passo_3(g, documento)
+    g.elenco.setCurrentRow(0)
+    assert not g.pannello.titolo.isReadOnly() and g.pannello.titolo.text() == pr.capitoli()[0].titolo
+    g.pannello.titolo.setText("Un altro titolo")
+    assert g.pannello.modificato()
+    assert g.pannello.salva_testo() and not g.pannello.modificato()
+    assert g.elenco.item(0).text().startswith("Un altro titolo · ") and pr.capitoli()[0].titolo == "Un altro titolo"
+    g.pannello.titolo.setText("  ")
+    assert not g.pannello.salva_testo() and not g.pannello.errore.isHidden()
+
+
+def test_capitolo_senza_testo_spuntato_legge_solo_il_titolo(app, tmp_path, modelli, documento, banco, monkeypatch):
+    from project import Progetto
+    monkeypatch.setattr(procedura, "comprimi_libro_azione", lambda cartella, **k: EsitoCompressione(fatti=1))
+    g, pr, _ = guidata(tmp_path, modelli, banco)
+    finali = []
+    g.finita.connect(finali.append)
+    porta_al_passo_3(g, documento)
+    o = _svuota_primo_capitolo(g, pr)
+    g.elenco.item(0).setCheckState(Qt.Checked)  # solo il titolo
+    g.avanti.click()
+    assert g.passo == 3, g.errore.text()
+    aspetta(lambda: (app.processEvents(), g.converti.aggiorna(), bool(finali))[2], 90)
+    aspetta(lambda: (app.processEvents(), not g.converti.compressione_in_corso())[1], 30)
+    assert finali == ["completato"]
+    with Progetto.apri(pr.cartella) as p:
+        assert p.capitolo(o).stato == "completato" and [x.ruolo for x in p.spezzoni(o)] == ["titolo"]

@@ -7,9 +7,9 @@ from __future__ import annotations
 from pathlib import Path
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import QDialog, QHBoxLayout, QLabel, QPlainTextEdit, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QDialog, QHBoxLayout, QLabel, QLineEdit, QPlainTextEdit, QPushButton, QVBoxLayout, QWidget
 
-from project.azioni import leggi_capitolo_azione, salva_testo_capitolo_azione
+from project.azioni import MAX_TITOLO, leggi_capitolo_azione, salva_testo_capitolo_azione
 from project.errori import ErroreProgetto
 
 from . import testi
@@ -25,12 +25,13 @@ class PannelloTestoCapitolo(QWidget):
         self._cartella: str | Path | None = None
         self._ordine: int | None = None
         self._originale = ""
+        self._titolo_originale = ""
         self.dati = None
         v = QVBoxLayout(self)
         v.setContentsMargins(0, 0, 0, 0)
-        self.titolo = QLabel()
-        self.titolo.setObjectName("titolo")
-        self.titolo.setWordWrap(True)
+        self.titolo = QLineEdit()  # il titolo del capitolo: si legge prima del testo e si può cambiare
+        self.titolo.setMaxLength(MAX_TITOLO)
+        self.titolo.setPlaceholderText(testi.TESTO_CAPITOLO_TITOLO)
         v.addWidget(self.titolo)
         self.nota = QLabel()
         self.nota.setObjectName("sottotitolo")
@@ -67,12 +68,14 @@ class PannelloTestoCapitolo(QWidget):
 
     def modificato(self) -> bool:
         """Ci sono modifiche non salvate."""
-        return self.modificabile and self.editor.toPlainText() != self._originale
+        return self.modificabile and (self.editor.toPlainText() != self._originale
+                                      or self.titolo.text() != self._titolo_originale)
 
     def svuota(self) -> None:
         self._cartella = self._ordine = self.dati = None
-        self._originale = ""
+        self._originale = self._titolo_originale = ""
         self.titolo.setText("")
+        self.titolo.setReadOnly(True)
         self.nota.setText(testi.TESTO_CAPITOLO_NESSUNO)
         self.editor.setPlainText("")
         self.editor.setReadOnly(True)
@@ -85,7 +88,9 @@ class PannelloTestoCapitolo(QWidget):
         dati = leggi_capitolo_azione(cartella, ordine)
         self._cartella, self._ordine, self.dati = cartella, ordine, dati
         self._originale = dati.testo
+        self._titolo_originale = dati.titolo
         self.titolo.setText(dati.titolo)
+        self.titolo.setReadOnly(not dati.modificabile)
         self.nota.setText(testi.TESTO_CAPITOLO_NOTA if dati.modificabile else dati.motivo)
         self.editor.setPlainText(dati.testo)
         self.editor.setReadOnly(not dati.modificabile)
@@ -101,7 +106,7 @@ class PannelloTestoCapitolo(QWidget):
             return False
         ordine = self._ordine
         try:
-            salva_testo_capitolo_azione(self._cartella, ordine, self.editor.toPlainText())
+            salva_testo_capitolo_azione(self._cartella, ordine, self.editor.toPlainText(), self.titolo.text())
         except ErroreProgetto as e:
             self.errore.setText(str(e))
             self.errore.show()
@@ -114,6 +119,7 @@ class PannelloTestoCapitolo(QWidget):
             self.carica(self._cartella, ordine)  # il testo com'è nel progetto (paragrafi ricomposti)
         except ErroreProgetto:
             self._originale = self.editor.toPlainText()
+            self._titolo_originale = self.titolo.text()
         self.salvato.emit(ordine)
         return True
 
