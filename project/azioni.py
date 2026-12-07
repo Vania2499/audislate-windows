@@ -27,7 +27,7 @@ from audio.ffmpeg import Ffmpeg, trova_ffmpeg
 from extractor import FORMATI, RIFIUTATI, ExtractionError, extract
 from engines.errori import ImpostazioneNonValida
 from engines.modelli import lingua_della_voce
-from textprep import prepara_libro
+from textprep import prepara_libro, titolo_parlato
 from textprep.lingue.validazione import PacchettoLinguaError
 from textprep.modelli import Opzioni
 from textprep.spezzoni import spezza
@@ -37,7 +37,8 @@ from .compressione import (FILE_COPERTINA_RIDOTTA, FILE_COPERTINA_UTENTE, EsitoM
 from .condivisione import EsitoEsportazione, esporta_zip, leggi_testo_capitolo
 from .db import FILE_STATO, Configurazione, Progetto, cartella_progetti
 from .registro import registro
-from .errori import (CompressioneObsoleta, ErroreProgetto, EsportazioneAnnullata, ImportazioneAnnullata, LibroIncompleto)
+from .errori import (CompressioneObsoleta, ErroreProgetto, EsportazioneAnnullata, ImportazioneAnnullata, LavoroGiaAttivo,
+                     LibroIncompleto)
 from .impostazioni import leggi as leggi_impostazioni
 from .importazione import leggi_sorgente
 
@@ -386,18 +387,63 @@ def leggi_capitolo_azione(cartella: str | Path, ordine: int) -> TestoCapitolo:
     return TestoCapitolo(cap.titolo, testo, True)
 
 
-def salva_testo_capitolo_azione(cartella: str | Path, ordine: int, testo: str) -> int:
+MAX_TITOLO = 200  # caratteri
+
+
+def _titolo_letto(p: Progetto, titolo: str) -> str:
+    """Il titolo come si legge, con le regole della lingua della voce del libro."""
+    try:
+        return titolo_parlato(titolo, Opzioni(lingua=lingua_della_voce(p.libro().configurazione.voce)))
+    except PacchettoLinguaError:
+        raise ErroreProgetto("Non riesco a preparare il titolo nella lingua di questo libro.") from None
+
+
+def salva_testo_capitolo_azione(cartella: str | Path, ordine: int, testo: str, titolo: str | None = None) -> int:
     """Salva il testo modificato: i paragrafi (righe vuote) si rispezzano come alla creazione del libro. Restituisce il numero
-    di spezzoni. Rifiuta se una conversione è in corso o se il capitolo è già convertito."""
+    di spezzoni. `titolo`: il nuovo titolo del capitolo (None = invariato); il titolo parlato si ricalcola con le regole della
+    lingua del libro. Rifiuta se una conversione è in corso o se il capitolo è già convertito."""
     if occupato(Path(cartella) / NOME_BLOCCO):
         raise ErroreProgetto("C'è una conversione in corso: il testo non si può modificare ora.")
+    if titolo is not None:
+        titolo = " ".join(titolo.split())
+        if len(titolo) > MAX_TITOLO:
+            raise ErroreProgetto(f"Il titolo è troppo lungo: al massimo {MAX_TITOLO} caratteri.")
     paragrafi = [" ".join(r.split()) for r in re.split(r"\n\s*\n", testo)]
     paragrafi = [r for r in paragrafi if r]
     spezzoni = spezza(paragrafi, Opzioni().limite_spezzone)
     with Progetto.apri(cartella) as p:
-        p.sostituisci_testo_capitolo(ordine, spezzoni)
+        parlato = _titolo_letto(p, titolo) if titolo else None
+        p.sostituisci_testo_capitolo(ordine, spezzoni, titolo, parlato)
     registro().info("Testo di un capitolo modificato (%d spezzoni)", len(spezzoni))
     return len(spezzoni)
+
+
+def _da_attivare(p: Progetto, ordini: Sequence[int]) -> dict[int, str]:
+    """I capitoli esclusi tra `ordini` con il loro titolo come si legge (se la lettura dei titoli è accesa)."""
+    leggi = p.libro().configurazione.leggi_titolo
+    esclusi = [c for c in (p.capitolo(o) for o in ordini) if c.stato == "escluso"]
+    return {c.ordine: (_titolo_letto(p, c.titolo) if leggi else "") for c in esclusi}
+
+
+def attiva_capitoli_azione(cartella: str | Path, ordini: Sequence[int]) -> int:
+    """Prima di una conversione: i capitoli esclusi scelti (senza testo) diventano «da fare» e si legge il loro titolo.
+    Se uno non ha niente da leggere si solleva un errore e non cambia nulla. Restituisce quanti ne ha attivati."""
+    if occupato(Path(cartella) / NOME_BLOCCO):
+        raise LavoroGiaAttivo()
+    with Progetto.apri(cartella) as p:
+        attivi = _da_attivare(p, ordini)
+        vuoti = [o for o, t in attivi.items() if not t.strip()]
+        if vuoti:
+            raise ErroreProgetto(f"Il capitolo {vuoti[0]} non ha né titolo né testo da leggere: togli la spunta o scrivi il testo.")
+        for o, t in attivi.items():
+            p.attiva_capitolo_escluso(o, t)
+    return len(attivi)
+
+
+def caratteri_titoli_esclusi(cartella: str | Path, ordini: Sequence[int]) -> int:
+    """Caratteri dei titoli che si leggeranno per i capitoli esclusi scelti (servono alla quota Google)."""
+    with Progetto.apri(cartella) as p:
+        return sum(len(t.strip()) for t in _da_attivare(p, ordini).values())
 
 
 def _lancia(comando: list[str]) -> None:

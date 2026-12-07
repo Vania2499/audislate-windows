@@ -65,6 +65,12 @@ def _titolo_parlato(titolo: str, opzioni: Opzioni, pacchetto: PacchettoLingua | 
     return " ".join(parti)
 
 
+def titolo_parlato(titolo: str, opzioni: Opzioni | None = None) -> str:
+    """Il titolo come si legge, nella lingua delle opzioni (per un titolo cambiato dall'utente dopo la preparazione)."""
+    opzioni = opzioni or Opzioni()
+    return _titolo_parlato(titolo, opzioni, _pacchetto(opzioni))
+
+
 def prepara_capitolo(c: Chapter, opzioni: Opzioni | None = None) -> PreparedChapter:
     opzioni = opzioni or Opzioni()
     pacchetto = _pacchetto(opzioni)

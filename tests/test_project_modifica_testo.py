@@ -48,13 +48,48 @@ def test_testo_in_un_capitolo_escluso_lo_rende_da_fare(cartella):
         assert leggi_testo_capitolo(p, o) == "Un po' di testo.\n\nEcco un secondo paragrafo."
 
 
-def test_testo_vuoto_in_un_capitolo_escluso_resta_escluso(cartella):
+def test_testo_vuoto_in_un_capitolo_escluso_lo_lascia_escluso(cartella):
     with Progetto.apri(cartella) as p:
         o = [c.ordine for c in p.capitoli() if c.stato == "escluso"][0]
-    with pytest.raises(StatoNonValido):
-        salva_testo_capitolo_azione(cartella, o, "  \n\n ")
+    assert salva_testo_capitolo_azione(cartella, o, "  \n\n ") == 0
     with Progetto.apri(cartella) as p:
-        assert p.capitolo(o).stato == "escluso"
+        assert p.capitolo(o).stato == "escluso" and not p.spezzoni(o)
+
+
+def test_titolo_modificato_di_un_capitolo_escluso_resta_escluso(cartella):
+    with Progetto.apri(cartella) as p:
+        o = [c.ordine for c in p.capitoli() if c.stato == "escluso"][0]
+    salva_testo_capitolo_azione(cartella, o, "", titolo="Capitolo  14")
+    with Progetto.apri(cartella) as p:
+        assert p.capitolo(o).titolo == "Capitolo 14" and p.capitolo(o).stato == "escluso"
+
+
+def test_testo_in_un_escluso_porta_anche_il_titolo_parlato(cartella):
+    with Progetto.apri(cartella) as p:
+        o = [c.ordine for c in p.capitoli() if c.stato == "escluso"][0]
+    salva_testo_capitolo_azione(cartella, o, "Un testo.", titolo="Capitolo XIV")
+    with Progetto.apri(cartella) as p:
+        s = p.spezzoni(o)
+        assert p.capitolo(o).titolo == "Capitolo XIV" and p.capitolo(o).stato == "da_fare"
+        assert [x.ruolo for x in s] == ["titolo", "testo"] and "quattordic" in s[0].testo.lower()
+
+
+def test_titolo_modificato_aggiorna_titolo_parlato_e_totali(cartella):
+    o = _ordine_da_fare(cartella)
+    salva_testo_capitolo_azione(cartella, o, "Nuovo testo.", titolo="Il capitolo 3")
+    with Progetto.apri(cartella) as p:
+        s = p.spezzoni(o)
+        cap = p.capitolo(o)
+        assert cap.titolo == "Il capitolo 3" and s[0].ruolo == "titolo" and "tre" in s[0].testo
+        assert cap.caratteri_totali == sum(len(x.testo) for x in s)
+
+
+def test_titolo_vuoto_o_troppo_lungo_e_rifiutato(cartella):
+    o = _ordine_da_fare(cartella)
+    with pytest.raises(StatoNonValido):
+        salva_testo_capitolo_azione(cartella, o, "Testo.", titolo="   ")
+    with pytest.raises(ErroreProgetto):
+        salva_testo_capitolo_azione(cartella, o, "Testo.", titolo="x" * 201)
 
 
 def test_capitolo_completato_e_in_sola_lettura_e_non_si_salva(cartella):
@@ -102,15 +137,21 @@ def test_testo_lungo_si_rispezza_entro_il_limite(cartella):
     assert len(sp) > 1 and all(len(s.testo) <= 300 for s in sp)
 
 
-def test_testo_vuoto_e_rifiutato_e_non_cambia_nulla(cartella):
+def test_testo_vuoto_con_titolo_da_leggere_legge_solo_il_titolo(cartella):
     o = _ordine_da_fare(cartella)
-    with Progetto.apri(cartella) as p:
-        prima = leggi_testo_capitolo(p, o)
     for vuoto in ("", "  \n\n  "):
-        with pytest.raises(StatoNonValido):
-            salva_testo_capitolo_azione(cartella, o, vuoto)
-    with Progetto.apri(cartella) as p:
-        assert leggi_testo_capitolo(p, o) == prima
+        salva_testo_capitolo_azione(cartella, o, vuoto)
+        with Progetto.apri(cartella) as p:
+            assert [x.ruolo for x in p.spezzoni(o)] == ["titolo"] and p.capitolo(o).stato == "da_fare"
+
+
+def test_senza_titolo_da_leggere_il_testo_vuoto_e_rifiutato(tmp_path):
+    Progetto.crea(tmp_path / "b", libro_preparato(), Configurazione("kokoro_if_sara", leggi_titolo=False)).chiudi()
+    o = _ordine_da_fare(tmp_path / "b")
+    with pytest.raises(StatoNonValido):
+        salva_testo_capitolo_azione(tmp_path / "b", o, "  ")
+    with Progetto.apri(tmp_path / "b") as p:
+        assert leggi_testo_capitolo(p, o)
 
 
 def test_con_conversione_in_corso_non_si_modifica(cartella):

@@ -244,14 +244,16 @@ def test_dialogo_testo_modificabile_salva(app, cartella):
         assert leggi_testo_capitolo(p, o) == "Testo corretto."
 
 
-def test_dialogo_testo_vuoto_mostra_errore_in_italiano(app, cartella):
+def test_dialogo_testo_vuoto_salva_solo_il_titolo(app, cartella):
     from ui.testo_capitolo import DialogoTestoCapitolo
     with Progetto.apri(cartella) as p:
         o = [c.ordine for c in p.capitoli() if c.stato == "da_fare"][0]
     d = DialogoTestoCapitolo(cartella, o)
     d.editor.setPlainText("   ")
     d._salva()
-    assert not d.salvato and not d.errore.isHidden() and d.errore.text()
+    assert d.salvato and d.errore.isHidden()
+    with Progetto.apri(cartella) as p:
+        assert [x.ruolo for x in p.spezzoni(o)] == ["titolo"]
 
 
 def test_dialogo_testo_completato_e_in_sola_lettura(app, cartella):
@@ -401,11 +403,13 @@ def test_pannello_testo_escluso_si_riempie_e_salva(app, cartella):
     assert pannello.ordine is None and pannello.editor.isReadOnly()
 
 
-def test_pannello_testo_vuoto_non_salva(app, cartella):
+def test_pannello_testo_vuoto_in_un_escluso_lo_lascia_escluso(app, cartella):
     from ui.testo_capitolo import PannelloTestoCapitolo
     with Progetto.apri(cartella) as p:
         o = [c.ordine for c in p.capitoli() if c.stato == "escluso"][0]
     pannello = PannelloTestoCapitolo()
     pannello.carica(cartella, o)
     pannello.editor.setPlainText("  ")
-    assert not pannello.salva_testo() and not pannello.errore.isHidden()
+    assert pannello.salva_testo() and pannello.errore.isHidden()
+    with Progetto.apri(cartella) as p:
+        assert p.capitolo(o).stato == "escluso"

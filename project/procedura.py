@@ -19,7 +19,8 @@ from engines.modelli import GOOGLE, lingua_della_voce, trova_voce
 from engines.scarico import modello_presente
 
 from . import chiave_google, quote
-from .azioni import EsitoCompressione, LibroImportato, comprimi_libro_azione, crea_libri_da_testo
+from .azioni import (EsitoCompressione, LibroImportato, attiva_capitoli_azione, caratteri_titoli_esclusi,
+                     comprimi_libro_azione, crea_libri_da_testo)
 from .chiave_google import ErroreChiave
 from .controllore import Conversione
 from .db import Configurazione, Progetto, RigaCapitolo
@@ -112,6 +113,7 @@ class Procedura:
             raise ErroreProgetto("Scegli prima il documento.")
         with Progetto.apri(self.cartella) as p:
             caratteri = p.da_fare(list(ordini))[2]
+        caratteri += caratteri_titoli_esclusi(self.cartella, ordini)  # titoli dei capitoli senza testo
         return controlla_quota(caratteri, self.voce, self._leggi_uso())
 
     # 4. Conversione, poi compressione automatica
@@ -120,6 +122,7 @@ class Procedura:
             raise ErroreProgetto("Scegli prima il documento.")
         if not ordini:
             raise ErroreProgetto("Scegli almeno un capitolo da convertire.")
+        attiva_capitoli_azione(self.cartella, ordini)  # i capitoli senza testo scelti leggono il titolo
         self.conversione = self._fabbrica(self.cartella, modelli=self._modelli)
         self.conversione.avvia(list(ordini))
         return self.conversione

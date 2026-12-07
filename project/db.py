@@ -731,23 +731,43 @@ class Progetto:
         except OSError:
             pass  # cartella non vuota o già assente: niente da fare
 
-    def sostituisci_testo_capitolo(self, ordine: int, spezzoni: list) -> None:
-        """Sostituisce il testo letto di un capitolo ancora da fare (o in errore) con nuovi spezzoni (`textprep.modelli.Spezzone`).
-        Il titolo parlato, se c'è, resta com'è. Cancella l'audio parziale e rinumera gli spezzoni; aggiorna i totali.
-        Un capitolo escluso (senza testo o non letto) con un testo nuovo diventa «da fare» e il motivo si cancella.
-        Completati e in corso non si toccano (StatoNonValido); un testo vuoto è un errore."""
+    def sostituisci_testo_capitolo(self, ordine: int, spezzoni: list, titolo: str | None = None,
+                                   titolo_parlato: str | None = None) -> None:
+        """Sostituisce il testo letto di un capitolo ancora da fare, in errore o escluso con nuovi spezzoni
+        (`textprep.modelli.Spezzone`). Cancella l'audio parziale e rinumera gli spezzoni; aggiorna i totali.
+        `titolo`: il nuovo titolo del capitolo (None = invariato). `titolo_parlato`: il titolo come si legge (None = resta
+        quello che c'è); si legge solo se la configurazione legge i titoli.
+        Un capitolo escluso con un testo nuovo diventa «da fare» e il motivo si cancella; senza testo resta escluso (si
+        cambia solo il titolo) e il titolo si legge se il capitolo è scelto per la conversione (`attiva_capitolo_escluso`).
+        Un capitolo da fare senza testo ma con il titolo da leggere legge solo il titolo.
+        Completati e in corso non si toccano (StatoNonValido); senza né titolo né testo da leggere è un errore."""
         spezzoni = [s for s in spezzoni if s.testo.strip()]
-        if not spezzoni:
-            raise StatoNonValido("Il testo del capitolo non può essere vuoto: per saltarlo, togli la spunta.")
+        if titolo is not None:
+            titolo = " ".join(titolo.split())
+            if not titolo:
+                raise StatoNonValido("Il titolo non può essere vuoto.")
+        leggi = self.libro().configurazione.leggi_titolo
+        file: list[str] = []
         with self._scrittura() as con:
             cap = self.capitolo(ordine)
             if cap.stato not in ("da_fare", "errore", "escluso"):
                 raise StatoNonValido(f"Il capitolo {ordine} è «{cap.stato}»: il testo si modifica solo se è da fare.")
+            riga_titolo = con.execute("SELECT testo FROM spezzone WHERE capitolo = ? AND ruolo = 'titolo'", (ordine,)).fetchone()
+            if titolo_parlato is None:
+                parlato = riga_titolo[0] if riga_titolo else ""
+            else:
+                parlato = titolo_parlato.strip() if leggi else ""
+            if not spezzoni and cap.stato == "escluso":
+                if titolo is not None:  # resta escluso: cambia solo il titolo
+                    con.execute("UPDATE capitolo SET titolo = ?, aggiornato_il = ? WHERE ordine = ?",
+                                (titolo, self._ora(), ordine))
+                return
+            elementi = [("titolo", parlato, -1, False)] if parlato else []
+            elementi += [("testo", s.testo, s.paragrafo, s.fine_paragrafo) for s in spezzoni]
+            if not elementi:
+                raise StatoNonValido("Il capitolo non ha né titolo né testo da leggere.")
             file = [r[0] for r in con.execute(
                 "SELECT file FROM spezzone WHERE capitolo = ? AND file IS NOT NULL", (ordine,))]
-            titolo = con.execute("SELECT testo FROM spezzone WHERE capitolo = ? AND ruolo = 'titolo'", (ordine,)).fetchone()
-            elementi = ([("titolo", titolo[0], -1, False)] if titolo else [])
-            elementi += [("testo", s.testo, s.paragrafo, s.fine_paragrafo) for s in spezzoni]
             con.execute("DELETE FROM spezzone WHERE capitolo = ?", (ordine,))
             ultimo = len(elementi) - 1
             for indice, (ruolo, testo, paragrafo, fine) in enumerate(elementi):
@@ -755,15 +775,34 @@ class Progetto:
                     "INSERT INTO spezzone (capitolo, indice, ruolo, testo, paragrafo, fine_paragrafo, pausa_dopo_s) "
                     "VALUES (?, ?, ?, ?, ?, ?, ?)",
                     (ordine, indice, ruolo, testo, paragrafo, int(fine), _pausa(ruolo, fine, indice == ultimo)))
-            con.execute("UPDATE capitolo SET stato = 'da_fare', errore = '', motivo = '', spezzoni_totali = ?, caratteri_totali = ?, "
+            con.execute("UPDATE capitolo SET stato = 'da_fare', errore = '', motivo = '', titolo = COALESCE(?, titolo), "
+                        "spezzoni_totali = ?, caratteri_totali = ?, "
                         f"{_AZZERA_CAPITOLO}, aggiornato_il = ? WHERE ordine = ?",
-                        (len(elementi), sum(len(e[1]) for e in elementi), self._ora(), ordine))
+                        (titolo, len(elementi), sum(len(e[1]) for e in elementi), self._ora(), ordine))
         for f in file:
             self.percorso(f).unlink(missing_ok=True)
         try:
             self.percorso(f"spezzoni/cap_{ordine:04d}").rmdir()
         except OSError:
             pass
+
+    def attiva_capitolo_escluso(self, ordine: int, titolo_parlato: str) -> None:
+        """Un capitolo escluso e senza testo, scelto per la conversione, diventa «da fare» con il solo titolo da leggere.
+        StatoNonValido se non è escluso o se non c'è niente da leggere (titolo vuoto o lettura dei titoli spenta)."""
+        parlato = titolo_parlato.strip() if self.libro().configurazione.leggi_titolo else ""
+        with self._scrittura() as con:
+            cap = self.capitolo(ordine)
+            if cap.stato != "escluso":
+                raise StatoNonValido(f"Il capitolo {ordine} è «{cap.stato}»: non è escluso.")
+            if con.execute("SELECT 1 FROM spezzone WHERE capitolo = ?", (ordine,)).fetchone():
+                raise StatoNonValido(f"Il capitolo {ordine} ha già degli spezzoni.")
+            if not parlato:
+                raise StatoNonValido(f"Il capitolo {ordine} non ha né titolo né testo da leggere.")
+            con.execute("INSERT INTO spezzone (capitolo, indice, ruolo, testo, paragrafo, fine_paragrafo, pausa_dopo_s) "
+                        "VALUES (?, 0, 'titolo', ?, -1, 0, ?)", (ordine, parlato, _pausa("titolo", False, True)))
+            con.execute("UPDATE capitolo SET stato = 'da_fare', errore = '', motivo = '', spezzoni_totali = 1, "
+                        f"caratteri_totali = ?, {_AZZERA_CAPITOLO}, aggiornato_il = ? WHERE ordine = ?",
+                        (len(parlato), self._ora(), ordine))
 
     def verifica_coerenza(self) -> list[int]:
         """Da chiamare all'apertura: un capitolo «completato» il cui file non c'è più torna a da_fare (si rifà); uno

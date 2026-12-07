@@ -178,9 +178,12 @@ def test_riprendi_salta_voce_e_documento_e_controlla_ffmpeg(tmp_path, modelli):
     def manca():
         raise FfmpegMancante()
 
+    from project import Configurazione, Progetto
+    from test_project_db import libro_preparato
+    Progetto.crea(tmp_path / "libro", libro_preparato(), Configurazione("kokoro_if_sara")).chiudi()
     pr = nuova(tmp_path, modelli, fabbrica=Finta)
-    assert pr.riprendi(tmp_path / "libro", [2, 3]) is pr.conversione
-    assert pr.cartella == tmp_path / "libro" and chiamate == [("nuova", tmp_path / "libro"), ("avvia", [2, 3])]
+    assert pr.riprendi(tmp_path / "libro", [1, 2]) is pr.conversione
+    assert pr.cartella == tmp_path / "libro" and chiamate == [("nuova", tmp_path / "libro"), ("avvia", [1, 2])]
     with pytest.raises(FfmpegMancante):
         nuova(tmp_path, modelli, cerca_ffmpeg=manca, fabbrica=Finta).riprendi(tmp_path / "libro", [1])
     assert len(chiamate) == 2  # senza FFmpeg non parte nessuna conversione
@@ -237,3 +240,47 @@ def test_quota_prevista_e_none_per_voce_locale(tmp_path, modelli):
     pr.scegli_voce(VOCE)
     pr.apri_documento(documento(tmp_path))
     assert pr.quota_prevista([1]) is None
+
+
+def test_avvia_attiva_i_capitoli_esclusi_scelti_con_il_solo_titolo(tmp_path, modelli):
+    from project import Configurazione, Progetto
+    from test_project_db import libro_preparato
+    avviate = []
+
+    class Finta:
+        def __init__(self, cartella, **kw):
+            pass
+
+        def avvia(self, ordini):
+            avviate.append(ordini)
+
+    Progetto.crea(tmp_path / "libro", libro_preparato(), Configurazione("kokoro_if_sara")).chiudi()
+    pr = nuova(tmp_path, modelli, fabbrica=Finta)
+    pr.riprendi(tmp_path / "libro", [1, 3])  # il 3 è «Vuoto»: escluso, senza testo
+    with Progetto.apri(tmp_path / "libro") as p:
+        assert p.capitolo(3).stato == "da_fare" and p.capitolo(1).stato == "da_fare"
+        s = p.spezzoni(3)
+        assert [(x.ruolo, x.testo) for x in s] == [("titolo", "Vuoto.")] or [x.ruolo for x in s] == ["titolo"]
+        assert p.capitolo(3).caratteri_totali == len(s[0].testo) and p.capitolo(3).spezzoni_totali == 1
+        assert p.capitolo(0).stato == "escluso"  # non scelto: resta escluso
+    assert avviate == [[1, 3]]
+
+
+def test_avvia_senza_niente_da_leggere_non_cambia_nulla(tmp_path, modelli):
+    from project import Configurazione, Progetto
+    from test_project_db import libro_preparato
+    Progetto.crea(tmp_path / "libro", libro_preparato(), Configurazione("kokoro_if_sara", leggi_titolo=False)).chiudi()
+    pr = nuova(tmp_path, modelli)
+    with pytest.raises(ErroreProgetto, match="né titolo né testo"):
+        pr.riprendi(tmp_path / "libro", [1, 3])
+    with Progetto.apri(tmp_path / "libro") as p:
+        assert p.capitolo(3).stato == "escluso" and p.capitolo(1).stato == "da_fare"
+
+
+def test_la_quota_google_conta_il_titolo_dei_capitoli_senza_testo(tmp_path, modelli):
+    from project import Configurazione, Progetto
+    from project.azioni import caratteri_titoli_esclusi
+    from test_project_db import libro_preparato
+    Progetto.crea(tmp_path / "libro", libro_preparato(), Configurazione("kokoro_if_sara")).chiudi()
+    assert caratteri_titoli_esclusi(tmp_path / "libro", [1, 2]) == 0
+    assert caratteri_titoli_esclusi(tmp_path / "libro", [1, 3]) == len("Vuoto.")
