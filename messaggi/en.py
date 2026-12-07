@@ -211,4 +211,9 @@ MESSAGGI = {
     "extr_m_capitolo_lungo": "Very long chapter split at paragraph boundaries (about 40,000 characters)",
     "extr_m_romano": "Heading recognised from a Roman numeral",
     "extr_m_maiuscolo": "Heading recognised from an uppercase line",
+    # textprep/
+    "testo_escluso_per_scelta": "Excluded by choice",
+    "testo_dopo_rimozioni": "No text is left after the removals",
+    "testo_tipo_non_letto": "Chapter of type «{tipo}»: it is not read",
+    "testo_capitoli_non_letti": "Chapters that are not read: {n} of {totale}.",
 }

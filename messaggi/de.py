@@ -211,4 +211,9 @@ MESSAGGI = {
     "extr_m_capitolo_lungo": "Sehr langes Kapitel an Absatzgrenzen geteilt (etwa 40.000 Zeichen)",
     "extr_m_romano": "Überschrift an einer römischen Zahl erkannt",
     "extr_m_maiuscolo": "Überschrift an einer Zeile in Großbuchstaben erkannt",
+    # textprep/
+    "testo_escluso_per_scelta": "Auf Wunsch ausgeschlossen",
+    "testo_dopo_rimozioni": "Nach den Entfernungen bleibt kein Text übrig",
+    "testo_tipo_non_letto": "Kapitel vom Typ «{tipo}»: wird nicht gelesen",
+    "testo_capitoli_non_letti": "Kapitel, die nicht gelesen werden: {n} von {totale}.",
 }

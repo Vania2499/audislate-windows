@@ -211,4 +211,9 @@ MESSAGGI = {
     "extr_m_capitolo_lungo": "Capítulo muy largo dividido en límites de párrafo (unos 40.000 caracteres)",
     "extr_m_romano": "Título reconocido por un número romano",
     "extr_m_maiuscolo": "Título reconocido por una línea en mayúsculas",
+    # textprep/
+    "testo_escluso_per_scelta": "Excluido por elección",
+    "testo_dopo_rimozioni": "Después de las eliminaciones no queda texto",
+    "testo_tipo_non_letto": "Capítulo de tipo «{tipo}»: no se lee",
+    "testo_capitoli_non_letti": "Capítulos que no se leen: {n} de {totale}.",
 }

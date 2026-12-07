@@ -211,4 +211,9 @@ MESSAGGI = {
     "extr_m_capitolo_lungo": "Chapitre très long divisé aux limites de paragraphe (environ 40 000 caractères)",
     "extr_m_romano": "Titre reconnu à partir d'un chiffre romain",
     "extr_m_maiuscolo": "Titre reconnu à partir d'une ligne en majuscules",
+    # textprep/
+    "testo_escluso_per_scelta": "Exclu par choix",
+    "testo_dopo_rimozioni": "Après les suppressions, il ne reste aucun texte",
+    "testo_tipo_non_letto": "Chapitre de type « {tipo} » : il n'est pas lu",
+    "testo_capitoli_non_letti": "Chapitres qui ne sont pas lus : {n} sur {totale}.",
 }

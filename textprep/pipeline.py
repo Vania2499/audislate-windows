@@ -9,6 +9,7 @@ Il capitolo originale non viene mai modificato.
 from __future__ import annotations
 
 from extractors.modelli import Book, Chapter
+from messaggi import t
 
 from .base import in_paragrafi, normalizza_unicode
 from .md import md_a_testo
@@ -27,11 +28,11 @@ from .spezzoni import spezza
 def _decidi_se_leggere(c: Chapter, opzioni: Opzioni) -> tuple[bool, str]:
     if c.ordine in opzioni.sovrascrivi:
         scelta = opzioni.sovrascrivi[c.ordine]
-        return scelta, "" if scelta else "Escluso per scelta"
+        return scelta, "" if scelta else t("testo_escluso_per_scelta")
     if not c.testo.strip():
-        return False, "Capitolo senza testo"
+        return False, t("extr_m_senza_testo")
     if c.tipo in opzioni.tipi_esclusi:
-        return False, f"Capitolo di tipo «{c.tipo}»: non si legge"
+        return False, t("testo_tipo_non_letto", tipo=c.tipo)
     return True, ""
 
 
@@ -55,12 +56,12 @@ def _titolo_parlato(titolo: str, opzioni: Opzioni, pacchetto: PacchettoLingua | 
     """Il titolo come si legge: passa dagli stessi passi del testo (abbreviazioni, numeri, punteggiatura) e, essendo
     da solo, prende il punto finale se manca. I conteggi si scartano: non fanno parte dei conti del testo."""
     r = Rapporto()
-    t = " ".join(normalizza_unicode(titolo, r).split())
-    if not t:
+    testo = " ".join(normalizza_unicode(titolo, r).split())
+    if not testo:
         return ""
     d = opzioni.regole_disattive
-    t = sostituisci_omoglifi([t], r, d)[0]
-    parti = _abbreviazioni_e_numeri([t], r, opzioni, pacchetto)
+    testo = sostituisci_omoglifi([testo], r, d)[0]
+    parti = _abbreviazioni_e_numeri([testo], r, opzioni, pacchetto)
     parti = normalizza_punteggiatura(parti, r, d, opzioni.parentesi_come)
     return " ".join(parti)
 
@@ -85,11 +86,11 @@ def prepara_capitolo(c: Chapter, opzioni: Opzioni | None = None) -> PreparedChap
             rapporto.misura(prima, testo)
         paragrafi = sostituisci_omoglifi(in_paragrafi(testo, rapporto), rapporto, opzioni.regole_disattive)
         if not paragrafi:
-            letto, motivo = False, "Capitolo senza testo"
+            letto, motivo = False, t("extr_m_senza_testo")
         else:
             paragrafi = rimuovi_prudente(paragrafi, rapporto, opzioni.regole_disattive, c.titolo)
             if not paragrafi:
-                letto, motivo = False, "Dopo le rimozioni non resta testo"
+                letto, motivo = False, t("testo_dopo_rimozioni")
             else:
                 paragrafi = _abbreviazioni_e_numeri(paragrafi, rapporto, opzioni, pacchetto)
                 paragrafi = normalizza_punteggiatura(paragrafi, rapporto, opzioni.regole_disattive, opzioni.parentesi_come)
@@ -108,5 +109,5 @@ def prepara_libro(book: Book, opzioni: Opzioni | None = None) -> PreparedBook:
     avvisi = list(book.avvisi)
     esclusi = [c for c in capitoli if not c.letto]
     if esclusi:
-        avvisi.append(f"Capitoli che non si leggono: {len(esclusi)} su {len(capitoli)}.")
+        avvisi.append(t("testo_capitoli_non_letti", n=len(esclusi), totale=len(capitoli)))
     return PreparedBook(book.titolo, book.autore, book.lingua, capitoli, avvisi)

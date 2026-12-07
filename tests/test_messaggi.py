@@ -106,3 +106,12 @@ def test_gli_errori_e_gli_avvisi_degli_estrattori_seguono_la_lingua(tmp_path):
     with pytest.raises(ExtractionError) as e:
         extract(tmp_path / "a.doc")
     assert "nicht gefunden" in str(e.value)
+
+
+def test_gli_avvisi_di_textprep_seguono_la_lingua():
+    from extractors.modelli import Book, Chapter
+    from textprep import prepara_libro
+    libro = Book(titolo="T", capitoli=[Chapter("A", "", 0, "x")])
+    assert prepara_libro(libro).avvisi == ["Capitoli che non si leggono: 1 su 1."]
+    messaggi.imposta_lingua("en")
+    assert prepara_libro(libro).avvisi == ["Chapters that are not read: 1 of 1."]
