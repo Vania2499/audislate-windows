@@ -379,3 +379,33 @@ def test_scegli_copertina_messaggio_finale(app, cartella, esito, testo):
     p.scegli_copertina.click()
     _aspetta(app, p)
     assert p.esito.text() == testo
+
+
+def test_pannello_testo_escluso_si_riempie_e_salva(app, cartella):
+    from project.condivisione import leggi_testo_capitolo
+    from ui.testo_capitolo import PannelloTestoCapitolo
+    with Progetto.apri(cartella) as p:
+        o = [c.ordine for c in p.capitoli() if c.stato == "escluso"][0]
+    pannello = PannelloTestoCapitolo()
+    assert pannello.editor.isReadOnly() and pannello.salva.isHidden() and not pannello.modificato()
+    visti = []
+    pannello.salvato.connect(visti.append)
+    pannello.carica(cartella, o)
+    assert not pannello.editor.isReadOnly() and not pannello.salva.isHidden() and not pannello.modificato()
+    pannello.editor.setPlainText("Testo nuovo.")
+    assert pannello.modificato()
+    assert pannello.salva_testo() and visti == [o] and not pannello.modificato()
+    with Progetto.apri(cartella) as p:
+        assert leggi_testo_capitolo(p, o) == "Testo nuovo." and p.capitolo(o).stato == "da_fare"
+    pannello.svuota()
+    assert pannello.ordine is None and pannello.editor.isReadOnly()
+
+
+def test_pannello_testo_vuoto_non_salva(app, cartella):
+    from ui.testo_capitolo import PannelloTestoCapitolo
+    with Progetto.apri(cartella) as p:
+        o = [c.ordine for c in p.capitoli() if c.stato == "escluso"][0]
+    pannello = PannelloTestoCapitolo()
+    pannello.carica(cartella, o)
+    pannello.editor.setPlainText("  ")
+    assert not pannello.salva_testo() and not pannello.errore.isHidden()

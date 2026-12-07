@@ -6,8 +6,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QDialog, QHBoxLayout, QLabel, QPlainTextEdit, QPushButton, QVBoxLayout
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtWidgets import QDialog, QHBoxLayout, QLabel, QPlainTextEdit, QPushButton, QVBoxLayout, QWidget
 
 from project.azioni import leggi_capitolo_azione, salva_testo_capitolo_azione
 from project.errori import ErroreProgetto
@@ -15,73 +15,141 @@ from project.errori import ErroreProgetto
 from . import testi
 
 
-class DialogoTestoCapitolo(QDialog):
-    def __init__(self, cartella: str | Path, ordine: int, parent=None) -> None:
+class PannelloTestoCapitolo(QWidget):
+    """Titolo, editor, contatore e «Salva» per il testo di un capitolo. Si riempie con `carica`; senza capitolo è spento.
+    Riusato dal dialogo (Dettaglio) e dal passo «Testo e capitoli» della procedura."""
+    salvato = Signal(int)  # ordine del capitolo salvato
+
+    def __init__(self, parent=None) -> None:
         super().__init__(parent)
-        self._cartella = cartella
-        self._ordine = ordine
-        self.salvato = False
-        self.setWindowTitle(testi.APP_NOME)
-        self.resize(720, 560)
-        self.dati = leggi_capitolo_azione(cartella, ordine)  # ErroreProgetto: la gestisce chi apre il dialogo
+        self._cartella: str | Path | None = None
+        self._ordine: int | None = None
+        self._originale = ""
+        self.dati = None
         v = QVBoxLayout(self)
-        titolo = QLabel(self.dati.titolo)
-        titolo.setObjectName("titolo")
-        titolo.setWordWrap(True)
-        v.addWidget(titolo)
-        self.nota = QLabel(testi.TESTO_CAPITOLO_NOTA if self.dati.modificabile else self.dati.motivo)
+        v.setContentsMargins(0, 0, 0, 0)
+        self.titolo = QLabel()
+        self.titolo.setObjectName("titolo")
+        self.titolo.setWordWrap(True)
+        v.addWidget(self.titolo)
+        self.nota = QLabel()
         self.nota.setObjectName("sottotitolo")
         self.nota.setWordWrap(True)
         v.addWidget(self.nota)
         self.editor = QPlainTextEdit()
-        self.editor.setPlainText(self.dati.testo)
-        self.editor.setReadOnly(not self.dati.modificabile)
         v.addWidget(self.editor, 1)
         self.errore = QLabel()
         self.errore.setObjectName("striscia")
         self.errore.setWordWrap(True)
         self.errore.hide()
         v.addWidget(self.errore)
-        piede = QHBoxLayout()
+        self.piede = QHBoxLayout()
         self.caratteri = QLabel()
         self.caratteri.setObjectName("sottotitolo")
-        piede.addWidget(self.caratteri)
-        piede.addStretch(1)
-        if self.dati.modificabile:
-            self.chiudi = QPushButton(testi.TESTO_CAPITOLO_ANNULLA)
-            self.chiudi.setObjectName("secondario")
-            self.chiudi.clicked.connect(self.reject)
-            self.salva = QPushButton(testi.TESTO_CAPITOLO_SALVA)
-            self.salva.setObjectName("principale")
-            self.salva.clicked.connect(self._salva)
-            for b in (self.chiudi, self.salva):
-                b.setCursor(Qt.PointingHandCursor)
-                piede.addWidget(b)
-        else:
-            self.salva = None
-            self.chiudi = QPushButton(testi.TESTO_CAPITOLO_CHIUDI)
-            self.chiudi.setObjectName("principale")
-            self.chiudi.setCursor(Qt.PointingHandCursor)
-            self.chiudi.clicked.connect(self.accept)
-            piede.addWidget(self.chiudi)
-        v.addLayout(piede)
+        self.piede.addWidget(self.caratteri)
+        self.piede.addStretch(1)
+        self.salva = QPushButton(testi.TESTO_CAPITOLO_SALVA)
+        self.salva.setObjectName("principale")
+        self.salva.setCursor(Qt.PointingHandCursor)
+        self.salva.clicked.connect(self.salva_testo)
+        self.piede.addWidget(self.salva)
+        v.addLayout(self.piede)
         self.editor.textChanged.connect(self._aggiorna_caratteri)
+        self.svuota()
+
+    @property
+    def ordine(self) -> int | None:
+        return self._ordine
+
+    @property
+    def modificabile(self) -> bool:
+        return self.dati is not None and self.dati.modificabile
+
+    def modificato(self) -> bool:
+        """Ci sono modifiche non salvate."""
+        return self.modificabile and self.editor.toPlainText() != self._originale
+
+    def svuota(self) -> None:
+        self._cartella = self._ordine = self.dati = None
+        self._originale = ""
+        self.titolo.setText("")
+        self.nota.setText(testi.TESTO_CAPITOLO_NESSUNO)
+        self.editor.setPlainText("")
+        self.editor.setReadOnly(True)
+        self.salva.setVisible(False)
+        self.errore.hide()
+        self._aggiorna_caratteri()
+
+    def carica(self, cartella: str | Path, ordine: int) -> None:
+        """Mostra il capitolo. ErroreProgetto (in italiano) se non si legge: chi chiama lo mostra."""
+        dati = leggi_capitolo_azione(cartella, ordine)
+        self._cartella, self._ordine, self.dati = cartella, ordine, dati
+        self._originale = dati.testo
+        self.titolo.setText(dati.titolo)
+        self.nota.setText(testi.TESTO_CAPITOLO_NOTA if dati.modificabile else dati.motivo)
+        self.editor.setPlainText(dati.testo)
+        self.editor.setReadOnly(not dati.modificabile)
+        self.salva.setVisible(dati.modificabile)
+        self.errore.hide()
         self._aggiorna_caratteri()
 
     def _aggiorna_caratteri(self) -> None:
         self.caratteri.setText(testi.TESTO_CAPITOLO_CARATTERI.format(caratteri=f"{len(self.editor.toPlainText()):,}".replace(",", ".")))
 
-    def _salva(self) -> None:
+    def salva_testo(self) -> bool:
+        if self._ordine is None or not self.modificabile:
+            return False
+        ordine = self._ordine
         try:
-            salva_testo_capitolo_azione(self._cartella, self._ordine, self.editor.toPlainText())
+            salva_testo_capitolo_azione(self._cartella, ordine, self.editor.toPlainText())
         except ErroreProgetto as e:
             self.errore.setText(str(e))
             self.errore.show()
-            return
+            return False
         except Exception as e:  # mai il messaggio: potrebbe contenere testo del libro
             self.errore.setText(f"{testi.TESTO_CAPITOLO_NON_SALVATO} ({type(e).__name__})")
             self.errore.show()
-            return
+            return False
+        try:
+            self.carica(self._cartella, ordine)  # il testo com'è nel progetto (paragrafi ricomposti)
+        except ErroreProgetto:
+            self._originale = self.editor.toPlainText()
+        self.salvato.emit(ordine)
+        return True
+
+
+class DialogoTestoCapitolo(QDialog):
+    def __init__(self, cartella: str | Path, ordine: int, parent=None) -> None:
+        super().__init__(parent)
+        self.salvato = False
+        self.setWindowTitle(testi.APP_NOME)
+        self.resize(720, 560)
+        v = QVBoxLayout(self)
+        self.pannello = PannelloTestoCapitolo()
+        self.pannello.carica(cartella, ordine)  # ErroreProgetto: la gestisce chi apre il dialogo
+        v.addWidget(self.pannello)
+        self.dati = self.pannello.dati
+        self.editor, self.errore, self.nota = self.pannello.editor, self.pannello.errore, self.pannello.nota
+        self.caratteri = self.pannello.caratteri
+        if self.dati.modificabile:
+            self.salva = self.pannello.salva
+            self.chiudi = QPushButton(testi.TESTO_CAPITOLO_ANNULLA)
+            self.chiudi.setObjectName("secondario")
+            self.chiudi.clicked.connect(self.reject)
+            self.pannello.piede.insertWidget(self.pannello.piede.count() - 1, self.chiudi)
+        else:
+            self.salva = None
+            self.chiudi = QPushButton(testi.TESTO_CAPITOLO_CHIUDI)
+            self.chiudi.setObjectName("principale")
+            self.chiudi.clicked.connect(self.accept)
+            self.pannello.piede.addWidget(self.chiudi)
+        self.chiudi.setCursor(Qt.PointingHandCursor)
+        self.pannello.salvato.connect(self._salvato)
+
+    def _salva(self) -> None:
+        self.pannello.salva_testo()
+
+    def _salvato(self, _ordine: int) -> None:
         self.salvato = True
         self.accept()
 
