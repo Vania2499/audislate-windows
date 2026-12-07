@@ -8,8 +8,10 @@ from pathlib import Path
 from typing import Callable
 
 from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QBrush, QColor
 from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QFileDialog, QFrame, QHBoxLayout, QLabel, QListWidget, QListWidgetItem,
-                               QPushButton, QRadioButton, QScrollArea, QStackedWidget, QVBoxLayout, QWidget)
+                               QMessageBox, QPushButton, QRadioButton, QScrollArea, QSplitter, QStackedWidget, QVBoxLayout,
+                               QWidget)
 
 from audio.errori import FfmpegMancante
 from engines.modelli import CATALOGO, VOCI_ALTRE_LINGUE, VOCI_GOOGLE
@@ -21,9 +23,10 @@ from project.procedura import Procedura
 from . import tema, testi
 from .icona import icona_pulsante
 from .converti import PaginaConverti
-from .testo_capitolo import apri_testo_capitolo
+from .testo_capitolo import PannelloTestoCapitolo
 
 RUOLO_ORDINE = Qt.UserRole
+RUOLO_TITOLO = Qt.UserRole + 1
 
 
 def _riquadro() -> QFrame:
@@ -159,7 +162,7 @@ class ProceduraGuidata(QWidget):
         p3 = _riquadro()
         l3 = QVBoxLayout(p3)
         l3.setContentsMargins(18, 16, 18, 16)
-        nota = QLabel(testi.PASSO_CAPITOLI_NOTA + " " + testi.TESTO_CAPITOLO_SUGGERIMENTO)
+        nota = QLabel(testi.PASSO_CAPITOLI_NOTA)
         nota.setWordWrap(True)
         l3.addWidget(nota)
         riga_sel = QHBoxLayout()
@@ -171,9 +174,17 @@ class ProceduraGuidata(QWidget):
             riga_sel.addWidget(b)
         riga_sel.addStretch(1)
         l3.addLayout(riga_sel)
+        # elenco a sinistra, testo del capitolo scelto a destra (modificabile)
+        self.divisore = QSplitter(Qt.Horizontal)
+        self.divisore.setChildrenCollapsible(False)
         self.elenco = QListWidget()
-        self.elenco.setSelectionMode(QListWidget.NoSelection)
-        l3.addWidget(self.elenco, 1)
+        self.elenco.setSelectionMode(QListWidget.SingleSelection)
+        self.pannello = PannelloTestoCapitolo()
+        self.divisore.addWidget(self.elenco)
+        self.divisore.addWidget(self.pannello)
+        self.divisore.setStretchFactor(0, 2)
+        self.divisore.setStretchFactor(1, 3)
+        l3.addWidget(self.divisore, 1)
         self.quota = QLabel()
         self.quota.setWordWrap(True)
         self.quota.hide()
@@ -203,7 +214,8 @@ class ProceduraGuidata(QWidget):
         self.tutti.clicked.connect(lambda: self._imposta_caselle(Qt.Checked))
         self.nessuno.clicked.connect(lambda: self._imposta_caselle(Qt.Unchecked))
         self.elenco.itemChanged.connect(lambda _: self._aggiorna_quota())
-        self.elenco.itemDoubleClicked.connect(self._apri_testo)
+        self.elenco.currentItemChanged.connect(self._cambia_capitolo)
+        self.pannello.salvato.connect(self._testo_salvato)
         self.indietro.clicked.connect(self._indietro)
         self.avanti.clicked.connect(self._avanti)
         self.gruppo_voci.buttonClicked.connect(lambda _: self._invalida_progetto())
@@ -244,6 +256,8 @@ class ProceduraGuidata(QWidget):
         self.errore.show()
 
     def _indietro(self) -> None:
+        if self.passo == 2 and not self._risolvi_modifiche():
+            return
         if 0 < self.passo < 3:
             self.vai_al_passo(self.passo - 1)
 
@@ -254,7 +268,8 @@ class ProceduraGuidata(QWidget):
         elif self.passo == 1:
             self._passo_documento()
         elif self.passo == 2:
-            self._passo_capitoli()
+            if self._risolvi_modifiche():
+                self._passo_capitoli()
         else:
             self.nuova()
 
@@ -266,7 +281,7 @@ class ProceduraGuidata(QWidget):
         self.documento = self._aperto = None
         self.nome_documento.setText(testi.PASSO_DOCUMENTO_NESSUNO)
         self._aggiorna_scegli()
-        self.elenco.clear()
+        self._svuota_capitoli()
         self.vai_al_passo(0)
 
     def occupata(self) -> bool:
@@ -425,13 +440,16 @@ class ProceduraGuidata(QWidget):
         except ErroreProgetto as e:
             self._mostra_errore(str(e))
             return
-        self.elenco.clear()
+        self._svuota_capitoli()
+        self.elenco.blockSignals(True)
         for c in capitoli:
-            voce = QListWidgetItem(c.titolo)
+            voce = QListWidgetItem()
             voce.setData(RUOLO_ORDINE, c.ordine)
             voce.setFlags(voce.flags() | Qt.ItemIsUserCheckable)
             voce.setCheckState(Qt.Checked)
+            self._scrivi_riga(voce, c.titolo, c.caratteri_totali)
             self.elenco.addItem(voce)
+        self.elenco.blockSignals(False)
         self.vai_al_passo(2)
         self._aggiorna_quota()
 
@@ -445,15 +463,69 @@ class ProceduraGuidata(QWidget):
         return [self.elenco.item(i).data(RUOLO_ORDINE) for i in range(self.elenco.count())
                 if self.elenco.item(i).checkState() == Qt.Checked]
 
-    def _apri_testo(self, voce: QListWidgetItem) -> None:
-        """Doppio clic su un capitolo: ne mostra il testo (modificabile: la conversione non è ancora partita)."""
-        if self.procedura.cartella is None:
+    def _svuota_capitoli(self) -> None:
+        self.elenco.blockSignals(True)
+        self.elenco.clear()
+        self.elenco.blockSignals(False)
+        self.pannello.svuota()
+
+    @staticmethod
+    def _scrivi_riga(voce: QListWidgetItem, titolo: str, caratteri: int) -> None:
+        """Titolo e numero di caratteri; a zero la riga è attenuata (il testo si può inserire a mano)."""
+        voce.setData(RUOLO_TITOLO, titolo)
+        voce.setText(testi.PASSO_CAPITOLO_RIGA.format(titolo=titolo, caratteri=_num(caratteri)))
+        voce.setForeground(QBrush(QColor(tema.TESTO_SPENTO if caratteri == 0 else tema.TESTO)))
+
+    def _chiedi_modifiche(self) -> str:
+        """Testo cambiato e non salvato: «salva», «scarta» o «resta»."""
+        scatola = QMessageBox(QMessageBox.Question, testi.APP_NOME, testi.PASSO_MODIFICHE_DOMANDA, parent=self)
+        salva = scatola.addButton(testi.PASSO_MODIFICHE_SALVA, QMessageBox.AcceptRole)
+        scarta = scatola.addButton(testi.PASSO_MODIFICHE_SCARTA, QMessageBox.DestructiveRole)
+        scatola.addButton(testi.PASSO_MODIFICHE_RESTA, QMessageBox.RejectRole)
+        scatola.exec()
+        return {salva: "salva", scarta: "scarta"}.get(scatola.clickedButton(), "resta")
+
+    def _risolvi_modifiche(self) -> bool:
+        """True se si può lasciare il capitolo mostrato: nessuna modifica, oppure salvata o scartata."""
+        if not self.pannello.modificato():
+            return True
+        scelta = self._chiedi_modifiche()
+        if scelta == "salva":
+            return self.pannello.salva_testo()  # se il salvataggio fallisce l'errore resta nel pannello
+        return scelta == "scarta"
+
+    def _cambia_capitolo(self, corrente: QListWidgetItem | None, precedente: QListWidgetItem | None) -> None:
+        if corrente is None or self.procedura.cartella is None:
             return
-        esito = apri_testo_capitolo(self.procedura.cartella, voce.data(RUOLO_ORDINE), self)
-        if isinstance(esito, str):
-            self._mostra_errore(esito)
-        elif esito.salvato:
-            self._aggiorna_quota()  # i caratteri sono cambiati
+        if not self._risolvi_modifiche():
+            self.elenco.blockSignals(True)
+            self.elenco.setCurrentItem(precedente)
+            self.elenco.blockSignals(False)
+            return
+        try:
+            self.pannello.carica(self.procedura.cartella, corrente.data(RUOLO_ORDINE))
+        except ErroreProgetto as e:
+            self.pannello.svuota()
+            self._mostra_errore(str(e))
+        except Exception:
+            self.pannello.svuota()
+            self._mostra_errore(testi.TESTO_CAPITOLO_ILLEGGIBILE)
+
+    def _testo_salvato(self, ordine: int) -> None:
+        """Aggiorna i caratteri della riga; un capitolo che era vuoto (escluso) si spunta; ricalcola la quota."""
+        try:
+            riga = next(c for c in self.procedura.capitoli() if c.ordine == ordine)
+        except (ErroreProgetto, StopIteration):
+            return
+        for i in range(self.elenco.count()):
+            voce = self.elenco.item(i)
+            if voce.data(RUOLO_ORDINE) == ordine:
+                self.elenco.blockSignals(True)
+                self._scrivi_riga(voce, riga.titolo, riga.caratteri_totali)
+                voce.setCheckState(Qt.Checked)
+                self.elenco.blockSignals(False)
+                break
+        self._aggiorna_quota()
 
     def _aggiorna_quota(self) -> None:
         """Solo con una voce Google: caratteri dei capitoli scelti contro la quota gratuita residua. Non blocca."""

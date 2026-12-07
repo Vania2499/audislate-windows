@@ -9,6 +9,8 @@ import pytest  # noqa: E402
 
 pytest.importorskip("PySide6")
 
+from PySide6.QtCore import Qt  # noqa: E402
+
 from audio.errori import FfmpegMancante  # noqa: E402
 from engines.modelli import trova_voce  # noqa: E402
 from gui import crea_applicazione  # noqa: E402
@@ -332,21 +334,65 @@ def test_voci_altre_lingue_e_avviso_sperimentale(app, tmp_path, modelli):
     assert g.voce_scelta() == "kokoro_af_heart"
 
 
-def test_doppio_clic_sul_capitolo_apre_il_testo_e_aggiorna_la_quota(app, tmp_path, modelli, documento, monkeypatch):
-    import ui.procedura_guidata as modulo
+def _svuota_primo_capitolo(g, pr):
+    """Rende «escluso» e senza testo il primo capitolo e ricostruisce l'elenco (Indietro, Avanti)."""
+    from project import Progetto
+    o = g.selezionati()[0]
+    with Progetto.apri(pr.cartella) as p:
+        p._con.execute("DELETE FROM spezzone WHERE capitolo = ?", (o,))
+        p._con.execute("UPDATE capitolo SET stato = 'escluso', motivo = 'Capitolo senza testo', spezzoni_totali = 0, "
+                       "caratteri_totali = 0 WHERE ordine = ?", (o,))
+    g.vai_al_passo(1)
+    g.avanti.click()
+    return o
+
+
+def test_elenco_mostra_i_caratteri_e_il_clic_carica_il_testo(app, tmp_path, modelli, documento):
     g, pr, _ = guidata(tmp_path, modelli)
     porta_al_passo_3(g, documento)
-    chiamate = []
-    quote = []
-    monkeypatch.setattr(g, "_aggiorna_quota", lambda: quote.append(1))
-    monkeypatch.setattr(modulo, "apri_testo_capitolo", lambda c, o, parent: chiamate.append((c, o)) or "Non si legge.")
-    g._apri_testo(g.elenco.item(0))
-    assert chiamate == [(pr.cartella, g.selezionati()[0])]
-    assert g.errore.text() == "Non si legge." and not quote  # errore: nessun ricalcolo
+    riga = pr.capitoli()[0]
+    assert riga.caratteri_totali > 0 and "car." in g.elenco.item(0).text()
+    assert g.pannello.ordine is None and g.pannello.editor.isReadOnly()
+    g.elenco.setCurrentRow(0)
+    assert g.pannello.ordine == riga.ordine and not g.pannello.editor.isReadOnly() and g.pannello.editor.toPlainText()
 
-    class Salvato:
-        salvato = True
 
-    monkeypatch.setattr(modulo, "apri_testo_capitolo", lambda c, o, parent: Salvato())
-    g._apri_testo(g.elenco.item(0))
-    assert quote == [1]
+def test_capitolo_a_zero_caratteri_accetta_testo_e_si_spunta(app, tmp_path, modelli, documento):
+    g, pr, _ = guidata(tmp_path, modelli)
+    porta_al_passo_3(g, documento)
+    o = _svuota_primo_capitolo(g, pr)
+    assert g.elenco.item(0).text().endswith("· 0 car.")
+    g.elenco.item(0).setCheckState(Qt.Unchecked)
+    g.elenco.setCurrentRow(0)
+    assert not g.pannello.editor.isReadOnly() and g.pannello.editor.toPlainText() == ""
+    g.pannello.editor.setPlainText("Testo inserito a mano.")
+    assert g.pannello.salva_testo()
+    assert g.elenco.item(0).text().endswith("· 22 car.") and g.elenco.item(0).checkState() == Qt.Checked
+    assert pr.capitoli()[0].stato == "da_fare"
+
+
+def test_modifiche_non_salvate_si_chiedono_cambiando_capitolo_o_passo(app, tmp_path, modelli, documento, banco, monkeypatch):
+    monkeypatch.setattr(procedura, "comprimi_libro_azione", lambda cartella, **k: EsitoCompressione(fatti=1))
+    g, pr, _ = guidata(tmp_path, modelli, banco)
+    finali = []
+    g.finita.connect(finali.append)
+    porta_al_passo_3(g, documento)
+    g.elenco.setCurrentRow(0)
+    g.pannello.editor.setPlainText("Modificato.")
+    risposte = iter(["resta", "scarta", "salva"])
+    monkeypatch.setattr(g, "_chiedi_modifiche", lambda: next(risposte))
+    g.indietro.click()  # resta: si rimane al passo 3 con il testo modificato
+    assert g.passo == 2 and g.pannello.modificato()
+    g.indietro.click()  # scarta: si torna indietro
+    assert g.passo == 1
+    g.avanti.click()
+    g.elenco.setCurrentRow(0)
+    g.pannello.editor.setPlainText("Testo salvato dalla domanda.")
+    g.avanti.click()  # salva: poi parte la conversione
+    assert g.passo == 3, g.errore.text()
+    from project.condivisione import leggi_testo_capitolo
+    from project import Progetto
+    with Progetto.apri(pr.cartella) as p:
+        assert leggi_testo_capitolo(p, g.selezionati()[0]) == "Testo salvato dalla domanda."
+    aspetta(lambda: (app.processEvents(), g.converti.aggiorna(), bool(finali))[2], 90)
+    aspetta(lambda: (app.processEvents(), not g.converti.compressione_in_corso())[1], 30)

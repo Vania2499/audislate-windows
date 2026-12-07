@@ -123,7 +123,13 @@ PASSO_DOCUMENTO_NESSUNO = "Nessun documento scelto."
 PASSO_DOCUMENTO_PRIMA = "Scegli un documento."
 PASSO_DOCUMENTO_NON_LETTO = "Non riesco a leggere il documento."
 PASSO_M4B = "Crea anche il M4B a fine lavoro"
-PASSO_CAPITOLI_NOTA = "Scegli i capitoli da convertire. A fine lavoro i file vengono compressi in automatico."
+PASSO_CAPITOLI_NOTA = ("Scegli i capitoli da convertire. Seleziona un capitolo per leggerne o correggerne il testo, anche se è vuoto. "
+                       "A fine lavoro i file vengono compressi in automatico.")
+PASSO_CAPITOLO_RIGA = "{titolo} · {caratteri} car."
+PASSO_MODIFICHE_DOMANDA = "Il testo del capitolo è stato modificato. Vuoi salvarlo?"
+PASSO_MODIFICHE_SALVA = "Salva"
+PASSO_MODIFICHE_SCARTA = "Non salvare"
+PASSO_MODIFICHE_RESTA = "Annulla"
 
 # Dettaglio: avvio
 DETTAGLIO_RIPRENDI = "Riprendi"
