@@ -4,7 +4,7 @@ from PyInstaller.utils.hooks import collect_dynamic_libs, collect_submodules, co
 
 # Pacchetti nostri: alcuni moduli si importano in modo indiretto (lavoratore, estrattori), li includo tutti.
 nascosti = []
-for pacchetto in ("extractors", "textprep", "engines", "audio", "project", "ui"):
+for pacchetto in ("extractors", "textprep", "engines", "audio", "project", "ui", "messaggi"):
     nascosti += collect_submodules(pacchetto)
 nascosti += ["extractor", "gui", "percorsi"]
 # keyring (Fase 9b) trova i backend con importlib.metadata: servono i moduli e i metadati (entry point).
