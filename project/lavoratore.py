@@ -38,7 +38,7 @@ from engines.scarico import cartella_modello
 from . import energia
 from .blocco import NOME_FILE, Blocco
 from .db import Progetto, RigaLibro
-from messaggi import t
+from messaggi import lingua_da_ambiente, t
 
 from .errori import ErroreProgetto, StatoNonValido, nome_stato
 from .pulizia import pulisci_dopo_annullamento
@@ -305,6 +305,8 @@ def _principale(argv: list[str] | None) -> int:
     ap.add_argument("--modelli", default=None, help="radice dei modelli (predefinita: la cartella dati dell'utente)")
     ap.add_argument("--fabbrica", default=None, help="modulo:funzione che crea il motore (solo per i test)")
     a = ap.parse_args(argv)
+    if not lingua_da_ambiente():
+        _scrivi("Lingua dei messaggi non indicata o sconosciuta: uso l'italiano.")
     for flusso in (sys.stdout, sys.stderr, sys.stdin):
         try:
             flusso.reconfigure(encoding="utf-8", errors="replace")

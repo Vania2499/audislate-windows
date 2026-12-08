@@ -24,7 +24,8 @@ from pathlib import Path
 
 from . import blocco
 from .db import STATI_LAVORO_ATTIVI, Progetto, RigaLavoro
-from messaggi import t
+import messaggi
+from messaggi import VARIABILE_LINGUA, t
 
 from .errori import LavoroGiaAttivo, NienteDaConvertire, StatoNonValido
 from .pulizia import pulisci_dopo_annullamento
@@ -86,7 +87,7 @@ class Conversione:
             comando += ["--modelli", self._modelli]
         if self._fabbrica:
             comando += ["--fabbrica", self._fabbrica]
-        ambiente = {**os.environ, "PYTHONUTF8": "1", "PYTHONUNBUFFERED": "1", **self._ambiente}
+        ambiente = {**os.environ, "PYTHONUTF8": "1", "PYTHONUNBUFFERED": "1", VARIABILE_LINGUA: messaggi.lingua_attiva, **self._ambiente}
         try:
             with open(self.cartella / FILE_REGISTRO, "wb") as registro:  # il figlio eredita l'handle e lo tiene aperto
                 self.processo = subprocess.Popen(

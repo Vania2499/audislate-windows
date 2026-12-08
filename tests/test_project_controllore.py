@@ -418,3 +418,37 @@ def test_comando_lavoratore_in_sviluppo_e_nel_pacchetto(monkeypatch):
     assert comando_lavoratore() == [sys.executable, "-m", "project.lavoratore"]
     monkeypatch.setattr(sys, "frozen", True, raising=False)
     assert comando_lavoratore() == [sys.executable, "--lavoratore"]
+
+
+def test_la_lingua_dell_app_arriva_al_processo_e_agli_errori_nel_database(banco, monkeypatch):
+    import messaggi
+    monkeypatch.setattr(messaggi, "lingua_attiva", "en")
+    with Progetto.apri(banco.cartella) as p:
+        con_segreto = next(s.indice for s in p.spezzoni(1) if SEGRETO in s.testo)
+    c = banco.crea(AUDISLATE_PROVA_FALLISCI_SU=str(con_segreto))
+    c.avvia([1, 2])
+    assert c.attendi(60) and c.processo.returncode == 0
+    r = c.controlla()
+    assert r.stato == "errore" and r.errore.startswith("Chapter 1:") and "piece" in r.errore   # scritto dal processo, in inglese
+    assert "RISERVATA" not in r.errore
+
+
+def test_senza_lingua_indicata_il_processo_usa_l_italiano(banco):
+    with Progetto.apri(banco.cartella) as p:
+        con_segreto = next(s.indice for s in p.spezzoni(1) if SEGRETO in s.testo)
+    c = banco.crea(AUDISLATE_LINGUA="xx", AUDISLATE_PROVA_FALLISCI_SU=str(con_segreto))
+    c.avvia([1])
+    assert c.attendi(60) and c.processo.returncode == 0
+    r = c.controlla()
+    assert r.stato == "errore" and r.errore.startswith("Capitolo 1:") and "spezzone" in r.errore
+    assert "Lingua dei messaggi non indicata o sconosciuta" in registro(banco)
+
+
+def test_il_processo_che_non_parte_segna_l_errore_in_inglese(banco, monkeypatch):
+    import messaggi
+    monkeypatch.setattr(messaggi, "lingua_attiva", "en")
+    c = banco.crea(fabbrica="modulo_che_non_esiste:crea")
+    c.avvia([1])
+    assert c.attendi(60)
+    r = c.controlla()
+    assert r.stato == "errore" and "did not start" in r.errore and "ModuleNotFoundError" in r.errore

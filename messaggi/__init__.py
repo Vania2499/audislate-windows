@@ -10,9 +10,13 @@ errore: mai testo del libro (lo controlla tests/test_messaggi.py solo nei segnap
 from __future__ import annotations
 
 import importlib
+import os
+from typing import Mapping
 
 BASE = "it"
 LINGUE = ("it", "en", "es", "fr", "de")
+
+VARIABILE_LINGUA = "AUDISLATE_LINGUA"  # con cui l'app dice la sua lingua al processo di conversione
 
 lingua_attiva = BASE
 _cataloghi: dict[str, dict[str, str]] = {}
@@ -31,6 +35,16 @@ def imposta_lingua(codice: str) -> None:
     global lingua_attiva
     catalogo(codice)  # alza ValueError se la lingua non c'è
     lingua_attiva = codice
+
+
+def lingua_da_ambiente(ambiente: Mapping[str, str] | None = None) -> bool:
+    """Imposta la lingua dalla variabile d'ambiente del processo di conversione. Se manca o non è una lingua nostra
+    resta l'italiano e restituisce False (il processo lo scrive nel suo registro: mai un errore, la conversione parte)."""
+    codice = (os.environ if ambiente is None else ambiente).get(VARIABILE_LINGUA, "")
+    if codice not in LINGUE:
+        return False
+    imposta_lingua(codice)
+    return True
 
 
 def t(chiave: str, /, **parametri) -> str:

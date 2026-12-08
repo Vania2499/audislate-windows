@@ -163,3 +163,12 @@ def test_durate_stima_e_chiave_seguono_la_lingua():
         _pulisci("  ")
     messaggi.imposta_lingua("fr")
     assert formatta_durata(30) == "moins d'une minute"
+
+
+def test_la_lingua_arriva_al_processo_lavoratore(monkeypatch):
+    messaggi.imposta_lingua("it")
+    assert messaggi.lingua_da_ambiente({}) is False and messaggi.lingua_attiva == "it"
+    assert messaggi.lingua_da_ambiente({messaggi.VARIABILE_LINGUA: "xx"}) is False and messaggi.lingua_attiva == "it"
+    assert messaggi.lingua_da_ambiente({messaggi.VARIABILE_LINGUA: "fr"}) is True and messaggi.lingua_attiva == "fr"
+    monkeypatch.setenv(messaggi.VARIABILE_LINGUA, "de")
+    assert messaggi.lingua_da_ambiente() is True and messaggi.lingua_attiva == "de"
