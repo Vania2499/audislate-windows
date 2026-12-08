@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 
+from messaggi import t
 from percorsi import radice_dati
 
 from .errori import ErroreProgetto
@@ -49,7 +50,7 @@ def mese_corrente(oggi: date | None = None) -> str:
 def famiglia_da_voce(nome_voce: str) -> str:
     """Famiglia della quota dal nome della voce (es. «it-IT-Neural2-A»). Voce non riconosciuta: errore."""
     if not isinstance(nome_voce, str) or not nome_voce.strip():
-        raise ErroreQuota("Manca il nome della voce Google: non so a quale quota contare i caratteri.")
+        raise ErroreQuota(t("quo_manca_voce"))
     n = nome_voce.lower()
     if "chirp" in n:
         return CHIRP
@@ -59,7 +60,7 @@ def famiglia_da_voce(nome_voce: str) -> str:
         return STANDARD
     if any(s in n for s in ("neural", "wavenet", "journey", "polyglot")):
         return NEURAL
-    raise ErroreQuota("Non riconosco la famiglia di questa voce Google: non posso contare i caratteri nella quota.")
+    raise ErroreQuota(t("quo_famiglia_sconosciuta"))
 
 
 @dataclass(frozen=True)
@@ -87,7 +88,7 @@ class UsoMese:
 
 def _controlla_famiglia(famiglia: str) -> None:
     if famiglia not in FAMIGLIE:
-        raise ErroreQuota("Famiglia di voci non valida.")
+        raise ErroreQuota(t("quo_famiglia_non_valida"))
 
 
 def _leggi_tutto(percorso: Path) -> dict:
@@ -107,8 +108,7 @@ def _leggi_tutto(percorso: Path) -> dict:
                     raise ValueError
         return mesi
     except (OSError, ValueError, KeyError, TypeError) as e:
-        raise ErroreQuota("Il file delle quote Google non è leggibile: non lo cancello e non conto altri caratteri. "
-                          "Controllalo o eliminalo tu per ripartire da zero.") from e
+        raise ErroreQuota(t("quo_file_illeggibile")) from e
 
 
 def _scrivi_tutto(mesi: dict, percorso: Path) -> None:
@@ -124,7 +124,7 @@ def _scrivi_tutto(mesi: dict, percorso: Path) -> None:
             Path(nome).unlink(missing_ok=True)
             raise
     except OSError as e:
-        raise ErroreQuota("Non riesco a salvare il conteggio delle quote Google.") from e
+        raise ErroreQuota(t("quo_salvataggio")) from e
 
 
 def leggi_uso(mese: str | None = None, percorso: str | Path | None = None) -> UsoMese:
@@ -140,7 +140,7 @@ def aggiungi_caratteri(famiglia: str, caratteri: int, mese: str | None = None,
     """Somma i caratteri inviati (da chiamare solo dopo una sintesi riuscita) e salva. Ritorna l'uso aggiornato."""
     _controlla_famiglia(famiglia)
     if isinstance(caratteri, bool) or not isinstance(caratteri, int) or caratteri < 0:
-        raise ErroreQuota("Il numero di caratteri da contare non è valido.")
+        raise ErroreQuota(t("quo_caratteri_non_validi"))
     percorso = Path(percorso) if percorso else percorso_quote()
     mese = mese or mese_corrente()
     mesi = _leggi_tutto(percorso)

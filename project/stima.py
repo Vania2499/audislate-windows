@@ -22,6 +22,8 @@ from engines.modelli import GOOGLE, KOKORO, PIPER, trova_voce
 
 from . import energia, quote
 from .db import Progetto, RigaCapitolo
+from messaggi import t
+
 from .errori import ImpostazioneProgettoNonValida
 
 FINESTRA = 20  # spezzoni recenti da cui si misura la velocità
@@ -103,7 +105,7 @@ def controlla_quota(caratteri: int, id_voce: str, uso: quote.UsoMese | None = No
     if isinstance(caratteri, bool) or not isinstance(caratteri, int) or caratteri < 0:
         raise ValueError("Il numero di caratteri non è valido.")
     if trova_voce(id_voce)[0].motore != GOOGLE:
-        raise quote.ErroreQuota("La quota riguarda solo le voci Google.")
+        raise quote.ErroreQuota(t("quo_solo_google"))
     famiglia = quote.famiglia_da_voce(id_voce)
     uso = uso or quote.leggi_uso()
     residuo = uso.residuo(famiglia)
@@ -119,7 +121,7 @@ def piano_prossimi(progetto: Progetto, n: int | None, *, alimentazione: str | No
 
 def scegli_prossimi(progetto: Progetto, n: int | None) -> list[int]:
     if n is not None and n < 1:
-        raise ImpostazioneProgettoNonValida("Il numero di capitoli da convertire deve essere almeno 1.")
+        raise ImpostazioneProgettoNonValida(t("sti_capitoli_minimo"))
     return progetto.prossimi(n if n is not None else 10 ** 9)
 
 
@@ -128,14 +130,15 @@ def formatta_durata(secondi: float) -> str:
     if secondi < 0 or math.isnan(secondi) or math.isinf(secondi):
         raise ValueError("La durata deve essere un numero non negativo.")
     if secondi < 60:
-        return "meno di un minuto"
+        return t("sti_meno_di_un_minuto")
     minuti = math.floor(secondi / 60 + 0.5)
     if minuti < 60:
-        return f"circa {minuti} minut{'o' if minuti == 1 else 'i'}"
+        return t("sti_minuto") if minuti == 1 else t("sti_minuti", n=minuti)
     minuti = 5 * math.floor(minuti / 5 + 0.5)  # da un'ora in su basta al cinque minuti
     ore, resto = divmod(minuti, 60)
-    testo_ore = f"{ore} ora" if ore == 1 else f"{ore} ore"
-    return f"circa {testo_ore}" + (f" e {resto} minuti" if resto else "")
+    if ore == 1:
+        return t("sti_ora_e_minuti", resto=resto) if resto else t("sti_ora")
+    return t("sti_ore_e_minuti", ore=ore, resto=resto) if resto else t("sti_ore", ore=ore)
 
 
 def formatta_stima(s: Stima) -> str:

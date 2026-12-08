@@ -38,7 +38,9 @@ from engines.scarico import cartella_modello
 from . import energia
 from .blocco import NOME_FILE, Blocco
 from .db import Progetto, RigaLibro
-from .errori import ErroreProgetto, StatoNonValido
+from messaggi import t
+
+from .errori import ErroreProgetto, StatoNonValido, nome_stato
 from .pulizia import pulisci_dopo_annullamento
 from .sintesi import FunzioneAvanzamento, sintetizza_capitolo_su_disco
 
@@ -137,8 +139,8 @@ class _Battito(threading.Thread):
 
 def _messaggio_errore(e: Exception, ordine: int) -> str:
     if isinstance(e, (ErroreMotore, ErroreProgetto)):
-        return f"Capitolo {ordine}: {e}"  # messaggi nostri, in italiano e senza testo del libro
-    return f"Capitolo {ordine}: errore imprevisto ({type(e).__name__})."
+        return t("lav_capitolo_errore", ordine=ordine, dettaglio=e)  # messaggi nostri, senza testo del libro
+    return t("lav_capitolo_imprevisto", ordine=ordine, tipo=type(e).__name__)
 
 
 def esegui_lavoro(progetto: Progetto, motore: TtsEngine, id_lavoro: int, comandi: Comandi, *,
@@ -150,7 +152,7 @@ def esegui_lavoro(progetto: Progetto, motore: TtsEngine, id_lavoro: int, comandi
                   orologio: Callable[[], float] = time.time) -> RisultatoLavoro:
     lavoro = progetto.lavoro(id_lavoro)
     if lavoro.stato != "in_attesa":
-        raise StatoNonValido(f"La conversione {id_lavoro} è «{lavoro.stato}»: si esegue solo se è in attesa.")
+        raise StatoNonValido(t("lav_stato_non_attesa", id=id_lavoro, stato=nome_stato(lavoro.stato)))
     sveglio = sveglio or energia.TieniSveglio()
     registra = registra or _scrivi
     ultimo = orologio()  # ora dell'ultimo controllo: con l'orologio di sistema, che conta anche lo standby
@@ -214,9 +216,9 @@ def esegui_lavoro(progetto: Progetto, motore: TtsEngine, id_lavoro: int, comandi
         if risultato is None:  # uscita imprevista: il lavoro non resta «in corso» per sempre
             try:
                 if isinstance(e, KeyboardInterrupt):
-                    progetto.aggiorna_lavoro(id_lavoro, "interrotto", errore="Interrotto dal sistema.")
+                    progetto.aggiorna_lavoro(id_lavoro, "interrotto", errore=t("lav_interrotto_sistema"))
                 else:
-                    progetto.aggiorna_lavoro(id_lavoro, "errore", errore=f"Errore imprevisto ({type(e).__name__}).")
+                    progetto.aggiorna_lavoro(id_lavoro, "errore", errore=t("lav_errore_imprevisto", tipo=type(e).__name__))
             except Exception:
                 pass
         raise
@@ -327,17 +329,15 @@ def _principale(argv: list[str] | None) -> int:
             try:
                 libro = progetto.libro()
                 motore = (_carica_fabbrica(a.fabbrica)(libro, a.modelli) if a.fabbrica else crea_motore(libro, a.modelli))
-                t = time.perf_counter()
+                inizio = time.perf_counter()
                 motore.carica()
-                _scrivi(f"Motore «{motore.MODELLO.nome}» caricato in {time.perf_counter() - t:.1f} s")
+                _scrivi(f"Motore «{motore.MODELLO.nome}» caricato in {time.perf_counter() - inizio:.1f} s")
             except ErroreMotore as e:  # modello mancante o non caricabile: messaggio nostro, in italiano
                 progetto.aggiorna_lavoro(a.id_lavoro, "errore", errore=str(e))
                 _scrivi(f"Errore: {e}")
                 return USCITA_OK
             except Exception as e:
-                progetto.aggiorna_lavoro(a.id_lavoro, "errore", errore=(
-                    f"Il processo di conversione non è partito (errore imprevisto: {type(e).__name__}). "
-                    "Vedi il registro del progetto."))
+                progetto.aggiorna_lavoro(a.id_lavoro, "errore", errore=t("lav_non_partito", tipo=type(e).__name__))
                 _scrivi(f"Errore imprevisto all'avvio: {_riassunto_eccezione(e)}")
                 return USCITA_IMPREVISTA
             try:

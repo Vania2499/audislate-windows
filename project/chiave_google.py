@@ -10,6 +10,8 @@ import keyring
 from keyring.backends import fail
 from keyring.errors import KeyringError
 
+from messaggi import t
+
 SERVIZIO = "Audislate"
 UTENTE = "google-tts"
 
@@ -20,15 +22,15 @@ class ErroreChiave(Exception):
 
 def _controlla_deposito() -> None:
     if isinstance(keyring.get_keyring(), fail.Keyring):
-        raise ErroreChiave("Il deposito delle credenziali di Windows non è disponibile: la chiave non può essere salvata.")
+        raise ErroreChiave(t("key_deposito_non_disponibile"))
 
 
 def _pulisci(chiave: str) -> str:
     chiave = (chiave or "").strip()
     if not chiave:
-        raise ErroreChiave("La chiave è vuota.")
+        raise ErroreChiave(t("key_vuota"))
     if any(c.isspace() for c in chiave):
-        raise ErroreChiave("La chiave non deve contenere spazi.")
+        raise ErroreChiave(t("key_con_spazi"))
     return chiave
 
 
@@ -38,7 +40,7 @@ def salva_chiave(chiave: str) -> None:
     try:
         keyring.set_password(SERVIZIO, UTENTE, chiave)
     except KeyringError as e:
-        raise ErroreChiave(f"Impossibile salvare la chiave nel deposito di Windows ({type(e).__name__}).") from None
+        raise ErroreChiave(t("key_salvataggio", tipo=type(e).__name__)) from None
 
 
 def leggi_chiave() -> str | None:
@@ -47,7 +49,7 @@ def leggi_chiave() -> str | None:
     try:
         return keyring.get_password(SERVIZIO, UTENTE)
     except KeyringError as e:
-        raise ErroreChiave(f"Impossibile leggere la chiave dal deposito di Windows ({type(e).__name__}).") from None
+        raise ErroreChiave(t("key_lettura", tipo=type(e).__name__)) from None
 
 
 def ha_chiave() -> bool:
@@ -62,4 +64,4 @@ def elimina_chiave() -> None:
     except keyring.errors.PasswordDeleteError:
         pass
     except KeyringError as e:
-        raise ErroreChiave(f"Impossibile eliminare la chiave dal deposito di Windows ({type(e).__name__}).") from None
+        raise ErroreChiave(t("key_eliminazione", tipo=type(e).__name__)) from None

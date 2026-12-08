@@ -148,3 +148,18 @@ def test_importazione_ed_esportazione_seguono_la_lingua(tmp_path):
     assert str(e.value) == "No hay nada que importar."
     messaggi.imposta_lingua("de")
     assert t("cmp_motivo_sparito") == "Die Datei ist nicht mehr da."
+
+
+def test_durate_stima_e_chiave_seguono_la_lingua():
+    from project.stima import formatta_durata
+    from project.chiave_google import ErroreChiave, _pulisci
+    from project.procedura import avviso_lingua
+    assert formatta_durata(70) == "circa 1 minuto" and formatta_durata(3600 * 2) == "circa 2 ore"
+    assert avviso_lingua("it") is None
+    messaggi.imposta_lingua("en")
+    assert formatta_durata(70) == "about 1 minute" and formatta_durata(3600 + 20 * 60) == "about 1 hour and 20 minutes"
+    assert "(German)" in avviso_lingua("de")
+    with pytest.raises(ErroreChiave, match="empty"):
+        _pulisci("  ")
+    messaggi.imposta_lingua("fr")
+    assert formatta_durata(30) == "moins d'une minute"

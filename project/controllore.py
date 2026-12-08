@@ -24,6 +24,8 @@ from pathlib import Path
 
 from . import blocco
 from .db import STATI_LAVORO_ATTIVI, Progetto, RigaLavoro
+from messaggi import t
+
 from .errori import LavoroGiaAttivo, NienteDaConvertire, StatoNonValido
 from .pulizia import pulisci_dopo_annullamento
 from .registro import registro as registro_app
@@ -55,7 +57,7 @@ def prepara_ripresa(cartella: str | Path, n: int | None = None) -> list[int]:
     cartella = Path(cartella)
     with Progetto.apri(cartella) as p:
         if not lavoratore_vivo(cartella):
-            p.interrompi_lavori_attivi("Il processo non c'era più (app chiusa o interrotta): il lavoro fatto è salvato.")
+            p.interrompi_lavori_attivi(t("ctl_processo_sparito"))
         return p.prossimi(n if n is not None else 10 ** 9)
 
 
@@ -77,7 +79,7 @@ class Conversione:
         with Progetto.apri(self.cartella) as p:
             if lavoratore_vivo(self.cartella):
                 raise LavoroGiaAttivo()
-            p.interrompi_lavori_attivi("Il processo non c'era più (app chiusa o interrotta): il lavoro fatto è salvato.")
+            p.interrompi_lavori_attivi(t("ctl_processo_sparito"))
             self.id_lavoro = p.nuovo_lavoro(list(capitoli))
         comando = [*comando_lavoratore(), str(self.cartella), str(self.id_lavoro)]
         if self._modelli:
@@ -92,7 +94,7 @@ class Conversione:
                     env=ambiente, creationflags=CREATE_NO_WINDOW if sys.platform == "win32" else 0)
         except OSError as e:
             with Progetto.apri(self.cartella) as p:
-                p.aggiorna_lavoro(self.id_lavoro, "errore", errore=f"Non riesco ad avviare il processo di conversione ({type(e).__name__}).")
+                p.aggiorna_lavoro(self.id_lavoro, "errore", errore=t("ctl_avvio_fallito", tipo=type(e).__name__))
             raise
         registro_app().info("Conversione avviata: lavoro %s, %d capitoli", self.id_lavoro, len(capitoli))
         return self.id_lavoro
@@ -130,7 +132,7 @@ class Conversione:
     def annulla(self, attesa_s: float = ATTESA_ANNULLA_S) -> None:
         """Annulla la conversione: comando, attesa, poi il processo si termina. Il capitolo in corso si azzera."""
         if self.id_lavoro is None:
-            raise StatoNonValido("Non c'è nessuna conversione da annullare.")
+            raise StatoNonValido(t("ctl_niente_da_annullare"))
         self._invia("annulla")
         if self.processo is not None:
             try:
@@ -174,7 +176,7 @@ class Conversione:
 
     def stato(self) -> RigaLavoro:
         if self.id_lavoro is None:
-            raise StatoNonValido("Non è stata avviata nessuna conversione.")
+            raise StatoNonValido(t("ctl_non_avviata"))
         with Progetto.apri(self.cartella) as p:
             return p.lavoro(self.id_lavoro)
 
@@ -187,8 +189,7 @@ class Conversione:
         registro_app().warning("Il processo di conversione è morto con il lavoro %s ancora attivo (codice %s)", riga.id, codice)
         with Progetto.apri(self.cartella) as p:
             if codice == 0:
-                p.aggiorna_lavoro(riga.id, "interrotto", errore="Il processo è terminato: il lavoro fatto è salvato.")
+                p.aggiorna_lavoro(riga.id, "interrotto", errore=t("ctl_terminato_salvato"))
             else:
-                p.aggiorna_lavoro(riga.id, "errore", errore=(
-                    f"Il processo di conversione si è chiuso (codice {codice}). Vedi il registro del progetto."))
+                p.aggiorna_lavoro(riga.id, "errore", errore=t("ctl_chiuso_codice", codice=codice))
             return p.lavoro(riga.id)

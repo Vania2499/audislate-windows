@@ -39,6 +39,8 @@ from engines.capitolo import AvanzamentoSintesi, a_int16
 from engines.errori import ErroreMotore, SintesiAnnullata, SintesiFallita
 
 from .db import Progetto, RigaSpezzone, percorso_capitolo, percorso_spezzone
+from messaggi import t
+
 from .errori import ImpostazioneProgettoNonValida, StatoNonValido
 
 FORMATO_IMPRONTA = 1
@@ -115,13 +117,12 @@ def pulisci_temporanei(progetto: Progetto, ordine: int) -> int:
 def _controlla_motore(progetto: Progetto, motore: TtsEngine) -> str:
     libro = progetto.libro()
     if motore.MODELLO.motore != libro.motore:
-        raise ImpostazioneProgettoNonValida(
-            f"Il progetto usa il motore «{libro.motore}», ma il motore dato è «{motore.MODELLO.motore}».")
+        raise ImpostazioneProgettoNonValida(t("syn_motore_diverso", libro=libro.motore, motore=motore.MODELLO.motore))
     voce = libro.configurazione.voce
     if voce not in {v.id for v in motore.voci()}:
-        raise ImpostazioneProgettoNonValida("La voce del progetto non appartiene al modello del motore dato.")
+        raise ImpostazioneProgettoNonValida(t("syn_voce_non_del_modello"))
     if not motore.caricato:
-        raise ErroreMotore("Il motore non è caricato: chiama carica() prima di convertire.")
+        raise ErroreMotore(t("syn_motore_non_caricato"))
     return voce
 
 
@@ -134,7 +135,7 @@ def sintetizza_capitolo_su_disco(progetto: Progetto, motore: TtsEngine, ordine: 
         return RisultatoCapitolo(ordine, progetto.percorso(cap.file), cap.durata_s or 0.0, cap.spezzoni_totali,
                                  cap.spezzoni_totali, 0, 0.0, saltato=True)
     if cap.stato == "escluso":
-        raise StatoNonValido(f"Il capitolo {ordine} è escluso ({cap.motivo}): non si converte.")
+        raise StatoNonValido(t("syn_capitolo_escluso", ordine=ordine, motivo=cap.motivo))
     voce = _controlla_motore(progetto, motore)
     disattive = frozenset(progetto.libro().configurazione.disattive_adattamento)
     nome_motore = motore.MODELLO.motore
@@ -157,9 +158,9 @@ def sintetizza_capitolo_su_disco(progetto: Progetto, motore: TtsEngine, ordine: 
             else:
                 if s.file or s.impronta:
                     progetto.invalida_spezzone(ordine, s.indice)
-                t = time.perf_counter()
+                inizio = time.perf_counter()
                 audio = motore.sintetizza(adattato, voce, s.indice + 1, totale)
-                secondi = time.perf_counter() - t
+                secondi = time.perf_counter() - inizio
                 lavoro_s += secondi
                 rel = percorso_spezzone(ordine, s.indice)
                 _scrivi_wav(progetto.percorso(rel), audio.campioni, audio.frequenza)
@@ -176,7 +177,7 @@ def sintetizza_capitolo_su_disco(progetto: Progetto, motore: TtsEngine, ordine: 
         _registra_errore(progetto, ordine, str(e))
         raise
     except Exception as e:  # disco pieno, file bloccato, motore non pronto...: si registra il tipo, mai il testo
-        _registra_errore(progetto, ordine, f"Errore imprevisto durante la conversione ({type(e).__name__}).")
+        _registra_errore(progetto, ordine, t("syn_errore_imprevisto", tipo=type(e).__name__))
         raise
     progetto.completa_capitolo(ordine, percorso_capitolo(ordine), durata)
     progetto.libera_spezzoni(ordine)
@@ -211,13 +212,13 @@ def _assembla(progetto: Progetto, ordine: int) -> tuple[Path, float]:
             w.setframerate(24000)  # provvisoria: si imposta con la frequenza vera al primo spezzone
             for s in progetto.spezzoni(ordine):
                 if not s.file:
-                    raise StatoNonValido(f"Lo spezzone {s.indice} del capitolo {ordine} non ha audio.")
+                    raise StatoNonValido(t("syn_spezzone_senza_audio", indice=s.indice, ordine=ordine))
                 with wave.open(str(progetto.percorso(s.file)), "rb") as r:
                     if frequenza is None:
                         frequenza = r.getframerate()
                         w.setframerate(frequenza)
                     elif r.getframerate() != frequenza:
-                        raise StatoNonValido(f"Gli spezzoni del capitolo {ordine} hanno frequenze diverse: non si uniscono.")
+                        raise StatoNonValido(t("syn_frequenze_diverse", ordine=ordine))
                     dati = r.readframes(r.getnframes())
                 w.writeframes(dati)
                 frame += len(dati) // 2

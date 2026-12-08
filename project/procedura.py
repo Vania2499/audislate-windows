@@ -24,13 +24,19 @@ from .azioni import (EsitoCompressione, LibroImportato, attiva_capitoli_azione, 
 from .chiave_google import ErroreChiave
 from .controllore import Conversione
 from .db import Configurazione, Progetto, RigaCapitolo
+from messaggi import t
+
 from .errori import ErroreProgetto
 from .stima import EsitoQuota, controlla_quota
 
 
-_SPERIMENTALE = "Lingua sperimentale: la preparazione del testo ({lingua}) non è stata controllata da un madrelingua e la voce non è stata ascoltata a lungo."
-AVVISI_LINGUA = {"fr": _SPERIMENTALE.format(lingua="francese"), "es": _SPERIMENTALE.format(lingua="spagnolo"),
-                 "de": _SPERIMENTALE.format(lingua="tedesco")}
+_NOMI_LINGUA = {"fr": "pro_lingua_fr", "es": "pro_lingua_es", "de": "pro_lingua_de"}  # lingue con l'avviso «sperimentale»
+
+
+def avviso_lingua(codice: str) -> str | None:
+    """L'avviso «lingua sperimentale» per la lingua `codice`, nella lingua attiva; None se non serve."""
+    chiave = _NOMI_LINGUA.get(codice)
+    return t("pro_sperimentale", lingua=t(chiave)) if chiave else None
 
 
 @dataclass(frozen=True)
@@ -72,27 +78,27 @@ class Procedura:
         modello, _ = trova_voce(id_voce)
         if modello.motore == GOOGLE:
             if not self.chiave_google_salvata():
-                raise ErroreProgetto("Manca la chiave Google: salvala da Impostazioni prima di continuare.")
+                raise ErroreProgetto(t("pro_chiave_manca"))
         elif not modello_presente(modello, self._modelli):
-            raise ErroreProgetto("Il modello di questa voce non è ancora scaricato: scaricalo prima di continuare.")
+            raise ErroreProgetto(t("pro_modello_non_scaricato"))
         self.voce = id_voce
 
     @staticmethod
     def avviso_lingua(id_voce: str) -> str | None:
         """Avviso in italiano per le lingue sperimentali (fr, es, de: nessun madrelingua, nessun ascolto umano); None per
         italiano e inglese."""
-        return AVVISI_LINGUA.get(lingua_della_voce(id_voce))
+        return avviso_lingua(lingua_della_voce(id_voce))
 
     # 2. Documento
     def apri_documento(self, percorso: str | Path) -> LibroImportato:
         """Crea il progetto dal documento con la voce scelta. Controlla FFmpeg subito (la compressione è automatica):
         se manca solleva `FfmpegMancante` (già in italiano) prima di fare qualsiasi cosa."""
         if self.voce is None:
-            raise ErroreProgetto("Scegli prima la voce.")
+            raise ErroreProgetto(t("pro_scegli_voce"))
         self._cerca_ffmpeg()
         esito = crea_libri_da_testo([percorso], radice=self._radice, configurazione=Configurazione(self.voce))
         if esito.annullato or not esito.importati:
-            raise ErroreProgetto(esito.falliti[0].messaggio if esito.falliti else "Non ho potuto leggere il documento.")
+            raise ErroreProgetto(esito.falliti[0].messaggio if esito.falliti else t("pro_documento_non_letto"))
         libro = esito.importati[0]
         self.cartella = libro.cartella
         return libro
@@ -100,7 +106,7 @@ class Procedura:
     # 3. Testo e capitoli
     def capitoli(self) -> list[RigaCapitolo]:
         if self.cartella is None:
-            raise ErroreProgetto("Scegli prima il documento.")
+            raise ErroreProgetto(t("pro_scegli_documento"))
         with Progetto.apri(self.cartella) as p:
             return p.capitoli()
 
@@ -110,7 +116,7 @@ class Procedura:
         if self.voce is None or trova_voce(self.voce)[0].motore != GOOGLE:
             return None
         if self.cartella is None:
-            raise ErroreProgetto("Scegli prima il documento.")
+            raise ErroreProgetto(t("pro_scegli_documento"))
         with Progetto.apri(self.cartella) as p:
             caratteri = p.da_fare(list(ordini))[2]
         caratteri += caratteri_titoli_esclusi(self.cartella, ordini)  # titoli dei capitoli senza testo
@@ -119,9 +125,9 @@ class Procedura:
     # 4. Conversione, poi compressione automatica
     def avvia(self, ordini: list[int]) -> Conversione:
         if self.cartella is None:
-            raise ErroreProgetto("Scegli prima il documento.")
+            raise ErroreProgetto(t("pro_scegli_documento"))
         if not ordini:
-            raise ErroreProgetto("Scegli almeno un capitolo da convertire.")
+            raise ErroreProgetto(t("pro_scegli_capitolo"))
         attiva_capitoli_azione(self.cartella, ordini)  # i capitoli senza testo scelti leggono il titolo
         self.conversione = self._fabbrica(self.cartella, modelli=self._modelli)
         self.conversione.avvia(list(ordini))
@@ -145,5 +151,5 @@ class Procedura:
         except (ErroreProgetto, ErroreAudio) as e:
             return EsitoProcedura(stato, None, str(e))
         except OSError:
-            return EsitoProcedura(stato, None, "Non riesco a scrivere i file compressi (disco pieno o file non accessibile).")
+            return EsitoProcedura(stato, None, t("pro_disco_pieno_compressi"))
         return EsitoProcedura(stato, esito)

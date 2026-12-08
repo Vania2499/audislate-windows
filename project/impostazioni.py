@@ -22,6 +22,8 @@ from ui.lingue import lingua_di_sistema, lingue_disponibili  # solo elenco, senz
 
 from .compressione import OpzioniCompressione
 from .db import Configurazione
+from messaggi import t
+
 from .errori import ImpostazioneProgettoNonValida
 
 NOME_FILE = "impostazioni.json"
@@ -54,14 +56,14 @@ class Impostazioni:
         except ImpostazioneNonValida as e:
             raise ImpostazioneProgettoNonValida(str(e)) from e
         if self.formato not in FORMATI:
-            raise ImpostazioneProgettoNonValida(f"Formato audio non valido: scegli tra {', '.join(FORMATI)}.")
+            raise ImpostazioneProgettoNonValida(t("set_formato_audio", elenco=", ".join(FORMATI)))
         if not isinstance(self.normalizza, bool):
-            raise ImpostazioneProgettoNonValida("La normalizzazione deve essere accesa o spenta.")
+            raise ImpostazioneProgettoNonValida(t("set_normalizzazione_booleana"))
         if not isinstance(self.lingua, str) or (self.lingua and self.lingua not in lingue_disponibili()):
-            raise ImpostazioneProgettoNonValida("Lingua dell'interfaccia non disponibile.")
-        for nome, valore in (("dei progetti", self.cartella_progetti), ("dei modelli", self.cartella_modelli)):
+            raise ImpostazioneProgettoNonValida(t("set_lingua_non_disponibile"))
+        for chiave, valore in (("set_cartella_progetti", self.cartella_progetti), ("set_cartella_modelli", self.cartella_modelli)):
             if not isinstance(valore, str) or (valore and not Path(valore).is_absolute()):
-                raise ImpostazioneProgettoNonValida(f"La cartella {nome} deve essere un percorso completo.")
+                raise ImpostazioneProgettoNonValida(t(chiave))
 
     def configurazione_nuovo_libro(self) -> Configurazione:
         """Configurazione per un libro nuovo: voce scelta, 4 thread, solo CPU."""
@@ -95,7 +97,7 @@ def leggi(percorso: str | Path | None = None) -> EsitoLettura:
         if not isinstance(dati, dict):
             raise ValueError
     except (OSError, ValueError):
-        return EsitoLettura(Impostazioni(), ("Il file delle impostazioni non è leggibile: uso i valori predefiniti.",))
+        return EsitoLettura(Impostazioni(), (t("set_file_illeggibile"),))
     valori: dict = {}
     avvisi: list[str] = []
     for campo in fields(Impostazioni):
@@ -104,7 +106,7 @@ def leggi(percorso: str | Path | None = None) -> EsitoLettura:
         try:
             Impostazioni(**{campo.name: dati[campo.name]})
         except ImpostazioneProgettoNonValida:
-            avvisi.append(f"Impostazione «{campo.name}» non valida: uso il valore predefinito.")
+            avvisi.append(t("set_valore_non_valido", nome=campo.name))
         else:
             valori[campo.name] = dati[campo.name]
     return EsitoLettura(Impostazioni(**valori), tuple(avvisi))
@@ -124,4 +126,4 @@ def salva(impostazioni: Impostazioni, percorso: str | Path | None = None) -> Non
             Path(nome).unlink(missing_ok=True)
             raise
     except OSError as e:
-        raise ImpostazioneProgettoNonValida("Non riesco a salvare le impostazioni.") from e
+        raise ImpostazioneProgettoNonValida(t("set_salvataggio")) from e
