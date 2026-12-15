@@ -47,3 +47,6 @@ dist/
 portable.txt
 dati/
 !textprep/lingue/dati/
+
+# Screenshot del widget Android (prove a mano)
+tests/widget/
