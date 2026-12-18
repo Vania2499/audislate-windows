@@ -21,6 +21,7 @@ from project.condivisione import nome_zip
 from project.errori import ErroreProgetto
 
 from . import tema, testi
+from .copertina import pixmap_copertina
 from .icona import icona_pulsante
 from .testo_capitolo import apri_testo_capitolo
 
@@ -259,7 +260,7 @@ class PaginaDettaglio(QWidget):
         self.riepilogo.setText(testi.capitoli_testo(len(d.capitoli)) if d.solo_audio else
                                testi.DETTAGLIO_RIEPILOGO.format(capitoli=testi.capitoli_testo(len(d.capitoli)),
                                                                completati=d.completati))
-        pm = QPixmap(str(d.copertina)) if d.copertina else QPixmap()
+        pm = pixmap_copertina(d.copertina, d.titolo, d.autore)
         if pm.isNull():
             self.copertina.clear()
         else:

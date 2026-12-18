@@ -35,6 +35,7 @@ from audio.m4b import CapitoloM4b, TagLibro, crea_m4b
 from audio.normalizzazione import EsitoNormalizzazione, Normalizzazione
 from audio.tag import Tag
 
+from .copertina_predefinita import file_predefinito
 from .db import Obsoleto, Progetto
 from messaggi import t
 
@@ -169,10 +170,14 @@ def _impronta_m4b(progetto: Progetto, bitrate: int, normalizza: Normalizzazione 
 
 def prepara_copertina(progetto: Progetto, ffmpeg: Ffmpeg) -> Path | None:
     """Riduce la copertina originale a un JPEG quadrato di al massimo 800 px (immagine intera su fondo nero), UNA volta per
-    libro (`copertina_800.jpg`; si riusa se è più recente dell'originale, valida e quadrata). Senza copertina, o con una che non si riesce a ridurre: None."""
+    libro (`copertina_800.jpg`; si riusa se è più recente dell'originale, valida e quadrata). Senza copertina: la copertina predefinita
+    Audislate con titolo e autore (`project.copertina_predefinita`; i libri importati «solo audio» no: si riesportano com'erano).
+    Con una copertina che non si riesce a ridurre, o se la predefinita non si può disegnare: None."""
     originale = progetto.copertina()
     if originale is None:
-        return None
+        if progetto.libro().origine == "importato":
+            return None
+        return file_predefinito(progetto)
     if originale.name == FILE_COPERTINA_UTENTE:  # priorità alla scelta dell'utente: già un JPEG ridotto
         try:
             return originale if valida_copertina(originale.read_bytes()).tipo == "jpeg" else None

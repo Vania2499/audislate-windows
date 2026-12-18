@@ -16,6 +16,7 @@ from messaggi import t
 import project.condivisione as modulo
 from android_importer import importa_come_android
 from extractors.modelli import Book, Chapter
+from audio.copertina import valida_copertina
 from project import (CompressioneObsoleta, Configurazione, EsportazioneAnnullata, EsportazioneIncompleta, EsportazioneNonValida,
                      ImpostazioneProgettoNonValida, Progetto, esporta_cartella, esporta_m4b, esporta_zip, nome_zip,
                      percorso_capitolo, percorso_spezzone, leggi_testo_capitolo)
@@ -110,7 +111,7 @@ def test_zip_ha_tutte_le_voci_alla_radice_con_i_nomi_di_android(progetto, tmp_pa
     nomi = [v.filename for v in z.infolist()]
     assert nomi[:2] == ["info.txt", "metadata.json"]  # come l'Android: prima info e metadata
     assert sorted(nomi[2:]) == ["01_Il_vecchio.m4a", "01_Il_vecchio.txt", "02_Perch____cos_.m4a", "02_Perch____cos_.txt",
-                                "03_La_fine.m4a", "03_La_fine.txt"]
+                                "03_La_fine.m4a", "03_La_fine.txt", "cover.jpg"]  # senza copertina: la predefinita
     assert all("/" not in n and "\\" not in n and n.isascii() for n in nomi) and not any(v.is_dir() for v in z.infolist())
     assert {v.compress_type for v in z.infolist()} == {zipfile.ZIP_DEFLATED} and z.testzip() is None
     assert e.capitoli == 3 and e.saltati == [] and e.avvisi == [] and e.byte == e.percorso.stat().st_size
@@ -190,7 +191,7 @@ def test_la_copia_dell_importatore_android_legge_lo_zip_del_pc(progetto, tmp_pat
     assert (m.titolo, m.autore, m.lingua, m.id) == (f"Libro {SEGRETO}", "Autrice", "it", progetto.libro().id_condivisione)
     assert [c.titolo for c in m.capitoli] == ["Il vecchio", "Perché è così", "La fine"]
     assert [c.durata_ms for c in m.capitoli] == [125400, 61000, 3725000]  # dichiarate: l'Android non deve leggerle dal file
-    assert all(c.testo and c.caratteri > 0 for c in m.capitoli) and m.copertina is None
+    assert all(c.testo and c.caratteri > 0 for c in m.capitoli) and m.copertina == "cover.jpg"  # la predefinita
 
 
 def test_senza_metadata_json_l_importatore_android_ripiega_sui_nomi_dei_file(progetto, tmp_path):
@@ -411,9 +412,13 @@ def test_senza_ridotta_si_usa_l_originale_con_il_nome_del_suo_tipo(tmp_path):
     p.chiudi(); q.chiudi()
 
 
-def test_senza_copertina_nessuna_voce_cover(progetto, tmp_path):
-    z = esporta_zip(progetto, tmp_path / "out.zip").percorso
-    assert not [n for n in leggi_zip(z) if n.startswith("cover")] and importa_come_android(z).copertina is None
+def test_senza_copertina_lo_zip_ha_la_predefinita_quadrata(progetto, tmp_path):
+    z = leggi_zip(esporta_zip(progetto, tmp_path / "out.zip").percorso)
+    assert [n for n in z if n.startswith("cover")] == ["cover.jpg"]
+    info = valida_copertina(z["cover.jpg"])
+    assert info.tipo == "jpeg" and info.larghezza == info.altezza == 800
+    assert importa_come_android(tmp_path / "out.zip").copertina == "cover.jpg"
+    assert progetto.copertina() is None  # non diventa la copertina «scelta» del libro
 
 
 def test_copertina_illeggibile_si_dice_e_l_esportazione_va_avanti(tmp_path):

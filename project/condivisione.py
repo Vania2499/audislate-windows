@@ -40,6 +40,7 @@ from audio.errori import CopertinaNonValida
 from audio.tag import pulisci
 
 from .compressione import FILE_COPERTINA_RIDOTTA, nome_sicuro
+from .copertina_predefinita import file_predefinito
 from .db import Obsoleto, Progetto, RigaCapitolo, RigaCompresso
 from messaggi import t
 
@@ -154,13 +155,18 @@ def _voci(progetto: Progetto, formato: str, solo_pronti: bool, avvisi: list[str]
 
 
 def _copertina(progetto: Progetto, avvisi: list[str]) -> tuple[str, Path] | None:
-    """(nome nello zip, file): la copertina ridotta se c'è (sempre JPEG), altrimenti l'originale con il nome giusto per il suo tipo
+    """(nome nello zip, file): la copertina ridotta se c'è (sempre JPEG), altrimenti l'originale (o, senza, la predefinita) con il nome giusto per il suo tipo
     (l'importatore Android cerca cover.jpg, cover.png e cover.jpeg)."""
     ridotta = progetto.cartella / FILE_COPERTINA_RIDOTTA
     candidati = [ridotta] if ridotta.is_file() else []
     originale = progetto.copertina()
     if originale is not None:
         candidati.append(originale)
+    elif progetto.libro().origine != "importato":
+        # Libro senza copertina: la predefinita Audislate, come nei file compressi (gli importati si riesportano com'erano).
+        predefinita = file_predefinito(progetto)
+        if predefinita is not None:
+            candidati.append(predefinita)
     for f in candidati:
         try:
             tipo = valida_copertina(f.read_bytes()).tipo

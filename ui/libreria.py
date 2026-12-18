@@ -17,6 +17,7 @@ from project.azioni import EsitoImportazione, e_testo, elimina_libro, importa_pe
 from project.errori import ErroreProgetto
 
 from . import testi, tema
+from .copertina import pixmap_copertina
 from .icona import icona_pulsante
 
 COPERTINA = QSize(132, 198)
@@ -56,8 +57,8 @@ def leggi_libreria(radice: str | Path | None = None) -> tuple[list[SchedaLibro],
     return schede, illeggibili
 
 
-def _icona(copertina: Path | None) -> QIcon:
-    pm = QPixmap(str(copertina)) if copertina else QPixmap()
+def _icona(copertina: Path | None, titolo: str = "", autore: str = "") -> QIcon:
+    pm = pixmap_copertina(copertina, titolo, autore)
     if pm.isNull():
         vuoto = QPixmap(COPERTINA)
         vuoto.fill(Qt.GlobalColor.transparent)
@@ -215,7 +216,7 @@ class PaginaLibreria(QWidget):
             if s.solo_audio:
                 riga = f"{riga} · {testi.LIBRERIA_SOLO_AUDIO}"
             testo = f"{s.titolo}\n{s.autore}\n{riga}" if s.autore else f"{s.titolo}\n{riga}"
-            voce = QListWidgetItem(_icona(s.copertina), testo)
+            voce = QListWidgetItem(_icona(s.copertina, s.titolo, s.autore), testo)
             voce.setData(RUOLO_CARTELLA, str(s.cartella))
             voce.setData(RUOLO_TITOLO, s.titolo)
             voce.setData(RUOLO_AUTORE, s.autore)

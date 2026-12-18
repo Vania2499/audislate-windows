@@ -13,6 +13,7 @@ import project.compressione as modulo
 from audio import (CodificaAnnullata, CodificaFallita, FfmpegMancante, FfmpegNonAdatto, FfmpegNonParte, Normalizzazione,
                    trova_ffmpeg)
 from extractors.modelli import Book, Chapter
+from audio.copertina import valida_copertina
 from project import (CompressioneObsoleta, Configurazione, LibroIncompleto, OpzioniCompressione, OpzioniM4b, Progetto,
                      StatoNonValido, comprimi_capitolo, comprimi_libro, crea_m4b_libro, da_rifare, percorso_capitolo,
                      percorso_spezzone, prepara_copertina)
@@ -301,8 +302,12 @@ def test_audio_non_misurabile_si_comprime_com_e_e_lo_dice(ff, progetto):
 
 # ---------- copertina ----------
 
-def test_senza_copertina_prepara_copertina_da_none(ff, progetto):
-    assert prepara_copertina(progetto, ff) is None
+def test_senza_copertina_prepara_copertina_la_predefinita(ff, progetto):
+    f = prepara_copertina(progetto, ff)
+    info = valida_copertina(f.read_bytes())
+    assert f.name.startswith("copertina_predefinita_") and info.tipo == "jpeg" and info.larghezza == info.altezza == 800
+    assert progetto.copertina() is None  # non diventa la copertina «scelta» del libro (il pulsante «Scegli copertina» resta)
+    assert prepara_copertina(progetto, ff) == f  # una volta sola
 
 
 def test_copertina_ridotta_una_volta_e_incorporata(ff, tmp_path, monkeypatch):
