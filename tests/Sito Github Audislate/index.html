@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="it" data-ui="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Audislate — Testi e documenti in audio, anche offline</title>
+  <meta name="description" content="Audislate converte EPUB, DOCX, PDF, TXT e MD in audio compresso per capitolo, con voci offline o cloud. App gratuita e open source per Windows e Android. / Audislate turns texts and documents into audio, offline or in the cloud. Free and open source.">
+  <meta name="theme-color" content="#0a0a0c">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Audislate">
+  <meta property="og:description" content="Testi e documenti in audio, anche offline. App gratuita e open source per Windows e Android.">
+  <meta property="og:image" content="logo.png">
+  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="stylesheet" href="style.css">
+  <noscript><style>html[data-ui] [lang="it"], html[data-ui] [lang="en"] { display: revert !important; }</style></noscript>
+  <script>
+    // Lingua: scelta salvata, altrimenti lingua del browser (italiano o inglese)
+    (function () {
+      var l = null;
+      try { l = localStorage.getItem("audislate-lang"); } catch (e) {}
+      if (l !== "it" && l !== "en") { l = (navigator.language || "it").slice(0, 2) === "it" ? "it" : "en"; }
+      document.documentElement.setAttribute("data-ui", l);
+      document.documentElement.lang = l;
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip" href="#contenuto"><span lang="it">Vai al contenuto</span><span lang="en">Skip to content</span></a>
+
+  <div class="topbar">
+    <div class="container">
+      <a class="brand" href="#"><img src="logo.png" alt="" width="28" height="28">Audislate</a>
+      <nav aria-label="Principale / Main">
+        <a href="#app"><span lang="it">App</span><span lang="en">Apps</span></a>
+        <a href="#privacy">Privacy</a>
+        <a href="#licenze"><span lang="it">Licenze</span><span lang="en">Licenses</span></a>
+        <a href="#supporto"><span lang="it">Supporto</span><span lang="en">Support</span></a>
+      </nav>
+      <div class="lang" role="group" aria-label="Lingua / Language">
+        <button type="button" data-set="it" aria-pressed="true">IT</button>
+        <button type="button" data-set="en" aria-pressed="false">EN</button>
+      </div>
+    </div>
+  </div>
+
+  <header class="hero">
+    <div class="container">
+      <h1>Audislate</h1>
+      <img class="hero-logo" src="logo.png" alt="Logo Audislate" width="220" height="220">
+      <div class="badge"><span lang="it">Gratuita · Open source · Windows e Android</span><span lang="en">Free · Open source · Windows and Android</span></div>
+      <p class="subtitle" lang="it">
+        Trasforma testi e documenti (EPUB, DOCX, PDF, TXT, MD) in audio compresso, un file per capitolo.
+        Il testo viene preparato per una buona lettura in italiano; le voci funzionano anche offline.
+      </p>
+      <p class="subtitle" lang="en">
+        Turn texts and documents (EPUB, DOCX, PDF, TXT, MD) into compressed audio, one file per chapter.
+        Text is prepared for natural reading, and voices work offline too.
+      </p>
+      <div class="cta-group">
+        <a class="btn btn-primary" href="https://github.com/Vania2499/audislate-windows/releases/tag/v0.1.0" target="_blank" rel="noopener noreferrer">
+          <span lang="it">⬇ Scarica per Windows</span><span lang="en">⬇ Download for Windows</span>
+        </a>
+        <a class="btn btn-ghost" href="#app"><span lang="it">Scopri le app</span><span lang="en">Explore the apps</span></a>
+      </div>
+      <p class="note" lang="it">Le versioni per Windows sono pubblicate nella sezione «Releases» di GitHub.</p>
+      <p class="note" lang="en">Windows builds are published in the GitHub “Releases” section.</p>
+    </div>
+  </header>
+
+  <main id="contenuto" class="container" tabindex="-1">
+
+    <section id="app" aria-labelledby="t-app">
+      <h2 id="t-app"><span lang="it">Due app, un solo progetto</span><span lang="en">Two apps, one project</span></h2>
+      <div class="grid">
+        <article class="card">
+          <span class="tag">Windows</span>
+          <h3>Audislate per Windows</h3>
+          <p lang="it">Conversione veloce sul computer, anche per testi molto lunghi. Motori Kokoro (qualità) e Piper (veloce) che girano sul PC, voci Google Cloud opzionali con chiave propria, compressione AAC o Opus, M4B opzionale, importazione ed esportazione in zip compatibile con l'app Android.</p>
+          <p lang="en">Fast conversion on your computer, even for very long texts. Kokoro (quality) and Piper (fast) engines run on your PC, optional Google Cloud voices with your own key, AAC or Opus compression, optional M4B, and zip import/export compatible with the Android app.</p>
+          <a class="btn btn-primary" href="https://github.com/Vania2499/audislate-windows/releases/tag/v0.1.0" target="_blank" rel="noopener noreferrer"><span lang="it">Pagina dei download</span><span lang="en">Downloads page</span></a>
+        </article>
+        <article class="card">
+          <span class="tag">Android</span>
+          <h3>Audislate per Android</h3>
+          <p lang="it">Converte e riproduce sul telefono, con libreria, player, widget, auricolari e Android Auto. Importa gli audio prodotti con la versione Windows.</p>
+          <p lang="en">Converts and plays on your phone, with library, player, widgets, headset controls and Android Auto. Imports audio produced by the Windows version.</p>
+          <p class="note"><span lang="it">Disponibile prossimamente.</span><span lang="en">Coming soon.</span></p>
+        </article>
+      </div>
+
+      <h3 lang="it">Cosa fa</h3>
+      <h3 lang="en">What it does</h3>
+      <ul lang="it">
+        <li>Legge EPUB (con capitoli), DOCX, PDF, MD e TXT.</li>
+        <li>Pulisce il testo: colophon, indici, note e numeri di pagina; numeri, date e abbreviazioni letti in lettere.</li>
+        <li>Voci offline (Kokoro, Piper) oppure Google Cloud TTS con la tua chiave API.</li>
+        <li>Lingue delle voci: italiano; inglese, francese, spagnolo e tedesco in modo sperimentale.</li>
+        <li>Interfaccia in italiano, inglese, spagnolo, francese e tedesco.</li>
+      </ul>
+      <ul lang="en">
+        <li>Reads EPUB (with chapters), DOCX, PDF, MD and TXT.</li>
+        <li>Cleans the text: colophons, indexes, notes and page numbers; numbers, dates and abbreviations are read out in words.</li>
+        <li>Offline voices (Kokoro, Piper) or Google Cloud TTS with your own API key.</li>
+        <li>Voice languages: Italian; English, French, Spanish and German as experimental.</li>
+        <li>Interface in Italian, English, Spanish, French and German.</li>
+      </ul>
+
+      <h3 lang="it">Diritto d'autore</h3>
+      <h3 lang="en">Copyright</h3>
+      <p lang="it">Usa Audislate solo con testi di cui sei autore, di pubblico dominio o per i quali hai l'autorizzazione necessaria. L'utente è l'unico responsabile dei contenuti convertiti e dell'uso dei file prodotti. Questo avviso riguarda l'uso dell'app e non modifica la licenza del software.</p>
+      <p lang="en">Use Audislate only with texts you wrote, that are in the public domain, or that you are authorised to use. You alone are responsible for the content you convert and how you use the resulting files. This notice concerns the use of the app and does not change the software license.</p>
+    </section>
+
+    <section id="privacy" aria-labelledby="t-privacy">
+      <h2 id="t-privacy">Privacy policy</h2>
+      <p class="updated"><span lang="it">Ultimo aggiornamento: 22 dicembre 2026. Titolare e sviluppatore: Vania2499 (profilo GitHub). Contatto: <a href="mailto:audislate@gmail.com">audislate@gmail.com</a>.</span><span lang="en">Last updated: 22 December 2026. Developer and data controller: Vania2499 (GitHub profile). Contact: <a href="mailto:audislate@gmail.com">audislate@gmail.com</a>.</span></p>
+
+      <div class="policy" lang="it">
+        <h3>In breve (vale per entrambe le app)</h3>
+        <ul>
+          <li>Nessun account, nessuna pubblicità, nessuna profilazione, nessuna telemetria né statistiche d'uso.</li>
+          <li>Lo sviluppatore non raccoglie né riceve i tuoi documenti, i file audio, le chiavi API o altri dati personali.</li>
+          <li>La conversione con Kokoro e Piper avviene interamente sul tuo dispositivo.</li>
+          <li>Questo sito è statico, non usa cookie né strumenti di tracciamento. Essendo ospitato da GitHub Pages, GitHub può registrare dati tecnici di accesso (per esempio l'indirizzo IP) secondo la <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener noreferrer">propria informativa</a>.</li>
+        </ul>
+
+        <h3 id="privacy-windows">Audislate per Windows</h3>
+        <ul>
+          <li><strong>Dati sul tuo PC.</strong> Progetti, testi degli spezzoni, audio, modelli e strumenti stanno in <code>%LOCALAPPDATA%\Audislate</code> (o nella cartella <code>dati</code> della versione portable). Si cancellano eliminando la cartella o disinstallando.</li>
+          <li><strong>Registro dell'app.</strong> Un file locale contiene solo conteggi, tempi e tipi di errore, mai il testo convertito. Non viene inviato a nessuno.</li>
+          <li><strong>Download da Internet.</strong> Al primo uso l'app scarica i modelli vocali (da GitHub, progetto sherpa-onnx) e FFmpeg (da GitHub, build BtbN), con controllo SHA-256. I server ricevono le informazioni tecniche di ogni connessione, come l'indirizzo IP.</li>
+          <li><strong>Google Cloud TTS (facoltativo).</strong> Se lo attivi con la tua chiave API, il testo da leggere viene inviato a Google per la sintesi; si applicano le condizioni e l'informativa di Google. La chiave è custodita nel Gestore credenziali di Windows. I contatori mensili sono solo locali e indicativi.</li>
+          <li><strong>Condivisione.</strong> Gli zip che esporti sono creati sul tuo PC; li invii tu, sotto la tua responsabilità.</li>
+        </ul>
+
+        <h3 id="privacy-android">Audislate per Android</h3>
+        <ul>
+          <li><strong>Dati sul telefono.</strong> Documenti, audio e libreria restano sul dispositivo. L'app non usa il backup di Android per i dati sensibili.</li>
+          <li><strong>Download.</strong> Il download dei motori Kokoro e Piper richiede una connessione a Internet.</li>
+          <li><strong>Google Cloud TTS (facoltativo).</strong> Con la tua chiave API, il testo da convertire è inviato a Google. La chiave è cifrata sul telefono con Android Keystore e inviata solo a Google.</li>
+          <li><strong>Motori TTS del telefono o di altre app.</strong> Alcuni possono elaborare il testo online: consulta la loro informativa.</li>
+          <li><strong>Donazioni (facoltative).</strong> Sono gestite da Google Play Billing: i dati di pagamento sono trattati da Google, non dallo sviluppatore.</li>
+          <li><strong>Condivisione.</strong> L'esportazione di uno zip è una tua scelta e responsabilità. Non inviare a servizi esterni documenti con dati personali, sensibili o riservati, tuoi o di terzi, senza averne titolo.</li>
+        </ul>
+
+        <h3>Diritti, minori e modifiche</h3>
+        <p>Poiché lo sviluppatore non raccoglie dati personali, non ha dati da accedere, correggere o cancellare; per i dati trattati da terzi (Google, GitHub) valgono le loro informative e i diritti previsti dal GDPR verso di loro. Le app non sono rivolte ai minori di 13 anni. Eventuali modifiche a questa informativa saranno pubblicate qui con una nuova data. Per qualsiasi domanda: <a href="mailto:audislate@gmail.com">audislate@gmail.com</a>.</p>
+      </div>
+
+      <div class="policy" lang="en">
+        <h3>In short (both apps)</h3>
+        <ul>
+          <li>No account, no ads, no profiling, no telemetry or usage statistics.</li>
+          <li>The developer does not collect or receive your documents, audio files, API keys or other personal data.</li>
+          <li>Conversion with Kokoro and Piper happens entirely on your device.</li>
+          <li>This website is static and uses no cookies or tracking. Since it is hosted on GitHub Pages, GitHub may log technical access data (such as the IP address) under its <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener noreferrer">own privacy statement</a>.</li>
+        </ul>
+
+        <h3 id="privacy-windows-en">Audislate for Windows</h3>
+        <ul>
+          <li><strong>Data on your PC.</strong> Projects, text chunks, audio, models and tools are stored in <code>%LOCALAPPDATA%\Audislate</code> (or in the <code>dati</code> folder of the portable version). Delete the folder or uninstall to remove them.</li>
+          <li><strong>App log.</strong> A local file holds only counts, timings and error types, never the converted text. It is not sent to anyone.</li>
+          <li><strong>Internet downloads.</strong> On first use the app downloads voice models (from GitHub, sherpa-onnx project) and FFmpeg (from GitHub, BtbN build), with SHA-256 verification. Those servers receive the usual technical connection data, such as the IP address.</li>
+          <li><strong>Google Cloud TTS (optional).</strong> If you enable it with your own API key, the text to be read is sent to Google for synthesis; Google's terms and privacy policy apply. The key is stored in the Windows Credential Manager. Monthly counters are local and indicative only.</li>
+          <li><strong>Sharing.</strong> Zip files you export are created on your PC; you send them at your own responsibility.</li>
+        </ul>
+
+        <h3 id="privacy-android-en">Audislate for Android</h3>
+        <ul>
+          <li><strong>Data on your phone.</strong> Documents, audio and library stay on the device. The app does not use Android backup for sensitive data.</li>
+          <li><strong>Downloads.</strong> Downloading the Kokoro and Piper engines requires an Internet connection.</li>
+          <li><strong>Google Cloud TTS (optional).</strong> With your own API key, the text to be converted is sent to Google. The key is encrypted on the phone with Android Keystore and sent only to Google.</li>
+          <li><strong>Phone or third-party TTS engines.</strong> Some may process text online: check their privacy policy.</li>
+          <li><strong>Donations (optional).</strong> They are handled by Google Play Billing: payment data is processed by Google, not by the developer.</li>
+          <li><strong>Sharing.</strong> Exporting a zip is your choice and responsibility. Do not send documents containing personal, sensitive or confidential data, yours or others', to external services without the right to do so.</li>
+        </ul>
+
+        <h3>Rights, children and changes</h3>
+        <p>Because the developer does not collect personal data, there is no data to access, correct or delete; for data handled by third parties (Google, GitHub) their own policies and your GDPR rights towards them apply. The apps are not directed at children under 13. Any change to this policy will be published here with a new date. For any question: <a href="mailto:audislate@gmail.com">audislate@gmail.com</a>.</p>
+      </div>
+    </section>
+
+    <section id="licenze" aria-labelledby="t-lic">
+      <h2 id="t-lic"><span lang="it">Licenze</span><span lang="en">Licenses</span></h2>
+      <div class="policy">
+        <p lang="it">Audislate per Windows e Audislate per Android sono software libero, distribuito secondo i termini della <a href="https://www.gnu.org/licenses/gpl-3.0.html" target="_blank" rel="noopener noreferrer">GNU General Public License versione 3</a> o, a tua scelta, di una versione successiva (<strong>GPL-3.0-or-later</strong>). Copyright © 2026 Vania2499. Puoi usarle, studiarle, modificarle e ridistribuirle alle condizioni della licenza. Il software è fornito <strong>senza alcuna garanzia</strong>.</p>
+        <p lang="en">Audislate for Windows and Audislate for Android are free software, distributed under the terms of the <a href="https://www.gnu.org/licenses/gpl-3.0.html" target="_blank" rel="noopener noreferrer">GNU General Public License version 3</a> or, at your option, any later version (<strong>GPL-3.0-or-later</strong>). Copyright © 2026 Vania2499. You may use, study, modify and redistribute them under the license terms. The software comes with <strong>no warranty</strong>.</p>
+        <p lang="it">Il motivo della GPL è che le app includono sherpa-onnx con eSpeak-ng (GPL v3 o successiva). Il testo completo è nel file <code>LICENSE</code> di ciascun repository e nei pacchetti scaricabili.</p>
+        <p lang="en">The GPL applies because the apps include sherpa-onnx with eSpeak-ng (GPL v3 or later). The full text is in the <code>LICENSE</code> file of each repository and inside the downloadable packages.</p>
+
+        <h3 lang="it">Codice sorgente</h3>
+        <h3 lang="en">Source code</h3>
+        <ul>
+          <li>Windows: <a href="https://github.com/Vania2499/audislate-windows" target="_blank" rel="noopener noreferrer">github.com/Vania2499/audislate-windows</a></li>
+          <li>Android: <span lang="it">disponibile prossimamente. Il codice sorgente completo si può richiedere a <a href="mailto:audislate@gmail.com?subject=Richiesta%20sorgente%20Audislate%20Android">audislate@gmail.com</a>: lo invieremo in formato zip.</span><span lang="en">coming soon. The complete source code can be requested at <a href="mailto:audislate@gmail.com?subject=Audislate%20Android%20source%20request">audislate@gmail.com</a>: we will send it as a zip file.</span></li>
+        </ul>
+
+        <h3 lang="it">Componenti di terze parti</h3>
+        <h3 lang="en">Third-party components</h3>
+        <p lang="it">Ogni componente mantiene la propria licenza e il proprio avviso di copyright. L'elenco completo, con i testi delle licenze, è nei file <code>LICENZE_TERZE_PARTI.txt</code> (Windows) e <code>THIRD_PARTY_LICENSES.md</code> (Android) e nella cartella <code>licenses</code> dei pacchetti.</p>
+        <p lang="en">Each component keeps its own license and copyright notice. The complete list with license texts is in <code>LICENZE_TERZE_PARTI.txt</code> (Windows), <code>THIRD_PARTY_LICENSES.md</code> (Android) and the <code>licenses</code> folder of the packages.</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th><span lang="it">Componente</span><span lang="en">Component</span></th><th><span lang="it">Licenza</span><span lang="en">License</span></th><th><span lang="it">Usato in</span><span lang="en">Used in</span></th></tr></thead>
+            <tbody>
+              <tr><td>sherpa-onnx</td><td>Apache-2.0</td><td>Windows, Android</td></tr>
+              <tr><td>eSpeak-ng (in sherpa-onnx)</td><td>GPL-3.0-or-later</td><td>Windows, Android</td></tr>
+              <tr><td>ONNX Runtime</td><td>MIT</td><td>Windows, Android</td></tr>
+              <tr><td>PySide6 / Qt for Python</td><td>LGPL-3.0</td><td>Windows</td></tr>
+              <tr><td>FFmpeg (build LGPL di BtbN, scaricata a parte / downloaded separately)</td><td>LGPL</td><td>Windows</td></tr>
+              <tr><td>Python (lxml, python-docx, pypdf, keyring, …)</td><td>MIT / BSD / Apache-2.0</td><td>Windows</td></tr>
+              <tr><td>PdfBox-Android</td><td>Apache-2.0</td><td>Android</td></tr>
+              <tr><td>Kokoro (<span lang="it">modello</span><span lang="en">model</span>)</td><td>Apache-2.0</td><td>Windows, Android</td></tr>
+              <tr><td>Piper (voci / voices)</td><td><span lang="it">da verificare per la voce Paola; Thorsten: CC0</span><span lang="en">to be verified for the Paola voice; Thorsten: CC0</span></td><td>Windows, Android</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="note" lang="it">Le voci e i modelli non sono inclusi nell'installatore: sono scaricati dall'utente al primo uso. Questa pagina è informativa e non costituisce consulenza legale.</p>
+        <p class="note" lang="en">Voices and models are not included in the installer: they are downloaded by the user on first use. This page is informational and is not legal advice.</p>
+      </div>
+    </section>
+
+    <section id="supporto" aria-labelledby="t-sup">
+      <h2 id="t-sup"><span lang="it">Supporto</span><span lang="en">Support</span></h2>
+      <div class="card">
+        <p lang="it">Domande, segnalazioni di errori o richieste sulla privacy: scrivi a <a href="mailto:audislate@gmail.com">audislate@gmail.com</a>. Per un errore, indica la versione dell'app e cosa stavi facendo, senza allegare testi o documenti riservati.</p>
+        <p lang="en">Questions, bug reports or privacy requests: write to <a href="mailto:audislate@gmail.com">audislate@gmail.com</a>. For a bug, include the app version and what you were doing, without attaching confidential texts or documents.</p>
+      </div>
+    </section>
+
+  </main>
+
+  <footer>
+    <div class="container">
+      <p>© 2026 Vania2499 — Audislate. <span lang="it">Software libero sotto licenza GPL-3.0-or-later.</span><span lang="en">Free software under the GPL-3.0-or-later license.</span></p>
+      <p><a href="mailto:audislate@gmail.com">audislate@gmail.com</a></p>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      var root = document.documentElement;
+      var btns = document.querySelectorAll(".lang button");
+      function apply(l) {
+        root.setAttribute("data-ui", l);
+        root.lang = l;
+        document.title = l === "it" ? "Audislate — Testi e documenti in audio, anche offline" : "Audislate — Texts and documents as audio, even offline";
+        btns.forEach(function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-set") === l ? "true" : "false"); });
+      }
+      btns.forEach(function (b) {
+        b.addEventListener("click", function () {
+          var l = b.getAttribute("data-set");
+          try { localStorage.setItem("audislate-lang", l); } catch (e) {}
+          apply(l);
+        });
+      });
+      apply(root.getAttribute("data-ui"));
+    })();
+  </script>
+</body>
+</html>
