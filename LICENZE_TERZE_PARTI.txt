@@ -19,9 +19,9 @@ disponibile all'indirizzo https://www.gnu.org/licenses/gpl-3.0.html
 
 Il codice sorgente di Audislate viene fornito con la stessa licenza. Il
 sorgente completo corrispondente a questa versione è disponibile su richiesta
-a chiunque abbia ricevuto l'applicazione: scrivi all'autore tramite il profilo
-GitHub https://github.com/Vania2499 e riceverai il sorgente (per esempio in uno
-zip).
+a chiunque abbia ricevuto l'applicazione: scrivi a audislate@gmail.com (oppure
+all'autore tramite il profilo GitHub https://github.com/Vania2499) e riceverai
+il sorgente (per esempio in uno zip).
 
 Il sorgente è custodito nel repository GitHub Vania2499/audislate-windows (la
 versione per Android: Vania2499/audislate-android). Per ora i repository sono
