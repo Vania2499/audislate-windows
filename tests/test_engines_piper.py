@@ -18,7 +18,7 @@ FRASE = "Era una sera d'autunno e la città dormiva già, ma lui non riusciva a 
 
 def test_parametri_di_fase_0():
     assert (PARAMETRI_PAOLA["noise_scale"], PARAMETRI_PAOLA["noise_scale_w"], PARAMETRI_PAOLA["length_scale"]) == (0.2, 0.2, 1.08)
-    assert (PARAMETRI_ALTRI["noise_scale"], PARAMETRI_ALTRI["noise_scale_w"], PARAMETRI_ALTRI["length_scale"]) == (0.5, 0.6, 1.0)
+    assert (PARAMETRI_ALTRI["noise_scale"], PARAMETRI_ALTRI["noise_scale_w"], PARAMETRI_ALTRI["length_scale"]) == (0.5, 0.333, 1.0)
     assert PiperEngine.THREAD_PREDEFINITI == 4 and PiperEngine.MODELLO is PIPER_PAOLA
     assert "int8" not in PIPER_PAOLA.cartella
 

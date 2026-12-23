@@ -14,7 +14,7 @@ from messaggi import t
 from .errori import ImpostazioneNonValida
 
 URL_RELEASE = "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models"
-# Archivi preparati da noi (tools/crea_modello_paola.py): release «modelli-v1» di audislate-windows.
+# Archivi preparati da noi (tools/crea_modello_piper.py): release «modelli-v1» di audislate-windows.
 URL_MODELLI_AUDISLATE = "https://github.com/Vania2499/audislate-windows/releases/download/modelli-v1"
 PIPER = "piper"
 KOKORO = "kokoro"
@@ -77,8 +77,7 @@ PIPER_PAOLA = DefinizioneModello(
     file_modello="it_IT-paola-medium.onnx",
     file_attesi=("it_IT-paola-medium.onnx", "tokens.txt", "espeak-ng-data"),
     # Float32. Versione riaddestrata di rhasspy/piper-voices (base hifi_tts_92, CC BY 4.0; la precedente partiva da
-    # «lessac», solo ricerca). Archivio creato il 2026-12-23 con tools/crea_modello_paola.py (Android usa ancora l'int8
-    # precedente).
+    # «lessac», solo ricerca). Archivio creato il 2026-12-23 con tools/crea_modello_piper.py.
     sha256_archivio="0b29bb3325c82a0e23474eab207e65db7ff3046bb70cb1cabda355b876878513",
     byte_archivio=67_086_002,
     byte_estratti=81_222_020,
@@ -88,17 +87,19 @@ PIPER_PAOLA = DefinizioneModello(
 )
 
 # Tedesco (L6b-3): solo Piper, voce Thorsten (dataset CC0 secondo la MODEL_CARD dell'archivio; nessuna voce Kokoro tedesca).
-# SHA-256 e dimensioni calcolati il 2026-11-15 su un download vero dall'URL qui sotto (estrazione riuscita).
+# Versione riaddestrata (base «rdh», CC0; la precedente partiva da «lessac», solo ricerca). Archivio creato il
+# 2026-12-23 con tools/crea_modello_piper.py.
 PIPER_THORSTEN = DefinizioneModello(
     id="piper_thorsten_medium",
     nome="Piper (Thorsten, tedesco)",
     motore=PIPER,
-    cartella="vits-piper-de_DE-thorsten-medium",
+    cartella="vits-piper-de_DE-thorsten-medium-v2",
     file_modello="de_DE-thorsten-medium.onnx",
     file_attesi=("de_DE-thorsten-medium.onnx", "tokens.txt", "espeak-ng-data"),
-    sha256_archivio="50487d9c95fdf2191f31d2588569381063ba1591dcd4c7d4bdd30f12b2191714",
-    byte_archivio=67_214_254,
-    byte_estratti=81_146_852,
+    sha256_archivio="1f730478529f22a3236ca3b6a7da0862412c622438c0595abaec766a320ba101",
+    byte_archivio=67_054_826,
+    byte_estratti=81_222_214,
+    url_release=URL_MODELLI_AUDISLATE,
     voci=(DefinizioneVoce("piper_thorsten", "Thorsten", "maschile", 0, "de", "de"),),
     note="Preparazione del testo tedesco sperimentale. Il genere della voce non è verificato qui.",
 )

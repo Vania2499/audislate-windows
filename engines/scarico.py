@@ -79,6 +79,23 @@ def cartella_dati() -> Path:
     return radice_dati() / "modelli"
 
 
+# Cartelle di voci sostituite (partivano da «lessac»): l'app non le usa più.
+CARTELLE_SUPERATE = ("vits-piper-it_IT-paola-medium", "vits-piper-de_DE-thorsten-medium")
+
+
+def rimuovi_modelli_superati(radice: str | Path | None = None) -> int:
+    """Cancella le cartelle dei modelli superati, solo quelle con questi nomi esatti. Ritorna quante ne ha tolte.
+    Se non riesce (file in uso) lascia stare: si riprova al prossimo avvio."""
+    base = Path(radice) if radice else cartella_dati()
+    tolte = 0
+    for nome in CARTELLE_SUPERATE:
+        cartella = base / nome
+        if cartella.is_dir():
+            shutil.rmtree(cartella, ignore_errors=True)
+            tolte += not cartella.exists()
+    return tolte
+
+
 def cartella_modello(definizione: Archivio, radice: str | Path | None = None) -> Path:
     return (Path(radice) if radice else cartella_dati()) / definizione.cartella
 

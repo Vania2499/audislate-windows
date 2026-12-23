@@ -1,6 +1,6 @@
 ; Installatore di Audislate (Inno Setup 6). Si compila con tools/crea_installatore.py dopo aver ricostruito dist\Audislate.
 #define NomeApp "Audislate"
-#define Versione "0.1.1"
+#define Versione "0.1.2"
 
 [Setup]
 AppId={{4AC9A479-7E39-49B4-B715-B4E7496B1E41}

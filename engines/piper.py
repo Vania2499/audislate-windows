@@ -8,7 +8,8 @@ ripetibile: lo stesso testo dà audio leggermente diverso a ogni sintesi.
 Parametri per modello, scelti all'ascolto:
 - Paola (voce riaddestrata): noise_scale 0,2, noise_scale_w 0,2, length_scale 1,08 (2026-12-23; con 0,5 e 0,6 la
   pronuncia risultava impastata);
-- gli altri (Thorsten): noise_scale 0,5, noise_scale_w 0,6, length_scale 1,0 (Fase 0).
+- gli altri (Thorsten, voce riaddestrata): noise_scale 0,5, noise_scale_w 0,333 (valori consigliati dalla sua scheda,
+  non provati all'ascolto), length_scale 1,0.
 
 sherpa-onnx si importa solo al caricamento: importare `engines` non lo richiede.
 """
@@ -22,7 +23,7 @@ from .errori import CaricamentoFallito
 from .modelli import PIPER_PAOLA
 
 PARAMETRI_PAOLA = {"noise_scale": 0.2, "noise_scale_w": 0.2, "length_scale": 1.08, "speed": 1.0}
-PARAMETRI_ALTRI = {"noise_scale": 0.5, "noise_scale_w": 0.6, "length_scale": 1.0, "speed": 1.0}
+PARAMETRI_ALTRI = {"noise_scale": 0.5, "noise_scale_w": 0.333, "length_scale": 1.0, "speed": 1.0}
 
 
 class PiperEngine(TtsEngine):

@@ -346,7 +346,7 @@ def test_impronta_dipende_da_tutto_cio_che_cambia_l_audio(motore, tmp_path, monk
 def test_i_motori_veri_dichiarano_i_parametri_dell_audio():
     from engines import PIPER_THORSTEN
     assert PiperEngine.PARAMETRI_AUDIO == {"noise_scale": 0.2, "noise_scale_w": 0.2, "length_scale": 1.08, "speed": 1.0}
-    assert PiperEngine(".", modello=PIPER_THORSTEN).PARAMETRI_AUDIO["noise_scale_w"] == 0.6
+    assert PiperEngine(".", modello=PIPER_THORSTEN).PARAMETRI_AUDIO["noise_scale_w"] == 0.333
     assert KokoroEngine.PARAMETRI_AUDIO == {"lang": "it", "speed": 1.0}
 
 

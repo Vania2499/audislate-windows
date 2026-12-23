@@ -12,6 +12,8 @@ def main(argv: list[str]) -> int:
     from project.registro import configura_registro, registro
     configura_registro()
     registro().info("Avvio dell'applicazione")
+    from engines.scarico import rimuovi_modelli_superati
+    registro().info("Modelli superati rimossi: %d", rimuovi_modelli_superati())
     from gui import esegui
     codice = esegui(argv)
     registro().info("Chiusura dell'applicazione (codice %s)", codice)

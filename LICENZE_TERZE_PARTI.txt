@@ -156,10 +156,11 @@ Non inclusi nell'installatore, scaricati dall'utente al primo uso:
     addestrato sul dataset Hi-Fi Multi-Speaker English TTS (NVIDIA; Bakhturina,
     Lavrukhin, Ginsburg e Zhang), https://www.openslr.org/109/ , CC BY 4.0,
     https://creativecommons.org/licenses/by/4.0/
-  - Voce Piper Thorsten (tedesco): dati CC0; secondo la sua scheda il modello è
-    stato ottenuto da una voce inglese (lessac) addestrata su dati Blizzard 2013,
-    la cui licenza consente solo la ricerca. Non è verificato se il limite si
-    estenda al modello.
+  - Voce Piper Thorsten (tedesco), da rhasspy/piper-voices, adattata nello
+    stesso modo. Dati della voce: CC0,
+    https://github.com/thorstenMueller/Thorsten-Voice . Modello di partenza
+    (voce fiamminga «rdh») addestrato da zero su dati CC0,
+    https://github.com/r-dh/dutch-vl-tts
   - FFmpeg (build statica LGPL di BtbN, https://github.com/BtbN/FFmpeg-Builds),
     scaricato nella cartella dati dell'utente.
 

@@ -55,7 +55,7 @@ def test_l_interfaccia_non_vede_ancora_le_altre_lingue():
 def test_modello_tedesco_dati_coerenti():
     m = PIPER_THORSTEN
     assert m.motore == "piper" and len(m.sha256_archivio) == 64 and m.sha256_archivio == m.sha256_archivio.lower()
-    assert m.url.endswith("/vits-piper-de_DE-thorsten-medium.tar.bz2") and m.file_modello in m.file_attesi
+    assert m.url.endswith("/vits-piper-de_DE-thorsten-medium-v2.tar.bz2") and m.file_modello in m.file_attesi
     assert m.byte_estratti > m.byte_archivio > 0
 
 

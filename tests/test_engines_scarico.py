@@ -342,3 +342,14 @@ def test_archivio_che_si_espande_troppo_rifiutato(server, tmp_path):
 
 def test_modelli_veri_hanno_i_byte_estratti_del_catalogo():
     assert KOKORO_MULTILINGUA.byte_estratti == 401_239_297 and PIPER_PAOLA.byte_estratti == 81_222_020
+
+
+def test_rimuove_solo_i_modelli_superati(tmp_path):
+    from engines.scarico import CARTELLE_SUPERATE, rimuovi_modelli_superati
+    attuali = [PIPER_PAOLA.cartella, "kokoro-multi-lang-v1_0", "vits-piper-de_DE-thorsten-medium-v2"]
+    for nome in (*CARTELLE_SUPERATE, *attuali):
+        (tmp_path / nome).mkdir()
+        (tmp_path / nome / "file").write_bytes(b"x")
+    assert rimuovi_modelli_superati(tmp_path) == 2
+    assert sorted(p.name for p in tmp_path.iterdir()) == sorted(attuali)
+    assert rimuovi_modelli_superati(tmp_path) == 0
