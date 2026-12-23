@@ -341,4 +341,4 @@ def test_archivio_che_si_espande_troppo_rifiutato(server, tmp_path):
 
 
 def test_modelli_veri_hanno_i_byte_estratti_del_catalogo():
-    assert KOKORO_MULTILINGUA.byte_estratti == 401_239_297 and PIPER_PAOLA.byte_estratti == 81_153_749
+    assert KOKORO_MULTILINGUA.byte_estratti == 401_239_297 and PIPER_PAOLA.byte_estratti == 81_222_020

@@ -57,7 +57,7 @@
         Text is prepared for natural reading, and voices work offline too.
       </p>
       <div class="cta-group">
-        <a class="btn btn-primary" href="https://github.com/Vania2499/audislate-windows/releases/tag/v0.1.0" target="_blank" rel="noopener noreferrer">
+        <a class="btn btn-primary" href="https://github.com/Vania2499/audislate-windows/releases/tag/v0.1.1" target="_blank" rel="noopener noreferrer">
           <span lang="it">⬇ Scarica per Windows</span><span lang="en">⬇ Download for Windows</span>
         </a>
         <a class="btn btn-ghost" href="#app"><span lang="it">Scopri le app</span><span lang="en">Explore the apps</span></a>
@@ -77,7 +77,7 @@
           <h3>Audislate per Windows</h3>
           <p lang="it">Conversione veloce sul computer, anche per testi molto lunghi. Motori Kokoro (qualità) e Piper (veloce) che girano sul PC, voci Google Cloud opzionali con chiave propria, compressione AAC o Opus, M4B opzionale, importazione ed esportazione in zip compatibile con l'app Android.</p>
           <p lang="en">Fast conversion on your computer, even for very long texts. Kokoro (quality) and Piper (fast) engines run on your PC, optional Google Cloud voices with your own key, AAC or Opus compression, optional M4B, and zip import/export compatible with the Android app.</p>
-          <a class="btn btn-primary" href="https://github.com/Vania2499/audislate-windows/releases/tag/v0.1.0" target="_blank" rel="noopener noreferrer"><span lang="it">Pagina dei download</span><span lang="en">Downloads page</span></a>
+          <a class="btn btn-primary" href="https://github.com/Vania2499/audislate-windows/releases/tag/v0.1.1" target="_blank" rel="noopener noreferrer"><span lang="it">Pagina dei download</span><span lang="en">Downloads page</span></a>
         </article>
         <article class="card">
           <span class="tag">Android</span>
@@ -113,7 +113,7 @@
 
     <section id="privacy" aria-labelledby="t-privacy">
       <h2 id="t-privacy">Privacy policy</h2>
-      <p class="updated"><span lang="it">Ultimo aggiornamento: 22 dicembre 2026. Titolare e sviluppatore: Vania2499 (profilo GitHub). Contatto: <a href="mailto:audislate@gmail.com">audislate@gmail.com</a>.</span><span lang="en">Last updated: 22 December 2026. Developer and data controller: Vania2499 (GitHub profile). Contact: <a href="mailto:audislate@gmail.com">audislate@gmail.com</a>.</span></p>
+      <p class="updated"><span lang="it">Ultimo aggiornamento: 23 dicembre 2026. Titolare e sviluppatore: Vania2499 (profilo GitHub). Contatto: <a href="mailto:audislate@gmail.com">audislate@gmail.com</a>.</span><span lang="en">Last updated: 23 December 2026. Developer and data controller: Vania2499 (GitHub profile). Contact: <a href="mailto:audislate@gmail.com">audislate@gmail.com</a>.</span></p>
 
       <div class="policy" lang="it">
         <h3>In breve (vale per entrambe le app)</h3>
@@ -128,7 +128,7 @@
         <ul>
           <li><strong>Dati sul tuo PC.</strong> Progetti, testi degli spezzoni, audio, modelli e strumenti stanno in <code>%LOCALAPPDATA%\Audislate</code> (o nella cartella <code>dati</code> della versione portable). Si cancellano eliminando la cartella o disinstallando.</li>
           <li><strong>Registro dell'app.</strong> Un file locale contiene solo conteggi, tempi e tipi di errore, mai il testo convertito. Non viene inviato a nessuno.</li>
-          <li><strong>Download da Internet.</strong> Al primo uso l'app scarica i modelli vocali (da GitHub, progetto sherpa-onnx) e FFmpeg (da GitHub, build BtbN), con controllo SHA-256. I server ricevono le informazioni tecniche di ogni connessione, come l'indirizzo IP.</li>
+          <li><strong>Download da Internet.</strong> Al primo uso l'app scarica i modelli vocali (da GitHub: progetto sherpa-onnx; la voce Paola dal repository di Audislate) e FFmpeg (da GitHub, build BtbN), con controllo SHA-256. I server ricevono le informazioni tecniche di ogni connessione, come l'indirizzo IP.</li>
           <li><strong>Google Cloud TTS (facoltativo).</strong> Se lo attivi con la tua chiave API, il testo da leggere viene inviato a Google per la sintesi; si applicano le condizioni e l'informativa di Google. La chiave è custodita nel Gestore credenziali di Windows. I contatori mensili sono solo locali e indicativi.</li>
           <li><strong>Condivisione.</strong> Gli zip che esporti sono creati sul tuo PC; li invii tu, sotto la tua responsabilità.</li>
         </ul>
@@ -160,7 +160,7 @@
         <ul>
           <li><strong>Data on your PC.</strong> Projects, text chunks, audio, models and tools are stored in <code>%LOCALAPPDATA%\Audislate</code> (or in the <code>dati</code> folder of the portable version). Delete the folder or uninstall to remove them.</li>
           <li><strong>App log.</strong> A local file holds only counts, timings and error types, never the converted text. It is not sent to anyone.</li>
-          <li><strong>Internet downloads.</strong> On first use the app downloads voice models (from GitHub, sherpa-onnx project) and FFmpeg (from GitHub, BtbN build), with SHA-256 verification. Those servers receive the usual technical connection data, such as the IP address.</li>
+          <li><strong>Internet downloads.</strong> On first use the app downloads voice models (from GitHub: sherpa-onnx project; the Paola voice from the Audislate repository) and FFmpeg (from GitHub, BtbN build), with SHA-256 verification. Those servers receive the usual technical connection data, such as the IP address.</li>
           <li><strong>Google Cloud TTS (optional).</strong> If you enable it with your own API key, the text to be read is sent to Google for synthesis; Google's terms and privacy policy apply. The key is stored in the Windows Credential Manager. Monthly counters are local and indicative only.</li>
           <li><strong>Sharing.</strong> Zip files you export are created on your PC; you send them at your own responsibility.</li>
         </ul>
@@ -211,7 +211,8 @@
               <tr><td>Python (lxml, python-docx, pypdf, keyring, …)</td><td>MIT / BSD / Apache-2.0</td><td>Windows</td></tr>
               <tr><td>PdfBox-Android</td><td>Apache-2.0</td><td>Android</td></tr>
               <tr><td>Kokoro (<span lang="it">modello</span><span lang="en">model</span>)</td><td>Apache-2.0</td><td>Windows, Android</td></tr>
-              <tr><td>Piper (voci / voices)</td><td><span lang="it">da verificare per la voce Paola; Thorsten: CC0</span><span lang="en">to be verified for the Paola voice; Thorsten: CC0</span></td><td>Windows, Android</td></tr>
+              <tr><td>Piper: Paola</td><td><span lang="it">dati CC0; modello di partenza su Hi-Fi TTS (NVIDIA), <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>; adattata per sherpa-onnx</span><span lang="en">CC0 data; base model trained on Hi-Fi TTS (NVIDIA), <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>; adapted for sherpa-onnx</span></td><td>Windows</td></tr>
+              <tr><td>Piper: Paola (<span lang="it">versione precedente</span><span lang="en">previous version</span>), Thorsten</td><td><span lang="it">dati CC0; partono dalla voce «lessac», addestrata su dati concessi solo per ricerca</span><span lang="en">CC0 data; derived from the “lessac” voice, trained on data licensed for research only</span></td><td>Windows (Thorsten), Android</td></tr>
             </tbody>
           </table>
         </div>

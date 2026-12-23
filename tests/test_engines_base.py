@@ -32,14 +32,16 @@ def test_catalogo_dati_coerenti():
         assert len(m.sha256_archivio) == 64 and m.sha256_archivio == m.sha256_archivio.lower()
         int(m.sha256_archivio, 16)
         assert m.file_modello in m.file_attesi and m.byte_archivio > 0
-        assert m.url == f"https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/{m.cartella}.tar.bz2"
+        base = ("Vania2499/audislate-windows/releases/download/modelli-v1" if m is PIPER_PAOLA
+                else "k2-fsa/sherpa-onnx/releases/download/tts-models")
+        assert m.url == f"https://github.com/{base}/{m.cartella}.tar.bz2"
 
 
 def test_catalogo_dimensione_kokoro_come_android_e_sha_di_fase0():
     assert KOKORO_MULTILINGUA.byte_archivio == 349_886_476
     assert KOKORO_MULTILINGUA.sha256_archivio.upper() == (
         "60703707BC05CCD48D60E1EB723F38B07D6E474795A0B6A588D7220400E0F7A4")
-    assert PIPER_PAOLA.cartella == "vits-piper-it_IT-paola-medium"  # float32, non l'int8 di Android
+    assert PIPER_PAOLA.cartella == "vits-piper-it_IT-paola-medium-v2"  # float32, non l'int8 di Android
 
 
 def test_trova_modello_e_voce():

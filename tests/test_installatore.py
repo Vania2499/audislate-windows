@@ -17,7 +17,7 @@ def _testo():
 
 def test_versione_e_privilegi():
     t = _testo()
-    assert '#define Versione "0.1.0"' in t
+    assert '#define Versione "0.1.1"' in t
     assert "PrivilegesRequired=lowest" in t
 
 

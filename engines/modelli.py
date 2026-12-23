@@ -14,6 +14,8 @@ from messaggi import t
 from .errori import ImpostazioneNonValida
 
 URL_RELEASE = "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models"
+# Archivi preparati da noi (tools/crea_modello_paola.py): release «modelli-v1» di audislate-windows.
+URL_MODELLI_AUDISLATE = "https://github.com/Vania2499/audislate-windows/releases/download/modelli-v1"
 PIPER = "piper"
 KOKORO = "kokoro"
 
@@ -41,10 +43,11 @@ class DefinizioneModello:
     byte_estratti: int  # somma dei file dopo l'estrazione: tetto contro le bombe di decompressione
     voci: tuple[DefinizioneVoce, ...]
     note: str = ""
+    url_release: str = URL_RELEASE
 
     @property
     def url(self) -> str:
-        return f"{URL_RELEASE}/{self.cartella}.tar.bz2"
+        return f"{self.url_release}/{self.cartella}.tar.bz2"
 
 
 KOKORO_MULTILINGUA = DefinizioneModello(
@@ -70,17 +73,18 @@ PIPER_PAOLA = DefinizioneModello(
     id="piper_paola_medium",
     nome="Piper (Paola)",
     motore=PIPER,
-    cartella="vits-piper-it_IT-paola-medium",
+    cartella="vits-piper-it_IT-paola-medium-v2",
     file_modello="it_IT-paola-medium.onnx",
     file_attesi=("it_IT-paola-medium.onnx", "tokens.txt", "espeak-ng-data"),
-    # Float32, scelto in Fase 0 (Android usa l'int8). SHA-256 e dimensione calcolati sul file locale di Fase 0
-    # (fase0/modelli/archivi_paola). Confermati il 2026-11-07 con un download vero dall'URL qui sotto: stesso SHA-256
-    # e stessa dimensione, estrazione riuscita (passo 3b). Non esiste una fonte ufficiale dello SHA da confrontare.
-    sha256_archivio="7541f75778afa164e44e34baaef63befad7698595df26a95ca944b63ef1a16b4",
-    byte_archivio=67_221_173,
-    byte_estratti=81_153_749,  # somma dei file dell'archivio locale di Fase 0
+    # Float32. Versione riaddestrata di rhasspy/piper-voices (base hifi_tts_92, CC BY 4.0; la precedente partiva da
+    # «lessac», solo ricerca). Archivio creato il 2026-12-23 con tools/crea_modello_paola.py (Android usa ancora l'int8
+    # precedente).
+    sha256_archivio="0b29bb3325c82a0e23474eab207e65db7ff3046bb70cb1cabda355b876878513",
+    byte_archivio=67_086_002,
+    byte_estratti=81_222_020,
+    url_release=URL_MODELLI_AUDISLATE,
     voci=(DefinizioneVoce("piper_paola", "Paola", "femminile", 0),),
-    note="Float32 con frammenti corti. Licenza della voce non verificata (dataset CC0).",
+    note="Float32 con frammenti corti. Dati CC0, modello di partenza su dati CC BY 4.0 (Hi-Fi TTS).",
 )
 
 # Tedesco (L6b-3): solo Piper, voce Thorsten (dataset CC0 secondo la MODEL_CARD dell'archivio; nessuna voce Kokoro tedesca).

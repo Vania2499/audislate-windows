@@ -148,8 +148,18 @@ _internal, quando presenti) e nei siti dei progetti.
 
 Non inclusi nell'installatore, scaricati dall'utente al primo uso:
 
-  - Modelli vocali Kokoro (Apache-2.0) e Piper / voce Paola (dataset CC0 1.0;
-    la licenza esatta della voce non è stata verificata).
+  - Modello vocale Kokoro (Apache-2.0).
+  - Voce Piper Paola (italiano), da rhasspy/piper-voices (repository con licenza
+    MIT), adattata per sherpa-onnx (aggiunti i metadati, tolti cinque simboli
+    inglesi dall'elenco dei fonemi). Dati della voce: CC0,
+    https://github.com/OHF-Voice/voice-datasets . Modello di partenza
+    addestrato sul dataset Hi-Fi Multi-Speaker English TTS (NVIDIA; Bakhturina,
+    Lavrukhin, Ginsburg e Zhang), https://www.openslr.org/109/ , CC BY 4.0,
+    https://creativecommons.org/licenses/by/4.0/
+  - Voce Piper Thorsten (tedesco): dati CC0; secondo la sua scheda il modello è
+    stato ottenuto da una voce inglese (lessac) addestrata su dati Blizzard 2013,
+    la cui licenza consente solo la ricerca. Non è verificato se il limite si
+    estenda al modello.
   - FFmpeg (build statica LGPL di BtbN, https://github.com/BtbN/FFmpeg-Builds),
     scaricato nella cartella dati dell'utente.
 
