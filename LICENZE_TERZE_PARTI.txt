@@ -17,18 +17,17 @@ Audislate è distribuita SENZA ALCUNA GARANZIA. Il testo completo della licenza
 è in _internal\licenses\GPL-3.0.txt (e in LICENSE nel codice sorgente) ed è
 disponibile all'indirizzo https://www.gnu.org/licenses/gpl-3.0.html
 
-Il codice sorgente di Audislate viene fornito con la stessa licenza. Il
-sorgente completo corrispondente a questa versione è disponibile su richiesta
-a chiunque abbia ricevuto l'applicazione: scrivi a audislate@gmail.com (oppure
-all'autore tramite il profilo GitHub https://github.com/Vania2499) e riceverai
-il sorgente (per esempio in uno zip).
+Il codice sorgente di Audislate è pubblico e viene fornito con la stessa
+licenza:
 
-Il sorgente è custodito nel repository GitHub Vania2499/audislate-windows (la
-versione per Android: Vania2499/audislate-android). Per ora i repository sono
-privati; se diventeranno pubblici, gli indirizzi saranno:
+  Windows:  https://github.com/Vania2499/audislate-windows
+  Android:  https://github.com/Vania2499/audislate-android
 
-  https://github.com/Vania2499/audislate-windows
-  https://github.com/Vania2499/audislate-android
+Pagina web (presentazione, privacy e licenze):
+
+  https://vania2499.github.io/audislate/
+
+Per domande o richieste: audislate@gmail.com
 
 Copyright (C) 2026 Vania2499 <172030025+Vania2499@users.noreply.github.com>
 
